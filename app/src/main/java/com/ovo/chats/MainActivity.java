@@ -14,6 +14,7 @@ import android.widget.TextView;
 public class MainActivity extends Activity {
     private FrameLayout content;
     private TabBarView bar;
+    private FrameLayout loader;
     private final View[] pages = new View[5];
 
     @Override protected void onCreate(Bundle b) {
@@ -54,8 +55,44 @@ public class MainActivity extends Activity {
         });
 
         setContentView(root);
+        showStartupLoader(root);
         select(0);
         App.maybeAutoUpdate(this);
+    }
+
+    /** 启动加载页：纯黑背景 + 双弧旋转动画，主页数据到齐后再淡出 */
+    private void showStartupLoader(FrameLayout root) {
+        loader = new FrameLayout(this);
+        loader.setBackgroundColor(Color.BLACK);
+        loader.setClickable(true);
+        ArcLoaderView arc = new ArcLoaderView(this);
+        int size = Ui.dp(this, 132);
+        FrameLayout.LayoutParams alp = new FrameLayout.LayoutParams(size, size, Gravity.CENTER);
+        loader.addView(arc, alp);
+        root.addView(loader, new FrameLayout.LayoutParams(-1, -1));
+
+        final long start = System.currentTimeMillis();
+        final Runnable dismiss = () -> {
+            if (loader == null) return;
+            long spent = System.currentTimeMillis() - start;
+            long wait = Math.max(0, 700 - spent);
+            loader.postDelayed(() -> {
+                if (loader == null) return;
+                loader.animate().alpha(0f).setDuration(260).withEndAction(() -> {
+                    if (loader != null) {
+                        loader.removeAllViews();
+                        if (loader.getParent() instanceof FrameLayout) ((FrameLayout) loader.getParent()).removeView(loader);
+                        loader = null;
+                    }
+                }).start();
+            }, wait);
+        };
+
+        View feed = buildPage(1);
+        pages[1] = feed;
+        if (feed instanceof FeedPage) ((FeedPage) feed).setOnFirstLoad(dismiss);
+        /* 兜底：最迟 6 秒也要进去，不能一直卡着 */
+        loader.postDelayed(dismiss, 6000);
     }
 
     private void hideKeyboard() {
@@ -85,7 +122,7 @@ public class MainActivity extends Activity {
     private View buildPage(int index) {
         switch (index) {
             case 0: return new ChatPage(this);
-            case 1: return new FeedPage(this);
+            case 1: return pages[1] != null ? pages[1] : new FeedPage(this);
             case 2: return new AiPage(this);
             case 3: return new ForumPage(this);
             default: return new MePage(this);

@@ -32,6 +32,8 @@ public class FeedPage extends FrameLayout {
     private ScrollView scroller;
     private int current = 0;
     private boolean visible = true;
+    private boolean firstLoaded = false;
+    private Runnable onFirstLoad;
 
     public FeedPage(Context c) {
         super(c);
@@ -81,6 +83,12 @@ public class FeedPage extends FrameLayout {
         });
     }
 
+    /** 视频流第一次真正拿到数据（或空列表）后回调，用于收起启动加载页 */
+    public void setOnFirstLoad(Runnable action) {
+        onFirstLoad = action;
+        if (firstLoaded && action != null) post(action);
+    }
+
     private void loadFeed() {
         Api.get("/moments", (json, error) -> {
             moments.clear();
@@ -92,6 +100,10 @@ public class FeedPage extends FrameLayout {
                 }
             }
             build();
+            if (!firstLoaded) {
+                firstLoaded = true;
+                if (onFirstLoad != null) post(onFirstLoad);
+            }
         });
     }
 
