@@ -152,7 +152,7 @@ public class CoinTip {
             if (n <= 0) { ToastCompat.show(context, "先点金币投一枚"); return; }
             submit.setEnabled(false);
             submit.setText("投币中…");
-            playTruck(root, context, upAvatar, n);
+            playSuccess(dialog, card, coinStage, coin, box, context, upAvatar);
             JSONObject body = new JSONObject();
             try { body.put("moment_id", mid); body.put("count", n); } catch (Exception ignored) {}
             Api.post("/coin_tip", body, (json, error) -> {
@@ -168,9 +168,11 @@ public class CoinTip {
                 int total = json.optInt("total", 0);
                 int left = json.optInt("coins", 0);
                 try { moment.put("coins", total); } catch (Exception ignored) {}
-                ToastCompat.show(context, "已投 " + given + " 枚硬币");
+                hint.postDelayed(() -> {
+                    hint.setText("投币成功");
+                    hint.setTextColor(Ui.GREEN_DARK);
+                }, 650);
                 if (done != null) done.run(total, left);
-                dialog.dismiss();
             });
         });
 
@@ -200,62 +202,75 @@ public class CoinTip {
     }
 
     /**
-     * 投币中：箱子落到快递车上，车开走，落点是 UP 主头像。
+     * 投币成功：硬币原地淡出、头像淡入（同一位置替换），
+     * 箱子飞进头像，头像左上角冒出 😍，最后整块面板慢慢消散。
      */
-    private static void playTruck(final FrameLayout root, Context c, String avatarUrl, int count) {
-        final FrameLayout scene = new FrameLayout(c);
-        scene.setBackground(Ui.shape(Ui.WHITE, Ui.dp(c, 22)));
-        FrameLayout.LayoutParams slp = new FrameLayout.LayoutParams(Ui.dp(c, 300), Ui.dp(c, 190));
-        slp.gravity = Gravity.CENTER;
-        root.addView(scene, slp);
-
-        final TextView truck = Ui.text(c, "🚚", 40, Ui.INK, false);
-        truck.setGravity(Gravity.CENTER);
-        FrameLayout.LayoutParams tlp = new FrameLayout.LayoutParams(Ui.dp(c, 84), Ui.dp(c, 64));
-        tlp.leftMargin = Ui.dp(c, 26);
-        tlp.topMargin = Ui.dp(c, 92);
-        scene.addView(truck, tlp);
-
-        final TextView box = Ui.text(c, "📦", 30, Ui.INK, false);
-        box.setGravity(Gravity.CENTER);
-        FrameLayout.LayoutParams blp = new FrameLayout.LayoutParams(Ui.dp(c, 46), Ui.dp(c, 46));
-        blp.leftMargin = Ui.dp(c, 44);
-        blp.topMargin = Ui.dp(c, 4);
-        scene.addView(box, blp);
+    private static void playSuccess(final Dialog dialog, final LinearLayout card, final FrameLayout coinStage,
+                                    final View coin, final View box, Context c, String avatarUrl) {
+        final int size = coinStage.getWidth() > 0 ? coinStage.getWidth() : Ui.dp(c, 88);
 
         final CircleImageView avatar = new CircleImageView(c);
-        avatar.setBackground(Ui.shape(0xFFE7DEFF, Ui.dp(c, 28)));
-        FrameLayout.LayoutParams alp = new FrameLayout.LayoutParams(Ui.dp(c, 56), Ui.dp(c, 56));
-        alp.leftMargin = Ui.dp(c, 218);
-        alp.topMargin = Ui.dp(c, 62);
-        scene.addView(avatar, alp);
-        avatar.setAlpha(0.25f);
-        avatar.setScaleX(0.6f);
-        avatar.setScaleY(0.6f);
+        avatar.setBackground(Ui.shape(0xFFE7DEFF, Ui.dp(c, 44)));
+        avatar.setAlpha(0f);
+        avatar.setScaleX(0.85f);
+        avatar.setScaleY(0.85f);
+        coinStage.addView(avatar, new FrameLayout.LayoutParams(-1, -1));
         if (avatarUrl != null && !avatarUrl.isEmpty()) ImageLoader.load(avatarUrl, avatar);
 
-        final TextView caption = Ui.text(c, "投币中…", 12, Ui.MUTED, true);
-        caption.setGravity(Gravity.CENTER);
-        FrameLayout.LayoutParams clp2 = new FrameLayout.LayoutParams(-1, -2);
-        clp2.gravity = Gravity.BOTTOM;
-        clp2.bottomMargin = Ui.dp(c, 16);
-        scene.addView(caption, clp2);
+        coin.animate().alpha(0f).scaleX(0.7f).scaleY(0.7f).setDuration(220).start();
+        avatar.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(260).setStartDelay(120).start();
 
-        // 箱子落车
-        box.animate().translationY(Ui.dp(c, 62)).setDuration(340)
-                .withEndAction(() -> {
-                    truck.animate().scaleY(0.92f).setDuration(90).withEndAction(() ->
-                            truck.animate().scaleY(1f).setDuration(110).start()).start();
-                    // 车开向头像
-                    truck.animate().translationX(Ui.dp(c, 128)).setDuration(680).setStartDelay(90)
-                            .withEndAction(() -> {
-                                box.animate().translationX(Ui.dp(c, 128)).alpha(0f).setDuration(320).start();
-                                avatar.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(340).start();
-                                caption.setText("投币成功");
-                                caption.setTextColor(Ui.GREEN_DARK);
-                            }).start();
-                }).start();
+        // 箱子从右边飞进头像
+        try {
+            int[] a = new int[2], b = new int[2], r = new int[2];
+            box.getLocationInWindow(a);
+            coinStage.getLocationInWindow(b);
+            card.getLocationInWindow(r);
+
+            final TextView pack = Ui.text(c, "📦", 24, Ui.INK, false);
+            pack.setGravity(Gravity.CENTER);
+            int ps = Ui.dp(c, 42);
+            pack.setLayoutParams(new FrameLayout.LayoutParams(ps, ps));
+            pack.setX(a[0] - r[0] + (box.getWidth() - ps) / 2f);
+            pack.setY(a[1] - r[1] + (box.getHeight() - ps) / 2f);
+            card.addView(pack);
+
+            float endX = b[0] - r[0] + (size - ps) / 2f;
+            float endY = b[1] - r[1] + (size - ps) / 2f;
+            pack.animate().x(endX).y(endY).scaleX(0.45f).scaleY(0.45f).alpha(0.25f)
+                    .setDuration(460).setStartDelay(200)
+                    .setInterpolator(new android.view.animation.AccelerateDecelerateInterpolator())
+                    .withEndAction(() -> {
+                        card.removeView(pack);
+                        popLike(card, coinStage, c);
+                        card.animate().alpha(0.35f).setDuration(700).setStartDelay(500)
+                                .withEndAction(() -> { if (dialog.isShowing()) dialog.dismiss(); }).start();
+                    }).start();
+        } catch (Exception ignored) {}
     }
+
+    /** 头像左上角冒一个 😍 */
+    private static void popLike(LinearLayout card, FrameLayout coinStage, Context c) {
+        try {
+            final TextView like = Ui.text(c, "😍", 14, Ui.INK, false);
+            like.setGravity(Gravity.CENTER);
+            int ls = Ui.dp(c, 26);
+            FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(ls, ls);
+            int[] stageLoc = new int[2], cardLoc = new int[2];
+            coinStage.getLocationInWindow(stageLoc);
+            card.getLocationInWindow(cardLoc);
+            lp.leftMargin = stageLoc[0] - cardLoc[0] - Ui.dp(c, 4);
+            lp.topMargin = stageLoc[1] - cardLoc[1] - Ui.dp(c, 10);
+            like.setLayoutParams(lp);
+            like.setAlpha(0f);
+            like.setScaleX(0.4f);
+            like.setScaleY(0.4f);
+            card.addView(like);
+            like.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(240)
+                    .setInterpolator(new OvershootInterpolator()).start();
+        } catch (Exception ignored) {}
+    }
+
     /** 金币从左边飞进右边的箱子 */
     private static void fly(final FrameLayout root, View from, View to, Context c) {
         try {
