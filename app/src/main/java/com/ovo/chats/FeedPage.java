@@ -359,35 +359,25 @@ public class FeedPage extends FrameLayout {
                 prepared = true;
                 video = new VideoView(getContext());
                 addView(video, 1, new LayoutParams(-1, -1));
-                video.setVideoPath(url);
                 video.setOnPreparedListener(mp -> {
                     mp.setLooping(true);
                     if (active) { video.start(); playBadge.setVisibility(GONE); }
                 });
                 video.setOnErrorListener((mp, what, extra) -> {
-                    if (cacheAttempted || !url.startsWith("http")) {
-                        prepared = false;
-                        playBadge.setVisibility(VISIBLE);
-                        ToastCompat.show(getContext(), "视频加载失败，检查网络后重试");
-                        return true;
-                    }
-                    cacheAttempted = true;
-                    final java.io.File out = new java.io.File(getContext().getCacheDir(),
-                            "feed_" + Math.abs(url.hashCode()) + ".mp4");
-                    if (out.exists() && out.length() > 0) {
-                        video.setVideoPath(out.getAbsolutePath());
-                        return true;
-                    }
-                    Api.download(url, out, (ok, file) -> {
-                        if (ok && file != null && file.length() > 0 && video != null) {
-                            video.setVideoPath(file.getAbsolutePath());
-                        } else {
-                            playBadge.setVisibility(VISIBLE);
-                            ToastCompat.show(getContext(), "视频加载失败");
-                        }
-                    });
+                    ToastCompat.show(getContext(), "视频播放失败");
                     return true;
                 });
+                java.io.File hit = VideoCache.cached(getContext(), url);
+                if (hit != null) {
+                    video.setVideoPath(hit.getAbsolutePath());
+                } else {
+                    playBadge.setVisibility(VISIBLE);
+                    ToastCompat.show(getContext(), "正在加载视频…");
+                    VideoCache.ensure(getContext(), url, (file, err) -> {
+                        if (file != null && video != null) video.setVideoPath(file.getAbsolutePath());
+                        else if (err != null) ToastCompat.show(getContext(), err);
+                    });
+                }
             }
             if (video != null) {
                 if (on) { video.start(); playBadge.setVisibility(GONE); }

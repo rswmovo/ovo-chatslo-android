@@ -16,17 +16,17 @@ public final class MIcon {
     private static final Map<String, Integer> MAP = new HashMap<>();
 
     static {
-        MAP.put("bubble.left.and.bubble.right.fill", 0x0e0cb);
+        MAP.put("bubble.left.and.bubble.right.fill", 0x0e0bf);
         MAP.put("bubble.left", 0x0e0cb);
         MAP.put("bubble.left.fill", 0x0e0ca);
-        MAP.put("play.rectangle.fill", 0x0e037);
+        MAP.put("play.rectangle.fill", 0x0e038);
         MAP.put("play.fill", 0x0e037);
         MAP.put("play.circle.fill", 0x0e038);
         MAP.put("pause.fill", 0x0e034);
         MAP.put("magnifyingglass", 0x0e8b6);
         MAP.put("bell.fill", 0x0e7f4);
         MAP.put("bell", 0x0e7f5);
-        MAP.put("person.crop.circle.fill", 0x0e853);
+        MAP.put("person.crop.circle.fill", 0x0e7fd);
         MAP.put("person.crop.circle", 0x0e853);
         MAP.put("person.fill", 0x0e7fd);
         MAP.put("person.badge.plus", 0x0e7fe);

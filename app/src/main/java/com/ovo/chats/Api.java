@@ -223,8 +223,7 @@ public final class Api {
                 conn = (HttpURLConnection) new URL(absoluteUrl).openConnection();
                 conn.setConnectTimeout(15000);
                 conn.setReadTimeout(60000);
-                conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36");
-                conn.setRequestProperty("Referer", Config.ORIGIN + "/");
+                conn.setRequestProperty("User-Agent", "Mozilla/5.0 (iPhone; CPU iPhone OS 16_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/16.0 Mobile/15E148 Safari/604.1");
                 String ck = WebGate.cookie();
                 if (!ck.isEmpty()) conn.setRequestProperty("Cookie", ck);
                 if (!App.token.isEmpty()) conn.setRequestProperty("X-Token", App.token);
