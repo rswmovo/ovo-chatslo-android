@@ -117,7 +117,9 @@ public class CommentsActivity extends Activity {
             JSONObject a = c.optJSONObject("author");
             if (a != null) rawName = a.optString("name", "用户");
         }
-        final String name = rawName;
+        int commentUid = c.optInt("user_id", 0);
+        if (commentUid <= 0) { JSONObject a2 = c.optJSONObject("author"); if (a2 != null) commentUid = a2.optInt("id", 0); }
+        final String name = Remarks.get(this, commentUid, rawName);
         ImageView av = new ImageView(this);
         av.setBackground(Ui.shape(0xFFE7DEFF, Ui.dp(this, 18)));
         Ui.circle(av);

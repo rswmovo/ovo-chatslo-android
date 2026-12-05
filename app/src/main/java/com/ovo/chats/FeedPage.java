@@ -268,6 +268,7 @@ public class FeedPage extends FrameLayout {
 
             JSONObject author = m.optJSONObject("author");
             String name = author != null ? author.optString("name", "") : m.optString("user_name", "");
+            name = Remarks.get(c, author != null ? author.optInt("id", 0) : m.optInt("uid", 0), name);
             info.addView(shadow(Ui.text(c, "@" + (name.isEmpty() ? "用户" : name), 16, Color.WHITE, true)));
             String content = m.optString("content", "");
             if (!content.isEmpty()) {
@@ -304,6 +305,7 @@ public class FeedPage extends FrameLayout {
 
             JSONObject author = m.optJSONObject("author");
             String name = author != null ? author.optString("name", "") : "用户";
+            name = Remarks.get(c, author != null ? author.optInt("id", 0) : 0, name.isEmpty() ? "用户" : name);
             String av = author != null ? author.optString("avatar", "") : "";
             ImageView avatar = new ImageView(c);
             avatar.setBackground(Ui.shape(0xFF7A5CE0, Ui.dp(c, 24)));

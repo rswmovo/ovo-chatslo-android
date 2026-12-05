@@ -88,7 +88,7 @@ public class ForumDetailActivity extends Activity {
         card.setPadding(Ui.dp(this, 16), Ui.dp(this, 16), Ui.dp(this, 16), Ui.dp(this, 16));
         listBox.addView(card);
 
-        String name = post.optString("name", "用户");
+        String name = Remarks.get(this, post.optInt("uid", 0), post.optString("name", "用户"));
         LinearLayout head = Ui.row(this);
         card.addView(head);
         FrameLayout av = new FrameLayout(this);
@@ -238,7 +238,7 @@ public class ForumDetailActivity extends Activity {
     private void addReplyRow(JSONObject r) {
         int postUid = post.optInt("uid", 0);
         boolean owner = postUid > 0 && postUid == App.myId();
-        String name = r.optString("name", "用户");
+        String name = Remarks.get(this, r.optInt("uid", 0), r.optString("name", "用户"));
 
         LinearLayout row = Ui.row(this);
         row.setGravity(Gravity.TOP);
