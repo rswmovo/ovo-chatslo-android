@@ -58,7 +58,7 @@ public class CoinTip {
         // 顶部：标题 + 余额
         LinearLayout head = Ui.row(context);
         head.setGravity(Gravity.CENTER_VERTICAL);
-        head.addView(MIcon.make(context, "paid", 20, 0xFFE0A32E));
+        head.addView(coinIcon(context, 22), Ui.lp(Ui.dp(context, 22), Ui.dp(context, 22)));
         TextView title = Ui.title(context, "投币支持", 17);
         LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
         tlp.leftMargin = Ui.dp(context, 8);
@@ -86,8 +86,8 @@ public class CoinTip {
         cslp.leftMargin = Ui.dp(context, 10);
         stage.addView(coinStage, cslp);
 
-        final TextView coin = MIcon.make(context, "paid", 44, 0xFFE0A32E);
-        coin.setGravity(Gravity.CENTER);
+        final View coin = coinIcon(context, 76);
+        coin.setClickable(false);
         coinStage.addView(coin, new FrameLayout.LayoutParams(-1, -1));
 
         final TextView hint = Ui.text(context, "点金币，投一枚", 11, Ui.MUTED, false);
@@ -188,6 +188,36 @@ public class CoinTip {
         dialog.show();
     }
 
+
+    /** 自己画的硬币：金色圆 + 内圈 + ¥，不依赖图标字体 */
+    public static View coinIcon(Context c, int sizeDp) {
+        int size = Ui.dp(c, sizeDp);
+        FrameLayout box = new FrameLayout(c);
+        android.graphics.drawable.GradientDrawable outer = new android.graphics.drawable.GradientDrawable();
+        outer.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+        outer.setColor(0xFFF7C948);
+        outer.setStroke(Math.max(2, size / 22), 0xFFD89B1C);
+        box.setBackground(outer);
+        View ring = new View(c);
+        android.graphics.drawable.GradientDrawable inner = new android.graphics.drawable.GradientDrawable();
+        inner.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+        inner.setColor(0x00000000);
+        inner.setStroke(Math.max(1, size / 40), 0x66B57A0A);
+        ring.setBackground(inner);
+        int inset = Math.max(4, size / 8);
+        FrameLayout.LayoutParams rlp = new FrameLayout.LayoutParams(-1, -1);
+        rlp.setMargins(inset, inset, inset, inset);
+        box.addView(ring, rlp);
+        TextView mark = new TextView(c);
+        mark.setText("¥");
+        mark.setTextColor(0xFF8A5B08);
+        mark.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        mark.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, size * 0.46f);
+        mark.setGravity(Gravity.CENTER);
+        mark.setIncludeFontPadding(false);
+        box.addView(mark, new FrameLayout.LayoutParams(-1, -1));
+        return box;
+    }
 
     /** UP 主头像：优先 moment 自带，其次 author */
     private static String avatarOf(JSONObject moment) {

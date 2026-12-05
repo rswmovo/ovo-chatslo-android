@@ -162,7 +162,13 @@ public class MomentsActivity extends Activity {
         final int likes = m.optInt("likes_count", 0);
         boolean likedNow = m.optBoolean("liked", false);
         int coins = m.optInt("coins", 0);
-        TextView coin = MIcon.labeled(this, "paid", coins > 0 ? String.valueOf(coins) : "投币", 13, 0xFFE0A32E);
+        LinearLayout coin = Ui.row(this);
+        coin.setGravity(Gravity.CENTER_VERTICAL);
+        coin.addView(CoinTip.coinIcon(this, 16), Ui.lp(Ui.dp(this, 16), Ui.dp(this, 16)));
+        TextView coinLabel = Ui.text(this, coins > 0 ? String.valueOf(coins) : "投币", 13, 0xFFE0A32E, true);
+        LinearLayout.LayoutParams coinLp = Ui.lp(-2, -2);
+        coinLp.leftMargin = Ui.dp(this, 4);
+        coin.addView(coinLabel, coinLp);
         coin.setPadding(Ui.dp(this, 2), Ui.dp(this, 6), Ui.dp(this, 10), Ui.dp(this, 6));
         coin.setOnClickListener(v -> {
             if (App.guest) { ToastCompat.show(this, "登录后才能投币"); return; }

@@ -57,6 +57,8 @@ public class ChatActivity extends Activity {
     private static final int REQ_IMAGE = 11, REQ_VIDEO = 12;
     private Runnable typingRunnable;
 
+    private TextView titleView;
+
     private static final String[] EMOJIS = {
         "😀","😄","😁","😆","😅","😂","🤣","😊","😇","🙂","🙃","😉","😌","😍","🥰","😘",
         "😗","😙","😚","😋","😛","😝","😜","🤪","🤨","🧐","🤓","😎","🥸","🤩","🥳","😏",
@@ -94,6 +96,7 @@ public class ChatActivity extends Activity {
         toolbar.addView(back, Ui.lp(Ui.dp(this, 40), Ui.dp(this, 44)));
         LinearLayout titles = Ui.column(this);
         TextView name = Ui.title(this, titleName, 17);
+        titleView = name;
         name.setSingleLine(true);
         name.setEllipsize(android.text.TextUtils.TruncateAt.END);
         titles.addView(name);
@@ -101,6 +104,7 @@ public class ChatActivity extends Activity {
         titles.addView(subtitle);
         toolbar.addView(titles, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
         if (gid > 0) toolbar.addView(iconBox(LineIcon.MORE, v -> groupTools()), Ui.lp(Ui.dp(this, 40), Ui.dp(this, 44)));
+        else if (peer > 0) toolbar.addView(iconBox(LineIcon.MORE, v -> peerTools()), Ui.lp(Ui.dp(this, 40), Ui.dp(this, 44)));
         root.addView(toolbar, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, 54)));
         root.addView(Ui.divider(this));
 
@@ -900,6 +904,76 @@ public class ChatActivity extends Activity {
     }
 
     // ---------- Group ----------
+    /** 单聊右上角三个点：设置备注等 */
+    private void peerTools() {
+        final Dialog d = new Dialog(this);
+        LinearLayout box = Ui.column(this);
+        box.setBackgroundColor(Ui.WHITE);
+        box.setPadding(0, Ui.dp(this, 10), 0, Ui.dp(this, 10));
+        TextView title = Ui.title(this, titleName, 15);
+        title.setGravity(Gravity.CENTER);
+        title.setPadding(0, 0, 0, Ui.dp(this, 8));
+        box.addView(title);
+
+        TextView remark = Ui.text(this, "设置备注", 15, Ui.INK, false);
+        remark.setPadding(Ui.dp(this, 20), Ui.dp(this, 14), Ui.dp(this, 20), Ui.dp(this, 14));
+        remark.setBackground(Ui.ripple(Ui.SOFT, 0));
+        box.addView(remark);
+        remark.setOnClickListener(v -> { d.dismiss(); askRemark(); });
+
+        TextView block = Ui.text(this, "拉入黑名单", 15, 0xFFD93A3A, false);
+        block.setPadding(Ui.dp(this, 20), Ui.dp(this, 14), Ui.dp(this, 20), Ui.dp(this, 14));
+        block.setBackground(Ui.ripple(Ui.SOFT, 0));
+        box.addView(block);
+        block.setOnClickListener(v -> {
+            d.dismiss();
+            new android.app.AlertDialog.Builder(this)
+                    .setTitle("拉入黑名单")
+                    .setMessage("拉黑后对方无法再给你发消息，可在「黑名单」里解除。")
+                    .setNegativeButton("取消", null)
+                    .setPositiveButton("确定拉黑", (dl, w) -> {
+                        org.json.JSONObject body = new org.json.JSONObject();
+                        try { body.put("uid", peer); } catch (Exception ignored) {}
+                        Api.post("/block", body, (json, error) -> ToastCompat.show(this, error == null ? "已拉入黑名单" : error));
+                    })
+                    .show();
+        });
+
+        d.setContentView(box);
+        android.view.Window win = d.getWindow();
+        if (win != null) {
+            win.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT));
+            win.setLayout((int) (getResources().getDisplayMetrics().widthPixels * 0.86f),
+                    android.view.WindowManager.LayoutParams.WRAP_CONTENT);
+            win.setGravity(Gravity.BOTTOM);
+        }
+        d.show();
+    }
+
+    /** 设置备注：留空保存即恢复原名 */
+    private void askRemark() {
+        final android.widget.EditText input = Ui.field(this, "给个备注名");
+        input.setText(Remarks.raw(this, peer));
+        int pad = Ui.dp(this, 20);
+        FrameLayout wrap = new FrameLayout(this);
+        wrap.setPadding(pad, Ui.dp(this, 8), pad, 0);
+        wrap.addView(input, new FrameLayout.LayoutParams(-1, Ui.dp(this, 48)));
+        new android.app.AlertDialog.Builder(this)
+                .setTitle("备注 " + titleName)
+                .setView(wrap)
+                .setNegativeButton("取消", null)
+                .setNeutralButton("清除", (d, w) -> { Remarks.set(this, peer, ""); applyRemarkTitle(); })
+                .setPositiveButton("保存", (d, w) -> { Remarks.set(this, peer, input.getText().toString()); applyRemarkTitle(); })
+                .show();
+    }
+
+    private void applyRemarkTitle() {
+        String raw = getIntent().getStringExtra("name");
+        if (raw == null || raw.isEmpty()) raw = "聊天";
+        titleName = Remarks.get(this, peer, raw);
+        if (titleView != null) titleView.setText(titleName);
+    }
+
     private void groupTools() {
         Dialog d = new Dialog(this);
         LinearLayout box = Ui.column(this);
