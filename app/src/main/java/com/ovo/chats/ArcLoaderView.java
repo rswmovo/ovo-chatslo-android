@@ -54,38 +54,38 @@ public class ArcLoaderView extends View {
     @Override protected void onDraw(Canvas canvas) {
         float size = Math.min(getWidth(), getHeight());
         float cx = getWidth() / 2f, cy = getHeight() / 2f;
-        float stroke = size * 0.068f;
-        float r = size * 0.335f;
+        float r = size * 0.30f;
 
         canvas.save();
         canvas.rotate(angle, cx, cy);
 
-        /* 一个圆：几乎闭口的细圆弧，右上留一道缺口 */
-        paint.setStrokeWidth(stroke);
-        paint.setColor(0xFFC7B5F2);
-        box.set(cx - r, cy - r, cx + r, cy + r);
-        canvas.drawArc(box, -102f, 310f, false, paint);
-
-        /* 一条波浪：沿同一条圆轨道起伏，相位随时间流动 */
-        paint.setStrokeWidth(stroke * 1.35f);
-        paint.setColor(0xFF6A4CB5);
-        float from = -58f, to = 128f;
-        float phase = angle * 0.06f;
+        /* 一个圆：从右上绕左侧到右下的细圆弧 */
+        paint.setStrokeWidth(size * 0.072f);
+        paint.setColor(0xFFC0ADF0);
         wavy.reset();
-        int steps = 96;
-        for (int i = 0; i <= steps; i++) {
-            float t = i / (float) steps;
-            float deg = from + (to - from) * t;
-            double rad = Math.toRadians(deg);
-            float amp = size * 0.036f;
-            float rr = r + (float) Math.sin(t * Math.PI * 2.1 + phase) * amp;
-            float x = cx + (float) Math.cos(rad) * rr;
-            float y = cy + (float) Math.sin(rad) * rr;
-            if (i == 0) wavy.moveTo(x, y); else wavy.lineTo(x, y);
-        }
+        sampleArc(wavy, cx, cy, r, 288f, -196f, 0f, 0f, 220);
+        canvas.drawPath(wavy, paint);
+
+        /* 一条波浪：右上沿右侧绕到下方，沿轨道上下起伏 */
+        paint.setStrokeWidth(size * 0.078f);
+        paint.setColor(0xFF6A4CB5);
+        wavy.reset();
+        sampleArc(wavy, cx, cy, r, 302f, 148f, size * 0.05f, angle * 0.02f, 300);
         canvas.drawPath(wavy, paint);
 
         canvas.restore();
+    }
+
+    private void sampleArc(Path path, float cx, float cy, float r, float fromDeg, float sweepDeg,
+                           float amp, float phase, int steps) {
+        for (int i = 0; i <= steps; i++) {
+            float t = i / (float) steps;
+            double rad = Math.toRadians(fromDeg + sweepDeg * t);
+            float rr = r + (amp == 0f ? 0f : (float) Math.sin(t * Math.PI * 5.2f + phase) * amp);
+            float x = cx + (float) Math.cos(rad) * rr;
+            float y = cy + (float) Math.sin(rad) * rr;
+            if (i == 0) path.moveTo(x, y); else path.lineTo(x, y);
+        }
     }
 
     @Override protected void onMeasure(int widthSpec, int heightSpec) {
