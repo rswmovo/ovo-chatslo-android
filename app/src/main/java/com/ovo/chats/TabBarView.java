@@ -97,7 +97,7 @@ public class TabBarView extends View {
         android.graphics.Typeface iconType = MIcon.typeface(getContext());
         iconPaint.setTypeface(iconType);
         iconPaint.setTextAlign(Paint.Align.CENTER);
-        float iconSize = dp(22);
+        float iconSize = dp(23);
         iconPaint.setTextSize(iconSize);
         float labelSize = dp(10.5f);
         textPaint.setTextSize(labelSize);

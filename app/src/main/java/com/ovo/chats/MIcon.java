@@ -52,6 +52,8 @@ public final class MIcon {
         MAP.put("comment", 0xe0b9);
         MAP.put("plus", 0xe145);
         MAP.put("settings", 0xe8b8);
+        MAP.put("next", 0xe5cc);
+        MAP.put("prev", 0xe5cb);
         MAP.put("update", 0xe5d5);
     }
 

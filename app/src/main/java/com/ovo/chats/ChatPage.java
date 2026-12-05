@@ -114,15 +114,18 @@ public class ChatPage extends FrameLayout {
         if (listBox == null) return;
         listBox.removeAllViews();
         int shown = 0;
+        boolean groupHead = false, friendHead = false;
         for (JSONObject g : groups) {
             String name = g.optString("name", "");
             if (!matches(name)) continue;
+            if (!groupHead) { listBox.addView(section("群聊")); groupHead = true; }
             listBox.addView(row(name, "群聊 · " + g.optInt("members_count", g.optInt("memberCount", 0)) + " 人", true, g.optInt("id", 0)));
             shown++;
         }
         for (JSONObject f : friends) {
             String name = f.optString("name", "");
             if (!matches(name)) continue;
+            if (!friendHead) { listBox.addView(section("好友")); friendHead = true; }
             listBox.addView(row(name, f.optString("signature", "这个人很安静"), false, f.optInt("id", 0)));
             shown++;
         }
@@ -134,6 +137,16 @@ public class ChatPage extends FrameLayout {
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, Ui.dp(getContext(), 220));
             listBox.addView(empty, lp);
         }
+    }
+
+    private View section(String text) {
+        Context c = getContext();
+        LinearLayout box = Ui.column(c);
+        box.setPadding(Ui.dp(c, 20), Ui.dp(c, 12), Ui.dp(c, 20), Ui.dp(c, 4));
+        TextView t = Ui.text(c, text, 12, Ui.MUTED, true);
+        t.setLetterSpacing(0.04f);
+        box.addView(t);
+        return box;
     }
 
     private boolean matches(String name) {

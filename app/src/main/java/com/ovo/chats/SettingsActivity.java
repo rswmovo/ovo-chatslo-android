@@ -26,7 +26,7 @@ public class SettingsActivity extends Activity {
         LinearLayout head = Ui.row(this);
         head.setPadding(Ui.dp(this, 16), Ui.dp(this, 40), Ui.dp(this, 16), Ui.dp(this, 8));
         col.addView(head);
-        TextView back = Ui.text(this, "‹", 28, Ui.INK, false);
+        TextView back = MIcon.make(this, "back", 26, Ui.INK);
         back.setGravity(Gravity.CENTER);
         head.addView(back, new LinearLayout.LayoutParams(Ui.dp(this, 36), Ui.dp(this, 36)));
         back.setOnClickListener(v -> finish());
@@ -135,7 +135,7 @@ public class SettingsActivity extends Activity {
         r.setLayoutParams(lp);
         r.addView(Ui.text(this, title, 15, Ui.INK, true), new LinearLayout.LayoutParams(0, -2, 1f));
         if (!value.isEmpty()) r.addView(Ui.text(this, value, 12, Ui.MUTED, false));
-        TextView arrow = Ui.text(this, "›", 18, Ui.MUTED, false);
+        TextView arrow = MIcon.make(this, "next", 20, Ui.MUTED);
         LinearLayout.LayoutParams alp = new LinearLayout.LayoutParams(-2, -2);
         alp.leftMargin = Ui.dp(this, 8);
         r.addView(arrow, alp);

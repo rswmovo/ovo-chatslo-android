@@ -20,7 +20,7 @@ public class ImageLoader {
 
     public static void load(String url, ImageView view) {
         if (url == null || url.trim().isEmpty()) return;
-        final String key = url.startsWith("http") ? url : (url.startsWith("/") ? "https://chatluo.rf.gd" + url : url);
+        final String key = url.startsWith("http") ? url : (url.startsWith("/") ? Config.ORIGIN + url : url);
         Bitmap hit = CACHE.get(key);
         if (hit != null) { view.setImageBitmap(hit); return; }
         view.setTag(key);

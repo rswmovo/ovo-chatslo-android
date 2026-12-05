@@ -160,7 +160,9 @@ public class MomentsActivity extends Activity {
         LinearLayout actions = Ui.row(this);
         actions.setPadding(0, Ui.dp(this, 10), 0, 0);
         final int likes = m.optInt("likes_count", 0);
-        TextView like = Ui.text(this, (m.optBoolean("liked", false) ? "♥ " : "♡ ") + likes, 12, m.optBoolean("liked", false) ? Ui.GREEN_DARK : Ui.MUTED, false);
+        boolean likedNow = m.optBoolean("liked", false);
+        TextView like = MIcon.labeled(this, likedNow ? "fillheart" : "heart", String.valueOf(likes), 13,
+                likedNow ? Ui.GREEN_DARK : Ui.MUTED);
         like.setPadding(Ui.dp(this, 2), Ui.dp(this, 6), Ui.dp(this, 16), Ui.dp(this, 6));
         like.setOnClickListener(v -> {
             boolean liked = !m.optBoolean("liked", false);

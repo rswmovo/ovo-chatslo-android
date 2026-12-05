@@ -113,6 +113,26 @@ public class ForumPage extends FrameLayout {
         TextView letter = Ui.text(c, name.isEmpty() ? "?" : name.substring(0, 1), 15, Ui.GREEN, true);
         letter.setGravity(Gravity.CENTER);
         av.addView(letter, new LayoutParams(-1, -1));
+
+        String avatarUrl = Api.str(p, "avatar", "");
+        if (avatarUrl.isEmpty()) {
+            JSONObject author = Api.obj(p, "author");
+            if (author != null) avatarUrl = Api.str(author, "avatar", "");
+        }
+        if (!avatarUrl.isEmpty() && !avatarUrl.equals("null")) {
+            ImageView portrait = new ImageView(c);
+            portrait.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            portrait.setClipToOutline(true);
+            android.graphics.drawable.GradientDrawable circle = Ui.shape(0xFFE7DEFF, Ui.dp(c, 20));
+            portrait.setBackground(circle);
+            portrait.setOutlineProvider(new android.view.ViewOutlineProvider() {
+                @Override public void getOutline(View v, android.graphics.Outline outline) {
+                    outline.setOval(0, 0, v.getWidth(), v.getHeight());
+                }
+            });
+            av.addView(portrait, new LayoutParams(-1, -1));
+            ImageLoader.load(avatarUrl, portrait);
+        }
         head.addView(av, new LinearLayout.LayoutParams(Ui.dp(c, 40), Ui.dp(c, 40)));
 
         LinearLayout who = Ui.column(c);

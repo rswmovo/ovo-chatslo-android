@@ -47,8 +47,7 @@ public class MePage extends FrameLayout {
         head.addView(checkinBtn, cblp);
         checkinBtn.setOnClickListener(v -> doCheckin());
 
-        TextView gear = Ui.text(c, "⚙", 18, Ui.MUTED, false);
-        gear.setGravity(Gravity.CENTER);
+        TextView gear = MIcon.make(c, "settings", 20, Ui.MUTED);
         head.addView(gear, new LinearLayout.LayoutParams(Ui.dp(c, 36), Ui.dp(c, 36)));
         gear.setOnClickListener(v -> c.startActivity(new Intent(c, SettingsActivity.class)));
 
@@ -82,14 +81,20 @@ public class MePage extends FrameLayout {
         slp.topMargin = Ui.dp(c, 4);
         who.addView(signLabel, slp);
 
-        videoStat = Ui.text(c, "我的视频 · 加载中", 13, Ui.INK, true);
-        LinearLayout.LayoutParams vlp = new LinearLayout.LayoutParams(-1, -2);
-        vlp.topMargin = Ui.dp(c, 14);
-        body.addView(videoStat, vlp);
-        videoStat.setOnClickListener(v -> start(VaccHomeActivity.class));
+        LinearLayout statCard = Ui.column(c);
+        statCard.setBackground(Ui.shape(Ui.SOFT, Ui.dp(c, 16)));
+        statCard.setPadding(Ui.dp(c, 14), Ui.dp(c, 13), Ui.dp(c, 14), Ui.dp(c, 13));
+        LinearLayout.LayoutParams sclp = new LinearLayout.LayoutParams(-1, -2);
+        sclp.topMargin = Ui.dp(c, 10);
+        body.addView(statCard, sclp);
+
+        videoStat = Ui.text(c, "我的视频 · 加载中", 14, Ui.INK, true);
+        statCard.addView(videoStat);
         vaccStat = Ui.text(c, "视频号 · 加载中", 12, Ui.MUTED, false);
-        body.addView(vaccStat);
-        vaccStat.setOnClickListener(v -> start(VaccHomeActivity.class));
+        LinearLayout.LayoutParams vclp = new LinearLayout.LayoutParams(-1, -2);
+        vclp.topMargin = Ui.dp(c, 3);
+        statCard.addView(vaccStat, vclp);
+        statCard.setOnClickListener(v -> start(VaccHomeActivity.class));
 
         menuBox = Ui.column(c);
         LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(-1, -2);
@@ -97,31 +102,31 @@ public class MePage extends FrameLayout {
         body.addView(menuBox, mlp);
 
         menuBox.addView(section("账号"));
-        menuBox.addView(row(LineIcon.PERSON, "我的资料", "昵称、头像、签名", ProfileEditActivity.class));
-        menuBox.addView(row(LineIcon.VIDEO, "我的视频号", "主页、作品、关注", VaccHomeActivity.class));
-        menuBox.addView(row(LineIcon.PLUS, "发布动态 / 视频", "发一条动态或视频", PostActivity.class));
-        menuBox.addView(row(LineIcon.CONTACTS, "好友", "好友与新的好友请求", FriendsActivity.class));
-        menuBox.addView(row(LineIcon.EMOJI, "表情商店", "浏览、下载表情", StickerStoreActivity.class));
+        menuBox.addView(row("account", "我的资料", "昵称、头像、签名", ProfileEditActivity.class));
+        menuBox.addView(row("play", "我的视频号", "主页、作品、关注", VaccHomeActivity.class));
+        menuBox.addView(row("share", "发布动态 / 视频", "发一条动态或视频", PostActivity.class));
+        menuBox.addView(row("person", "好友", "好友与新的好友请求", FriendsActivity.class));
+        menuBox.addView(row("emoji", "表情商店", "浏览、下载表情", StickerStoreActivity.class));
 
         menuBox.addView(section("互动"));
-        menuBox.addView(row(LineIcon.BELL, "消息", "点赞与评论提醒", NotifActivity.class));
-        menuBox.addView(row(LineIcon.CHECK, "每日签到", "签到与排行榜", CheckinActivity.class));
-        menuBox.addView(row(LineIcon.GRID, "公告", "查看系统公告", AnnouncementActivity.class));
-        menuBox.addView(row(LineIcon.LOCK, "黑名单", "屏蔽与解除", BlockListActivity.class));
-        menuBox.addView(row(LineIcon.PLAY, "收藏的视频", "我收藏的作品", VaccFavActivity.class));
+        menuBox.addView(row("bell", "消息", "点赞与评论提醒", NotifActivity.class));
+        menuBox.addView(row("check", "每日签到", "签到与排行榜", CheckinActivity.class));
+        menuBox.addView(row("megaphone", "公告", "查看系统公告", AnnouncementActivity.class));
+        menuBox.addView(row("block", "黑名单", "屏蔽与解除", BlockListActivity.class));
+        menuBox.addView(row("heart", "收藏的视频", "我收藏的作品", VaccFavActivity.class));
 
         menuBox.addView(section("外观与数据"));
-        menuBox.addView(row(LineIcon.GRID, "界面美化", "底栏样式、主题、强调色", AppearanceActivity.class));
-        menuBox.addView(row(LineIcon.EDIT, "更换字体", "选择并应用字体", FontSettingsActivity.class));
-        menuBox.addView(row(LineIcon.GRID, "相册与存储空间", "查看占用、清理缓存", StorageActivity.class));
-        menuBox.addView(row(LineIcon.COMPASS, "网络诊断", "服务器连通性与网速", SpeedTestActivity.class));
+        menuBox.addView(row("bottom", "界面美化", "底栏样式、主题、强调色", AppearanceActivity.class));
+        menuBox.addView(row("font", "更换字体", "选择并应用字体", FontSettingsActivity.class));
+        menuBox.addView(row("storage", "相册与存储空间", "查看占用、清理缓存", StorageActivity.class));
+        menuBox.addView(row("wifi", "网络诊断", "服务器连通性与网速", SpeedTestActivity.class));
 
         menuBox.addView(section("安全与关于"));
-        menuBox.addView(row(LineIcon.LOCK, "修改密码", "账号安全", ChangePasswordActivity.class));
-        menuBox.addView(row(LineIcon.SEARCH, "搜索", "找人、找帖子", SearchActivity.class));
-        menuBox.addView(row(LineIcon.CHAT, "关于", "版本信息与官方群", AboutActivity.class));
-        menuBox.addView(row(LineIcon.PERSON, "贡献者", "项目贡献名单", ContributorsActivity.class));
-        menuBox.addView(row(LineIcon.MORE, "管理员", "封禁、下架、备份", AdminActivity.class));
+        menuBox.addView(row("lock", "修改密码", "账号安全", ChangePasswordActivity.class));
+        menuBox.addView(row("search", "搜索", "找人、找帖子", SearchActivity.class));
+        menuBox.addView(row("info", "关于", "版本信息与官方群", AboutActivity.class));
+        menuBox.addView(row("heart", "贡献者", "项目贡献名单", ContributorsActivity.class));
+        menuBox.addView(row("shield", "管理员", "封禁、下架、备份", AdminActivity.class));
 
         TextView logout = Ui.text(c, "退出登录", 15, Ui.DANGER, true);
         logout.setGravity(Gravity.CENTER);
@@ -148,7 +153,7 @@ public class MePage extends FrameLayout {
         return t;
     }
 
-    private View row(int icon, String title, String sub, Class<?> cls) {
+    private View row(String icon, String title, String sub, Class<?> cls) {
         Context c = getContext();
         LinearLayout r = Ui.row(c);
         r.setBackground(Ui.shape(Ui.SOFT, Ui.dp(c, 16)));
@@ -163,16 +168,14 @@ public class MePage extends FrameLayout {
         LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(Ui.dp(c, 30), Ui.dp(c, 30));
         ilp.rightMargin = Ui.dp(c, 12);
         r.addView(iconBox, ilp);
-        LineIcon li = new LineIcon(c);
-        li.setMode(icon);
-        li.setIconColor(Ui.GREEN_DARK);
-        iconBox.addView(li, new LinearLayout.LayoutParams(Ui.dp(c, 18), Ui.dp(c, 18)));
+        iconBox.addView(MIcon.make(c, icon, 18, Ui.GREEN_DARK),
+                new LinearLayout.LayoutParams(Ui.dp(c, 18), Ui.dp(c, 18)));
 
         LinearLayout col = Ui.column(c);
         r.addView(col, new LinearLayout.LayoutParams(0, -2, 1f));
         col.addView(Ui.text(c, title, 15, Ui.INK, true));
         if (sub != null && !sub.isEmpty()) col.addView(Ui.text(c, sub, 11, Ui.MUTED, false));
-        r.addView(Ui.text(c, "›", 18, Ui.MUTED, false));
+        r.addView(MIcon.make(c, "next", 20, Ui.MUTED));
         r.setOnClickListener(v -> start(cls));
         return r;
     }
