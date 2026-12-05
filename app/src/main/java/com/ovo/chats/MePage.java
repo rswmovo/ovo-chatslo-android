@@ -18,7 +18,8 @@ import org.json.JSONObject;
 public class MePage extends FrameLayout {
 
     private LinearLayout menuBox;
-    private TextView nameLabel, signLabel, uidLabel, videoStat, vaccStat, checkinBtn, coinLabel;
+    private TextView nameLabel, signLabel, uidLabel, videoStat, vaccStat, checkinBtn;
+    private CoinBarView coinBar;
     private CircleImageView avatar;
     private boolean checkedIn;
 
@@ -39,13 +40,6 @@ public class MePage extends FrameLayout {
         col.addView(head);
         head.addView(Ui.title(c, "我的", 26), new LinearLayout.LayoutParams(0, -2, 1f));
 
-        coinLabel = Ui.text(c, "硬币 0", 12, 0xFFB08020, true);
-        coinLabel.setGravity(Gravity.CENTER);
-        coinLabel.setBackground(Ui.ripple(Ui.SOFT, Ui.dp(c, 15)));
-        LinearLayout.LayoutParams colp = new LinearLayout.LayoutParams(Ui.dp(c, 72), Ui.dp(c, 30));
-        colp.rightMargin = Ui.dp(c, 8);
-        head.addView(coinLabel, colp);
-        coinLabel.setOnClickListener(v -> c.startActivity(new Intent(c, CheckinActivity.class)));
 
         checkinBtn = Ui.text(c, "签到", 12, Ui.GREEN_DARK, true);
         checkinBtn.setGravity(Gravity.CENTER);
@@ -58,6 +52,13 @@ public class MePage extends FrameLayout {
         TextView gear = MIcon.make(c, "settings", 20, Ui.MUTED);
         head.addView(gear, new LinearLayout.LayoutParams(Ui.dp(c, 36), Ui.dp(c, 36)));
         gear.setOnClickListener(v -> c.startActivity(new Intent(c, SettingsActivity.class)));
+
+        LinearLayout coinRow = Ui.row(c);
+        coinRow.setPadding(Ui.dp(c, 20), Ui.dp(c, 2), Ui.dp(c, 20), Ui.dp(c, 10));
+        col.addView(coinRow);
+        coinBar = new CoinBarView(c);
+        coinBar.setOnClickListener(v -> c.startActivity(new Intent(c, CheckinActivity.class)));
+        coinRow.addView(coinBar, new LinearLayout.LayoutParams(-1, Ui.dp(c, 34)));
 
         ScrollView scroll = new ScrollView(c);
         scroll.setClipToPadding(false);
@@ -205,7 +206,10 @@ public class MePage extends FrameLayout {
         if (App.myId() <= 0) return;
         Api.get("/coin_my", (json, error) -> {
             if (json == null) return;
-            if (coinLabel != null) coinLabel.setText("硬币 " + json.optInt("coins", 0));
+            if (coinBar != null) {
+                coinBar.setInfinite(json.optBoolean("infinite", false));
+                coinBar.setCoins(json.optInt("coins", 0));
+            }
         });
         Api.get("/videos_of?id=" + App.myId(), (json, error) -> {
             if (json == null) return;

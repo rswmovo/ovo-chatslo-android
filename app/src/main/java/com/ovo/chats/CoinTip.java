@@ -23,12 +23,13 @@ public class CoinTip {
         if (mid.isEmpty()) { ToastCompat.show(context, "这条视频信息缺失"); return; }
         Api.get("/coin_my", (json, error) -> {
             final int balance = json == null ? 0 : json.optInt("coins", 0);
-            build(context, moment, mid, balance, done);
+            final boolean infinite = json != null && json.optBoolean("infinite", false);
+            build(context, moment, mid, balance, infinite, done);
         });
     }
 
     private static void build(final Context context, final JSONObject moment, final String mid,
-                              final int balance, final Done done) {
+                              final int balance, final boolean infinite, final Done done) {
         final Dialog dialog = new Dialog(context);
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
         final FrameLayout root = new FrameLayout(context);
@@ -50,7 +51,7 @@ public class CoinTip {
         LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
         tlp.leftMargin = Ui.dp(context, 6);
         head.addView(title, tlp);
-        TextView bal = Ui.text(context, "硬币 " + balance, 12, Ui.MUTED, false);
+        TextView bal = Ui.text(context, infinite ? "硬币 ∞" : ("硬币 " + balance), 12, Ui.MUTED, false);
         head.addView(bal);
         card.addView(head);
 
