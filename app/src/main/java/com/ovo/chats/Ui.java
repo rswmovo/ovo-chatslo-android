@@ -96,12 +96,9 @@ public final class Ui {
         return d;
     }
 
-    /** 发帖悬浮按钮：紫渐变圆角方块 + 水波纹 */
-    public static RippleDrawable purpleFab(float radius) {
-        GradientDrawable bg = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                new int[]{0xFF7A5AC9, 0xFF5C3FA6});
-        bg.setCornerRadius(radius);
-        bg.setShape(GradientDrawable.RECTANGLE);
+    /** M3 FAB：纯色 primary、圆角 16dp、56dp 见方 */
+    public static RippleDrawable m3Fab(int color, float radius) {
+        GradientDrawable bg = shape(color, radius);
         return new RippleDrawable(ColorStateList.valueOf(0x33FFFFFF), bg, null);
     }
 
