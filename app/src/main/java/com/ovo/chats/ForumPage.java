@@ -56,10 +56,14 @@ public class ForumPage extends FrameLayout {
         listBox.setPadding(Ui.dp(c, 16), 0, Ui.dp(c, 16), 0);
         scroll.addView(listBox);
 
-        TextView fab = MIcon.make(c, "plus", 26, Color.WHITE);
+        LinearLayout fab = new LinearLayout(c);
+        fab.setOrientation(LinearLayout.VERTICAL);
         fab.setGravity(Gravity.CENTER);
-        fab.setBackground(Ui.ripple(Ui.GREEN, Ui.dp(c, 28)));
-        LayoutParams flp = new LayoutParams(Ui.dp(c, 56), Ui.dp(c, 56));
+        fab.setBackground(Ui.purpleFab(Ui.dp(c, 22)));
+        fab.setElevation(Ui.dp(c, 8));
+        View plus = MIcon.make(c, "plus", 28, 0xFFF3EDFF);
+        fab.addView(plus, new LinearLayout.LayoutParams(Ui.dp(c, 28), Ui.dp(c, 28)));
+        LayoutParams flp = new LayoutParams(Ui.dp(c, 64), Ui.dp(c, 64));
         flp.gravity = Gravity.BOTTOM | Gravity.END;
         flp.rightMargin = Ui.dp(c, 22);
         flp.bottomMargin = Ui.dp(c, 96);
