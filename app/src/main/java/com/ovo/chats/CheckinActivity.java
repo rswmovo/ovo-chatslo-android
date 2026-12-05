@@ -2,6 +2,7 @@ package com.ovo.chats;
 
 import android.view.Gravity;
 import android.view.View;
+import android.view.ViewGroup;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import org.json.JSONArray;
@@ -9,7 +10,7 @@ import org.json.JSONObject;
 
 public class CheckinActivity extends PageBase {
     private LinearLayout listBox;
-    private TextView streak, total, best;
+    private TextView streak, total, best, coinBalance;
     private TextView checkBtn;
 
     @Override protected void onBuild() {
@@ -17,8 +18,21 @@ public class CheckinActivity extends PageBase {
         LinearLayout hero = Ui.column(this);
         hero.setBackground(Ui.shape(Ui.SOFT, Ui.dp(this, 20)));
         hero.setPadding(Ui.dp(this, 18), Ui.dp(this, 20), Ui.dp(this, 18), Ui.dp(this, 20));
+        LinearLayout heroHead = Ui.row(this);
+        heroHead.setGravity(Gravity.CENTER_VERTICAL);
+        TextView cal = MIcon.make(this, "calendar", 20, Ui.GREEN_DARK);
+        heroHead.addView(cal, Ui.lp(Ui.dp(this, 24), Ui.dp(this, 24)));
+        TextView calLabel = Ui.text(this, "签到日历", 12, Ui.MUTED, false);
+        LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
+        clp.leftMargin = Ui.dp(this, 4);
+        heroHead.addView(calLabel, clp);
+        coinBalance = Ui.text(this, "硬币 0", 12, 0xFFB08020, true);
+        heroHead.addView(coinBalance);
+        hero.addView(heroHead);
+        LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        hlp.topMargin = Ui.dp(this, 10);
         streak = Ui.title(this, "0", 34);
-        hero.addView(streak);
+        hero.addView(streak, hlp);
         hero.addView(Ui.text(this, "连续签到天数", 12, Ui.MUTED, false));
         LinearLayout stats = Ui.row(this);
         stats.setPadding(0, Ui.dp(this, 16), 0, 0);
@@ -59,6 +73,9 @@ public class CheckinActivity extends PageBase {
             total.setText(String.valueOf(c.optInt("total", 0)));
             best.setText(String.valueOf(c.optInt("best", 0)));
             checkBtn.setText(c.optBoolean("today", false) ? "今天已签到" : "立即签到");
+            int coins = c.has("coins") ? c.optInt("coins", 0) : json.optInt("coins", 0);
+            coinBalance.setText("硬币 " + coins);
+            checkBtn.setText(c.optBoolean("today", false) ? "今天已签到 · 硬币 +1 已到账" : "立即签到 · 硬币 +1");
         });
         Api.get("/checkin_rank", (json, error) -> {
             if (json == null) return;

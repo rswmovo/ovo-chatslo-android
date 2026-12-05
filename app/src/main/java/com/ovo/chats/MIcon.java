@@ -68,6 +68,8 @@ public final class MIcon {
         MAP.put("hand.raised", 0x0e925);
         MAP.put("waveform", 0x0e1b8);
         MAP.put("phone.fill", 0x0e0b0);
+        MAP.put("paid", 0x0f041);
+        MAP.put("coins", 0x0f041);
         MAP.put("calendar", 0x0e935);
         MAP.put("calendar.badge.checkmark", 0x0e614);
         MAP.put("text.bubble.fill", 0x0e0b9);

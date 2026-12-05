@@ -5,6 +5,9 @@ import android.content.Context;
 import android.graphics.Color;
 import android.graphics.drawable.ColorDrawable;
 import android.text.InputType;
+import android.text.SpannableStringBuilder;
+import android.text.Spanned;
+import android.text.style.ForegroundColorSpan;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
@@ -14,21 +17,36 @@ import android.view.inputmethod.InputMethodManager;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.GridLayout;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+/** 视频评论弹层：楼层 + 回复折叠，行为对齐 iOS 的 CommentViewController */
 public class CommentsSheet {
     public interface Listener { void onComment(String text); }
     private final Context context;
     private final JSONObject moment;
     private final Listener listener;
     private Dialog dialog;
-    private LinearLayout sheet, listBox, emojiPanel;
+    private LinearLayout sheet, listBox, emojiPanel, replyChip;
+    private TextView replyChipName;
     private EditText input;
     private boolean emojiOpen = false;
+    private String replyToCid = "";
+    private String replyToName = "";
+    private final Set<String> expanded = new HashSet<>();
+    private JSONArray comments = new JSONArray();
     private static final String[] EMOJIS = {
         "😀","😂","🥰","😎","🤔","😭","👍","🎉","❤️","🔥","👏","🙏","😅","😳","🥺","🤩",
         "😴","😇","🤯","😤","😋","🤗","🫶","💯","✨","🌿","☀️","🌙","🍀","🎵","📷","🎬"
@@ -36,6 +54,20 @@ public class CommentsSheet {
 
     public CommentsSheet(Context c, JSONObject m, Listener l) {
         context = c; moment = m; listener = l;
+    }
+
+    private static String cid(JSONObject c) {
+        if (c == null) return "";
+        String v = c.optString("cid", "");
+        if (v.isEmpty()) v = c.optString("id", "");
+        return v;
+    }
+
+    private static String parentCid(JSONObject c) {
+        if (c == null) return "";
+        String v = c.optString("reply_to", "");
+        if (v.isEmpty()) v = c.optString("comment_id", "");
+        return v;
     }
 
     public void show() {
@@ -67,8 +99,20 @@ public class CommentsSheet {
         ScrollView sc = new ScrollView(context);
         sc.setVerticalScrollBarEnabled(false);
         sc.addView(listBox);
-        sheet.addView(sc, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(context, 230)));
+        sheet.addView(sc, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(context, 280)));
         loadComments();
+
+        /* 回复对象提示条 */
+        replyChip = Ui.row(context);
+        replyChip.setPadding(Ui.dp(context, 18), Ui.dp(context, 4), Ui.dp(context, 18), 0);
+        replyChipName = Ui.text(context, "", 11, Ui.GREEN_DARK, false);
+        replyChip.addView(replyChipName, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        TextView cancelReply = Ui.text(context, "取消", 11, Ui.MUTED, false);
+        cancelReply.setPadding(Ui.dp(context, 8), 0, 0, 0);
+        cancelReply.setOnClickListener(v -> clearReply());
+        replyChip.addView(cancelReply);
+        replyChip.setVisibility(View.GONE);
+        sheet.addView(replyChip);
 
         sheet.addView(Ui.divider(context));
         LinearLayout bar = Ui.row(context);
@@ -133,10 +177,20 @@ public class CommentsSheet {
         return f;
     }
 
+    /* ---------- 数据 ---------- */
+
     private void loadComments() {
+        JSONArray raw = moment.optJSONArray("comments");
+        comments = new JSONArray();
+        if (raw != null) for (int i = 0; i < raw.length(); i++) {
+            JSONObject c = raw.optJSONObject(i);
+            if (c != null) comments.put(c);
+        }
+        render();
+    }
+
+    private void render() {
         listBox.removeAllViews();
-        JSONArray comments = moment.optJSONArray("comments");
-        if (comments == null) comments = new JSONArray();
         if (comments.length() == 0) {
             TextView empty = Ui.text(context, "还没有评论，来坐第一排", 12, Ui.MUTED, false);
             empty.setGravity(Gravity.CENTER);
@@ -144,39 +198,202 @@ public class CommentsSheet {
             listBox.addView(empty);
             return;
         }
+        Map<String, JSONObject> byId = new HashMap<>();
         for (int i = 0; i < comments.length(); i++) {
-            JSONObject c = comments.optJSONObject(i); if (c == null) continue;
-            LinearLayout row = Ui.row(context);
-            row.setPadding(0, Ui.dp(context, 7), 0, Ui.dp(context, 7));
-            FrameLayout av = new FrameLayout(context);
-            av.setBackground(Ui.shape(0xFFE7DEFF, Ui.dp(context, 999)));
-            TextView a = Ui.text(context, "O", 12, Ui.GREEN_DARK, true); a.setGravity(Gravity.CENTER);
-            av.addView(a, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-            String avUrl = c.optString("user_avatar", "");
-            if (avUrl.isEmpty()) {
-                JSONObject au = c.optJSONObject("author");
-                if (au != null) avUrl = au.optString("avatar", "");
-            }
-            if (avUrl.isEmpty()) avUrl = Avatars.of(c.optInt("user_id", 0));
-            if (!avUrl.isEmpty()) {
-                android.widget.ImageView portrait = new android.widget.ImageView(context);
-                portrait.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
-                av.addView(portrait, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-                ImageLoader.load(avUrl, portrait);
-            }
-            row.addView(av, Ui.lp(Ui.dp(context, 30), Ui.dp(context, 30)));
-            LinearLayout col = Ui.column(context); col.setPadding(Ui.dp(context, 10), 0, 0, 0);
-            TextView name = Ui.text(context, c.optString("user_name", "OVO 用户"), 11.5f, Ui.GREEN_DARK, true);
-            col.addView(name);
-            TextView text = Ui.text(context, c.optString("content", ""), 13, Ui.INK, false);
-            text.setPadding(0, Ui.dp(context, 2), 0, 0);
-            col.addView(text);
-            row.addView(col, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-            TextView like = MIcon.make(context, "heart", 15, Ui.MUTED);
-            like.setPadding(Ui.dp(context, 8), 0, 0, 0);
-            row.addView(like);
-            listBox.addView(row);
+            JSONObject c = comments.optJSONObject(i);
+            String id = cid(c);
+            if (!id.isEmpty()) byId.put(id, c);
         }
+        Map<String, List<JSONObject>> children = new LinkedHashMap<>();
+        List<JSONObject> roots = new ArrayList<>();
+        for (int i = 0; i < comments.length(); i++) {
+            JSONObject c = comments.optJSONObject(i);
+            String parent = parentCid(c);
+            if (!parent.isEmpty() && byId.containsKey(parent) && !parent.equals(cid(c))) {
+                List<JSONObject> list = children.get(parent);
+                if (list == null) { list = new ArrayList<>(); children.put(parent, list); }
+                list.add(c);
+            } else {
+                roots.add(c);
+            }
+        }
+        /* 置顶楼层排最前，其余保持服务端顺序 */
+        List<JSONObject> ordered = new ArrayList<>();
+        for (JSONObject r : roots) if (r.optBoolean("pinned", false)) ordered.add(r);
+        for (JSONObject r : roots) if (!r.optBoolean("pinned", false)) ordered.add(r);
+
+        for (JSONObject root : ordered) {
+            listBox.addView(commentRow(root, false));
+            String rid = cid(root);
+            List<JSONObject> kids = children.get(rid);
+            int declared = root.optInt("reply_count", 0);
+            if (declared == 0) {
+                JSONArray arr = root.optJSONArray("replies");
+                if (arr != null) declared = arr.length();
+            }
+            int count = Math.max(kids == null ? 0 : kids.size(), declared);
+            if (count == 0) continue;
+            boolean open = expanded.contains(rid);
+            TextView toggle = Ui.text(context, open ? "收起回复  ⌃" : "共 " + count + " 条回复  ⌄",
+                    11.5f, Ui.GREEN_DARK, true);
+            toggle.setPadding(Ui.dp(context, 40), Ui.dp(context, 2), 0, Ui.dp(context, 4));
+            final String rootId = rid;
+            toggle.setOnClickListener(v -> {
+                if (expanded.contains(rootId)) expanded.remove(rootId); else expanded.add(rootId);
+                render();
+            });
+            listBox.addView(toggle);
+            if (open && kids != null) {
+                for (JSONObject kid : kids) listBox.addView(commentRow(kid, true));
+            }
+        }
+    }
+
+    private View avatarFor(JSONObject c, int size) {
+        FrameLayout av = new FrameLayout(context);
+        String seed = c.optString("user_id", c.optString("user_name", ""));
+        int color = 0xFFE7DEFF;
+        int[] palette = {0xFF6B4CC7, 0xFF3D8CDB, 0xFFE66B8C, 0xFF33AD8C, 0xFFED8F47};
+        if (!seed.isEmpty()) color = palette[Math.abs(seed.hashCode()) % palette.length];
+        av.setBackground(Ui.shape(color, Ui.dp(context, 999)));
+        String name = c.optString("user_name", "O");
+        TextView a = Ui.text(context, name.isEmpty() ? "O" : name.substring(0, 1), 12, Color.WHITE, true);
+        a.setGravity(Gravity.CENTER);
+        av.addView(a, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        String avUrl = c.optString("user_avatar", "");
+        if (avUrl.isEmpty()) {
+            JSONObject au = c.optJSONObject("author");
+            if (au != null) avUrl = au.optString("avatar", "");
+        }
+        if (avUrl.isEmpty()) avUrl = Avatars.of(c.optInt("user_id", 0));
+        if (!avUrl.isEmpty()) {
+            ImageView portrait = new ImageView(context);
+            portrait.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            av.addView(portrait, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            ImageLoader.load(avUrl, portrait);
+        }
+        return av;
+    }
+
+    private View commentRow(JSONObject c, boolean isReply) {
+        final String id = cid(c);
+        final String name = c.optString("user_name", "OVO 用户");
+        LinearLayout row = Ui.row(context);
+        row.setPadding(0, Ui.dp(context, isReply ? 4 : 7), 0, Ui.dp(context, isReply ? 4 : 7));
+        row.setBackground(Ui.ripple(Color.TRANSPARENT, Ui.dp(context, 10)));
+        if (isReply) row.addView(new View(context), Ui.lp(Ui.dp(context, 34), 1));
+        int size = isReply ? 24 : 30;
+        row.addView(avatarFor(c, size), Ui.lp(Ui.dp(context, size), Ui.dp(context, size)));
+
+        LinearLayout col = Ui.column(context);
+        col.setPadding(Ui.dp(context, 10), 0, Ui.dp(context, 8), 0);
+
+        SpannableStringBuilder head = new SpannableStringBuilder();
+        if (c.optBoolean("pinned", false) && !isReply) head.append("置顶  ");
+        head.append(name);
+        head.setSpan(new android.text.style.StyleSpan(android.graphics.Typeface.BOLD), 0, head.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        head.setSpan(new ForegroundColorSpan(Ui.GREEN_DARK), 0, head.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        String replyName = c.optString("reply_name", "");
+        if (!replyName.isEmpty() && isReply) {
+            int st = head.length();
+            head.append("  回复 ").append(replyName);
+            head.setSpan(new ForegroundColorSpan(Ui.MUTED), st, head.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        }
+        TextView nameView = Ui.text(context, "", 11.5f, Ui.GREEN_DARK, true);
+        nameView.setText(head);
+        col.addView(nameView);
+
+        String text = c.optString("content", "");
+        if (!text.isEmpty()) {
+            TextView body = Ui.text(context, text, 13, Ui.INK, false);
+            body.setPadding(0, Ui.dp(context, 2), 0, 0);
+            col.addView(body);
+        }
+        String sticker = c.optString("sticker_url", "");
+        if (!sticker.isEmpty()) {
+            ImageView st = new ImageView(context);
+            st.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            LinearLayout.LayoutParams slp = Ui.lp(Ui.dp(context, 64), Ui.dp(context, 64));
+            slp.topMargin = Ui.dp(context, 4);
+            col.addView(st, slp);
+            ImageLoader.load(sticker, st);
+        }
+
+        LinearLayout acts = Ui.row(context);
+        acts.setPadding(0, Ui.dp(context, 3), 0, 0);
+        JSONArray likes = c.optJSONArray("likes");
+        int likeCount = c.optInt("like_count", likes == null ? 0 : likes.length());
+        boolean liked = false;
+        String me = String.valueOf(App.myId());
+        if (likes != null && !me.isEmpty()) {
+            for (int i = 0; i < likes.length(); i++) {
+                if (me.equals(String.valueOf(likes.opt(i)))) { liked = true; break; }
+            }
+        }
+        final TextView likeBtn = MIcon.labeled(context, liked ? "fillheart" : "heart",
+                likeCount > 0 ? String.valueOf(likeCount) : "赞", 11.5f, liked ? 0xFFF03D6B : Ui.MUTED);
+        final boolean likedNow = liked;
+        likeBtn.setOnClickListener(v -> toggleLike(c, likedNow));
+        acts.addView(likeBtn);
+        TextView replyBtn = Ui.text(context, "回复", 11.5f, Ui.MUTED, false);
+        replyBtn.setPadding(Ui.dp(context, 18), 0, 0, 0);
+        replyBtn.setOnClickListener(v -> beginReply(id, name));
+        acts.addView(replyBtn);
+
+        String ts = c.optString("ago", "");
+        if (ts.isEmpty() && c.optLong("ts", 0) > 0) ts = LGTime.string(c.optLong("ts", 0));
+        if (!ts.isEmpty()) {
+            TextView time = Ui.text(context, ts, 10.5f, Ui.MUTED, false);
+            LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
+            tlp.leftMargin = Ui.dp(context, 12);
+            time.setGravity(Gravity.END);
+            acts.addView(time, tlp);
+        }
+        col.addView(acts);
+        row.addView(col, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        row.setOnClickListener(v -> beginReply(id, name));
+        return row;
+    }
+
+    private void toggleLike(JSONObject c, boolean likedNow) {
+        String mid = moment.optString("id", "");
+        String id = cid(c);
+        if (mid.isEmpty() || id.isEmpty() || App.guest) return;
+        JSONArray likes = c.optJSONArray("likes");
+        JSONArray next = new JSONArray();
+        String me = String.valueOf(App.myId());
+        if (likes != null) for (int i = 0; i < likes.length(); i++) {
+            String who = String.valueOf(likes.opt(i));
+            if (likedNow && me.equals(who)) continue;
+            next.put(who);
+        }
+        if (!likedNow && !me.isEmpty()) next.put(me);
+        try {
+            c.put("likes", next);
+            c.put("like_count", next.length());
+        } catch (Exception ignored) {}
+        render();
+        JSONObject body = new JSONObject();
+        try { body.put("moment_id", mid); body.put("comment_id", id); } catch (Exception ignored) {}
+        Api.post("/comment_like", body, (j, e) -> {});
+    }
+
+    private void beginReply(String id, String name) {
+        if (id.isEmpty()) return;
+        replyToCid = id;
+        replyToName = name;
+        input.setHint("回复 " + name + "…");
+        replyChipName.setText("正在回复 " + name);
+        replyChip.setVisibility(View.VISIBLE);
+        input.requestFocus();
+        showKeyboard();
+    }
+
+    private void clearReply() {
+        replyToCid = "";
+        replyToName = "";
+        input.setHint("说点什么…");
+        replyChip.setVisibility(View.GONE);
     }
 
     private void toggleEmoji() {
@@ -185,7 +402,6 @@ public class CommentsSheet {
             hideKeyboard();
             emojiPanel.setVisibility(View.VISIBLE);
             emojiOpen = true;
-            sheet.post(() -> { });
         }
     }
 
@@ -237,28 +453,80 @@ public class CommentsSheet {
         if (imm != null) imm.showSoftInput(input, InputMethodManager.SHOW_IMPLICIT);
     }
 
+    private String rootOf(String id) {
+        if (id.isEmpty()) return "";
+        for (int i = 0; i < comments.length(); i++) {
+            JSONObject c = comments.optJSONObject(i);
+            if (id.equals(cid(c))) {
+                String p = parentCid(c);
+                return p.isEmpty() ? id : p;
+            }
+        }
+        return id;
+    }
+
     private void send() {
-        String text = input.getText().toString().trim();
+        final String text = input.getText().toString().trim();
         if (text.isEmpty()) return;
-        JSONArray comments = moment.optJSONArray("comments");
-        if (comments == null) comments = new JSONArray();
+        final String targetCid = replyToCid;
+        final String targetName = replyToName;
+        final String root = rootOf(targetCid);
+
+        /* 先本地插入，交互不等网络 */
         JSONObject c = new JSONObject();
         try {
+            c.put("cid", "tmp" + System.currentTimeMillis());
+            c.put("id", "tmp" + System.currentTimeMillis());
             c.put("user_name", App.myName());
+            c.put("user_id", App.myId());
             c.put("content", text);
             c.put("ts", System.currentTimeMillis() / 1000);
+            c.put("reply_to", targetCid.isEmpty() ? "" : root);
+            c.put("reply_name", targetName);
+            c.put("likes", new JSONArray());
             comments.put(c);
-            moment.put("comments", comments);
         } catch (Exception ignored) {}
+        if (!targetCid.isEmpty()) expanded.add(root);
         input.setText("");
-        loadComments();
+        clearReply();
+        render();
         if (listener != null) listener.onComment(text);
+
         String mid = moment.optString("id", "");
-        if (!mid.isEmpty() && !App.guest) {
-            JSONObject body = new JSONObject();
-            try { body.put("moment_id", mid); body.put("content", text); } catch (Exception ignored) {}
-            Api.post("/comment", body, (j, e) -> {});
-        }
+        if (mid.isEmpty() || App.guest) return;
+        JSONObject body = new JSONObject();
+        try {
+            body.put("moment_id", mid);
+            body.put("content", text);
+            if (!targetCid.isEmpty()) body.put("comment_id", targetCid);
+        } catch (Exception ignored) {}
+        Api.post("/comment", body, (j, e) -> {
+            if (e != null || !Api.ok(j)) {
+                ToastCompat.show(context, e != null ? e : Api.error(j, "评论发送失败"));
+                loadComments();
+                return;
+            }
+            syncFromServer(mid);
+        });
+    }
+
+    private void syncFromServer(String mid) {
+        Api.get("/moments", (json, e) -> {
+            if (json == null) return;
+            JSONArray arr = json.optJSONArray("moments");
+            if (arr == null) return;
+            for (int i = 0; i < arr.length(); i++) {
+                JSONObject m = arr.optJSONObject(i);
+                if (m != null && mid.equals(m.optString("id", ""))) {
+                    JSONArray next = m.optJSONArray("comments");
+                    try {
+                        if (next != null) moment.put("comments", next);
+                    } catch (Exception ignored) {}
+                    loadComments();
+                    return;
+                }
+            }
+        });
     }
 
     private void dismiss() {
