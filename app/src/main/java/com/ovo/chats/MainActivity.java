@@ -62,6 +62,14 @@ public class MainActivity extends Activity {
 
     /** 启动加载页：纯黑背景 + 双弧旋转动画，主页数据到齐后再淡出 */
     private void showStartupLoader(FrameLayout root) {
+        try {
+            buildStartupLoader(root);
+        } catch (Throwable ignored) {
+            loader = null;
+        }
+    }
+
+    private void buildStartupLoader(FrameLayout root) {
         loader = new FrameLayout(this);
         loader.setBackgroundColor(Color.BLACK);
         loader.setClickable(true);

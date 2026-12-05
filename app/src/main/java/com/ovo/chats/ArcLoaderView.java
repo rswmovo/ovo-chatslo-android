@@ -1,28 +1,41 @@
 package com.ovo.chats;
 
-import android.animation.ValueAnimator;
 import android.content.Context;
+import android.graphics.Bitmap;
 import android.graphics.Canvas;
-import android.graphics.Color;
+import android.graphics.Matrix;
 import android.graphics.Paint;
 import android.graphics.Path;
-import android.graphics.RectF;
 import android.view.View;
-import android.view.animation.LinearInterpolator;
 
-/** 启动加载动画：两条紫色弧线绕圈旋转（浅紫细弧 + 深紫波浪弧） */
+/**
+ * 启动加载动画：Material 3 风格的 Circular Wavy Progress Indicator。
+ * 一条细圆弧当轨道，一条沿轨道起伏的粗波浪弧当进度，同径、上下留缺口，整体匀速旋转。
+ * 图形只在尺寸变化时画一次并缓存成位图，onDraw 只做旋转，避免每帧重算路径。
+ */
 public class ArcLoaderView extends View {
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final RectF box = new RectF();
-    private final Path wavy = new Path();
-    private float angle = 0;
-    private ValueAnimator animator;
+    private final Paint bitmapPaint = new Paint(Paint.FILTER_BITMAP_FLAG);
+    private final Matrix matrix = new Matrix();
+    private Bitmap cache;
+    private float angle = 0f;
+    private long lastFrame = 0L;
+    private boolean running = false;
 
     public ArcLoaderView(Context c) {
         super(c);
         paint.setStyle(Paint.Style.STROKE);
         paint.setStrokeCap(Paint.Cap.ROUND);
     }
+
+    public void start() {
+        if (running) return;
+        running = true;
+        lastFrame = 0L;
+        postInvalidateOnAnimation();
+    }
+
+    public void stop() { running = false; }
 
     @Override protected void onAttachedToWindow() {
         super.onAttachedToWindow();
@@ -34,46 +47,37 @@ public class ArcLoaderView extends View {
         super.onDetachedFromWindow();
     }
 
-    public void start() {
-        if (animator != null) return;
-        animator = ValueAnimator.ofFloat(0f, 360f);
-        animator.setDuration(1500);
-        animator.setRepeatCount(ValueAnimator.INFINITE);
-        animator.setInterpolator(new LinearInterpolator());
-        animator.addUpdateListener(a -> {
-            angle = (float) a.getAnimatedValue();
-            invalidate();
-        });
-        animator.start();
+    @Override protected void onSizeChanged(int w, int h, int oldw, int oldh) {
+        super.onSizeChanged(w, h, oldw, oldh);
+        if (cache != null && !cache.isRecycled()) { cache.recycle(); }
+        cache = null;
+        buildCache(Math.min(w, h));
     }
 
-    public void stop() {
-        if (animator != null) { animator.cancel(); animator = null; }
-    }
+    private void buildCache(int size) {
+        if (size <= 0) return;
+        try {
+            Bitmap bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
+            Canvas c = new Canvas(bmp);
+            float cx = size / 2f, cy = size / 2f;
+            float r = size * 0.30f;
 
-    @Override protected void onDraw(Canvas canvas) {
-        float size = Math.min(getWidth(), getHeight());
-        float cx = getWidth() / 2f, cy = getHeight() / 2f;
-        float r = size * 0.30f;
+            paint.setStrokeWidth(size * 0.072f);
+            paint.setColor(0xFFC0ADF0);
+            Path light = new Path();
+            sampleArc(light, cx, cy, r, 288f, -196f, 0f, 0f, 220);
+            c.drawPath(light, paint);
 
-        canvas.save();
-        canvas.rotate(angle, cx, cy);
+            paint.setStrokeWidth(size * 0.078f);
+            paint.setColor(0xFF6A4CB5);
+            Path wave = new Path();
+            sampleArc(wave, cx, cy, r, 302f, 148f, size * 0.05f, 0f, 300);
+            c.drawPath(wave, paint);
 
-        /* 一个圆：从右上绕左侧到右下的细圆弧 */
-        paint.setStrokeWidth(size * 0.072f);
-        paint.setColor(0xFFC0ADF0);
-        wavy.reset();
-        sampleArc(wavy, cx, cy, r, 288f, -196f, 0f, 0f, 220);
-        canvas.drawPath(wavy, paint);
-
-        /* 一条波浪：右上沿右侧绕到下方，沿轨道上下起伏 */
-        paint.setStrokeWidth(size * 0.078f);
-        paint.setColor(0xFF6A4CB5);
-        wavy.reset();
-        sampleArc(wavy, cx, cy, r, 302f, 148f, size * 0.05f, angle * 0.02f, 300);
-        canvas.drawPath(wavy, paint);
-
-        canvas.restore();
+            cache = bmp;
+        } catch (Throwable ignored) {
+            cache = null;
+        }
     }
 
     private void sampleArc(Path path, float cx, float cy, float r, float fromDeg, float sweepDeg,
@@ -88,10 +92,25 @@ public class ArcLoaderView extends View {
         }
     }
 
-    @Override protected void onMeasure(int widthSpec, int heightSpec) {
-        int w = MeasureSpec.getSize(widthSpec);
-        int h = MeasureSpec.getSize(heightSpec);
-        int s = Math.min(w, h);
-        setMeasuredDimension(s, s);
+    @Override protected void onDraw(Canvas canvas) {
+        super.onDraw(canvas);
+        long now = System.nanoTime();
+        if (lastFrame != 0L) {
+            float delta = (now - lastFrame) / 1000000000f;
+            angle = (angle + delta * 240f) % 360f;
+        }
+        lastFrame = now;
+
+        if (cache == null || cache.isRecycled()) {
+            buildCache(Math.min(getWidth(), getHeight()));
+        }
+        if (cache == null) return;
+        if (getWidth() <= 0 || getHeight() <= 0) return;
+
+        matrix.reset();
+        matrix.postRotate(angle, getWidth() / 2f, getHeight() / 2f);
+        canvas.drawBitmap(cache, matrix, bitmapPaint);
+
+        if (running) postInvalidateOnAnimation();
     }
 }
