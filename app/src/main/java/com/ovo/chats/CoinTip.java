@@ -146,11 +146,13 @@ public class CoinTip {
         coin.setOnClickListener(drop);
         coinStage.setOnClickListener(drop);
 
+        final String upAvatar = avatarOf(moment);
         submit.setOnClickListener(v -> {
             int n = picked[0];
             if (n <= 0) { ToastCompat.show(context, "先点金币投一枚"); return; }
             submit.setEnabled(false);
             submit.setText("投币中…");
+            playTruck(root, context, upAvatar, n);
             JSONObject body = new JSONObject();
             try { body.put("moment_id", mid); body.put("count", n); } catch (Exception ignored) {}
             Api.post("/coin_tip", body, (json, error) -> {
@@ -184,6 +186,76 @@ public class CoinTip {
         dialog.show();
     }
 
+
+    /** UP 主头像：优先 moment 自带，其次 author */
+    private static String avatarOf(JSONObject moment) {
+        if (moment == null) return "";
+        String url = Api.str(moment, "avatar", "");
+        if (url.isEmpty()) {
+            JSONObject author = Api.obj(moment, "author");
+            if (author != null) url = Api.str(author, "avatar", "");
+        }
+        if (url.isEmpty()) url = Avatars.of(moment.optInt("uid", 0));
+        return url;
+    }
+
+    /**
+     * 投币中：箱子落到快递车上，车开走，落点是 UP 主头像。
+     */
+    private static void playTruck(final FrameLayout root, Context c, String avatarUrl, int count) {
+        final FrameLayout scene = new FrameLayout(c);
+        scene.setBackground(Ui.shape(Ui.WHITE, Ui.dp(c, 22)));
+        FrameLayout.LayoutParams slp = new FrameLayout.LayoutParams(Ui.dp(c, 300), Ui.dp(c, 190));
+        slp.gravity = Gravity.CENTER;
+        root.addView(scene, slp);
+
+        final TextView truck = Ui.text(c, "🚚", 40, Ui.INK, false);
+        truck.setGravity(Gravity.CENTER);
+        FrameLayout.LayoutParams tlp = new FrameLayout.LayoutParams(Ui.dp(c, 84), Ui.dp(c, 64));
+        tlp.leftMargin = Ui.dp(c, 26);
+        tlp.topMargin = Ui.dp(c, 92);
+        scene.addView(truck, tlp);
+
+        final TextView box = Ui.text(c, "📦", 30, Ui.INK, false);
+        box.setGravity(Gravity.CENTER);
+        FrameLayout.LayoutParams blp = new FrameLayout.LayoutParams(Ui.dp(c, 46), Ui.dp(c, 46));
+        blp.leftMargin = Ui.dp(c, 44);
+        blp.topMargin = Ui.dp(c, 4);
+        scene.addView(box, blp);
+
+        final CircleImageView avatar = new CircleImageView(c);
+        avatar.setBackground(Ui.shape(0xFFE7DEFF, Ui.dp(c, 28)));
+        FrameLayout.LayoutParams alp = new FrameLayout.LayoutParams(Ui.dp(c, 56), Ui.dp(c, 56));
+        alp.leftMargin = Ui.dp(c, 218);
+        alp.topMargin = Ui.dp(c, 62);
+        scene.addView(avatar, alp);
+        avatar.setAlpha(0.25f);
+        avatar.setScaleX(0.6f);
+        avatar.setScaleY(0.6f);
+        if (avatarUrl != null && !avatarUrl.isEmpty()) ImageLoader.load(avatarUrl, avatar);
+
+        final TextView caption = Ui.text(c, "投币中…", 12, Ui.MUTED, true);
+        caption.setGravity(Gravity.CENTER);
+        FrameLayout.LayoutParams clp2 = new FrameLayout.LayoutParams(-1, -2);
+        clp2.gravity = Gravity.BOTTOM;
+        clp2.bottomMargin = Ui.dp(c, 16);
+        scene.addView(caption, clp2);
+
+        // 箱子落车
+        box.animate().translationY(Ui.dp(c, 62)).setDuration(340)
+                .withEndAction(() -> {
+                    truck.animate().scaleY(0.92f).setDuration(90).withEndAction(() ->
+                            truck.animate().scaleY(1f).setDuration(110).start()).start();
+                    // 车开向头像
+                    truck.animate().translationX(Ui.dp(c, 128)).setDuration(680).setStartDelay(90)
+                            .withEndAction(() -> {
+                                box.animate().translationX(Ui.dp(c, 128)).alpha(0f).setDuration(320).start();
+                                avatar.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(340).start();
+                                caption.setText("投币成功");
+                                caption.setTextColor(Ui.GREEN_DARK);
+                            }).start();
+                }).start();
+    }
     /** 金币从左边飞进右边的箱子 */
     private static void fly(final FrameLayout root, View from, View to, Context c) {
         try {

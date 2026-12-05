@@ -20,6 +20,7 @@ import org.json.JSONObject;
 /** 帖子详情：楼主评论带红色 UP，楼主可置顶 */
 public class ForumDetailActivity extends Activity {
     private JSONObject post;
+    private TextView emptyHint;
     private LinearLayout listBox;
     private EditText input;
     private ScrollView scroll;
@@ -214,8 +215,24 @@ public class ForumDetailActivity extends Activity {
                     JSONObject r = arr.optJSONObject(i);
                     if (r != null) addReplyRow(r);
                 }
+                if (arr.length() == 0) showEmptyHint();
             });
         } catch (Exception ignored) {}
+    }
+
+    /** 没有评论时，提示排在帖子正文下面，不压正文 */
+    private void showEmptyHint() {
+        if (emptyHint != null) { emptyHint.setVisibility(View.VISIBLE); return; }
+        emptyHint = Ui.text(this, "还没有评论，快来说两句", 13, Ui.MUTED, false);
+        emptyHint.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+        lp.topMargin = Ui.dp(this, 26);
+        lp.bottomMargin = Ui.dp(this, 26);
+        listBox.addView(emptyHint, lp);
+    }
+
+    private void hideEmptyHint() {
+        if (emptyHint != null) emptyHint.setVisibility(View.GONE);
     }
 
     private void addReplyRow(JSONObject r) {
@@ -323,6 +340,7 @@ public class ForumDetailActivity extends Activity {
                 if (error != null) { ToastCompat.show(this, error); return; }
                 if (!Api.ok(json)) { ToastCompat.show(this, Api.error(json, "发送失败")); return; }
                 JSONObject fresh = json.optJSONObject("reply");
+                hideEmptyHint();
                 if (fresh != null) addReplyRow(fresh);
             });
         } catch (Exception ignored) {}
