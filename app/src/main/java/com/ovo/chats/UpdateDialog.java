@@ -67,14 +67,30 @@ public final class UpdateDialog {
         TextView later = Ui.text(act, "稍后", 14, Ui.MUTED, true);
         later.setGravity(Gravity.CENTER);
         later.setBackground(Ui.ripple(Ui.SOFT, Ui.dp(act, 20)));
-        btns.addView(later, Ui.lp(Ui.dp(act, 82), Ui.dp(act, 42)));
+        btns.addView(later, Ui.lp(Ui.dp(act, 68), Ui.dp(act, 42)));
         later.setOnClickListener(v -> d.dismiss());
 
-        final TextView go = Ui.text(act, canDownload ? "立即更新" : "去下载", 14, Color.WHITE, true);
+        /* 浏览器下载：交给浏览器下载，再走系统安装器 */
+        TextView browser = Ui.text(act, "浏览器下载", 13, Ui.GREEN_DARK, true);
+        browser.setGravity(Gravity.CENTER);
+        browser.setBackground(Ui.stroke(0x00000000, Ui.dp(act, 20), Ui.LINE, Ui.dp(act, 1)));
+        LinearLayout.LayoutParams brlp = Ui.lp(Ui.dp(act, 104), Ui.dp(act, 42));
+        brlp.leftMargin = Ui.dp(act, 8);
+        btns.addView(browser, brlp);
+        browser.setOnClickListener(v -> {
+            d.dismiss();
+            try {
+                act.startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url)));
+            } catch (Exception e) {
+                ToastCompat.show(act, "没有可用的浏览器");
+            }
+        });
+
+        final TextView go = Ui.text(act, canDownload ? "应用内下载" : "去下载", 13, Color.WHITE, true);
         go.setGravity(Gravity.CENTER);
         go.setBackground(Ui.ripple(Ui.GREEN, Ui.dp(act, 20)));
         LinearLayout.LayoutParams glp = Ui.lp(Ui.dp(act, 104), Ui.dp(act, 42));
-        glp.leftMargin = Ui.dp(act, 10);
+        glp.leftMargin = Ui.dp(act, 8);
         btns.addView(go, glp);
 
         go.setOnClickListener(v -> {

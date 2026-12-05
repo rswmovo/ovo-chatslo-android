@@ -18,6 +18,8 @@ public class CheckUpdateActivity extends Activity {
     private TextView check;
     private ProgressBar bar;
     private String latestTag = "";
+    private String latestUrl = "";
+    private TextView browser;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -69,6 +71,24 @@ public class CheckUpdateActivity extends Activity {
         check.setOnClickListener(v -> doCheck());
         card.addView(check, clp);
 
+        /* 浏览器下载：交给浏览器，装完走系统安装器 */
+        browser = Ui.text(this, "用浏览器下载", 14, Ui.GREEN_DARK, true);
+        browser.setGravity(Gravity.CENTER);
+        browser.setBackground(Ui.stroke(0x00000000, Ui.dp(this, 20), Ui.LINE, Ui.dp(this, 1)));
+        LinearLayout.LayoutParams brp = new LinearLayout.LayoutParams(-1, Ui.dp(this, 44));
+        brp.topMargin = Ui.dp(this, 10);
+        browser.setVisibility(View.GONE);
+        card.addView(browser, brp);
+        browser.setOnClickListener(v -> {
+            if (latestUrl == null || latestUrl.isEmpty()) return;
+            try {
+                startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW,
+                        android.net.Uri.parse(latestUrl)));
+            } catch (Exception e) {
+                ToastCompat.show(this, "没有可用的浏览器");
+            }
+        });
+
         TextView repo = Ui.text(this, "更新源：github.com/" + Update.REPO, 11, Ui.MUTED, false);
         repo.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(-1, -2);
@@ -97,8 +117,10 @@ public class CheckUpdateActivity extends Activity {
                 return;
             }
             status.setText("发现新版本 " + latestTag);
-            check.setText("下载并安装 " + latestTag);
-            check.setOnClickListener(v -> download(Update.apkUrl(release)));
+            check.setText("应用内下载 " + latestTag);
+            latestUrl = Update.apkUrl(release);
+            browser.setVisibility(latestUrl.isEmpty() ? View.GONE : View.VISIBLE);
+            check.setOnClickListener(v -> download(latestUrl));
         });
     }
 

@@ -11,7 +11,7 @@ $BT/aapt2 compile --dir app/src/main/res -o build/res.zip
 $BT/aapt2 link -o build/base.apk -I $PLAT \
   --manifest app/src/main/AndroidManifest.xml -R build/res.zip --auto-add-overlay -A app/src/main/assets \
   --java build/gen --min-sdk-version 23 --target-sdk-version 34 \
-  --version-code 39 --version-name 2.4.16
+  --version-code 40 --version-name 2.4.17
 
 find build/gen -name "R.java" > build/sources.txt
 find app/src/main/java -name "*.java" >> build/sources.txt
@@ -30,5 +30,5 @@ fi
 
 $BT/zipalign -f 4 build/base.apk build/aligned.apk
 $BT/apksigner sign --ks build/ks.jks --ks-pass pass:ovochats --key-pass pass:ovochats \
-  --out ovo-chatslo-android-2.4.16.apk build/aligned.apk
-$BT/apksigner verify ovo-chatslo-android-2.4.16.apk && ls -la ovo-chatslo-android-2.4.16.apk
+  --out ovo-chatslo-android-2.4.17.apk build/aligned.apk
+$BT/apksigner verify ovo-chatslo-android-2.4.17.apk && ls -la ovo-chatslo-android-2.4.17.apk
