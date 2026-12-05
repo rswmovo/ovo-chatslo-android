@@ -182,6 +182,16 @@ public class FeedPage extends FrameLayout {
         private final String url;
         private final View playBadge;
         private boolean cacheAttempted = false;
+        private android.media.MediaPlayer player;
+        private TextView soundBadge;
+
+        /* 进页面默认静音，点一下才开声音 */
+        static boolean soundOn(Context c) {
+            return c.getSharedPreferences("ovo_feed", Context.MODE_PRIVATE).getBoolean("sound", false);
+        }
+        static void setSoundOn(Context c, boolean on) {
+            c.getSharedPreferences("ovo_feed", Context.MODE_PRIVATE).edit().putBoolean("sound", on).apply();
+        }
 
         FeedItemView(Context c, JSONObject m) {
             super(c);
@@ -215,6 +225,23 @@ public class FeedPage extends FrameLayout {
             buildInfo(c, m);
             buildRail(c, m);
             buildDanmaku(c, m);
+
+            soundBadge = Ui.text(c, soundOn(c) ? "🔊 声音开" : "🔇 点击开声音", 11, Color.WHITE, true);
+            soundBadge.setGravity(Gravity.CENTER);
+            soundBadge.setBackground(Ui.shape(0x66000000, Ui.dp(c, 14)));
+            soundBadge.setPadding(Ui.dp(c, 10), Ui.dp(c, 5), Ui.dp(c, 10), Ui.dp(c, 5));
+            LayoutParams sbLp = new LayoutParams(-2, -2);
+            sbLp.leftMargin = Ui.dp(c, 18);
+            sbLp.bottomMargin = Ui.dp(c, 112);
+            sbLp.gravity = Gravity.BOTTOM | Gravity.START;
+            addView(soundBadge, sbLp);
+            soundBadge.setOnClickListener(v -> {
+                boolean next = !soundOn(c);
+                setSoundOn(c, next);
+                if (player != null) player.setVolume(next ? 1f : 0f, next ? 1f : 0f);
+                soundBadge.setText(next ? "🔊 声音开" : "🔇 点击开声音");
+                ToastCompat.show(c, next ? "已开启声音" : "已静音");
+            });
 
             setOnClickListener(v -> {
                 if (video != null && video.isPlaying()) { video.pause(); playBadge.setVisibility(VISIBLE); }
@@ -374,7 +401,10 @@ public class FeedPage extends FrameLayout {
                 video = new VideoView(getContext());
                 addView(video, 1, new LayoutParams(-1, -1));
                 video.setOnPreparedListener(mp -> {
+                    player = mp;
                     mp.setLooping(true);
+                    float v = soundOn(getContext()) ? 1f : 0f;
+                    mp.setVolume(v, v);
                     if (active) { video.start(); playBadge.setVisibility(GONE); }
                 });
                 playBadge.setVisibility(VISIBLE);

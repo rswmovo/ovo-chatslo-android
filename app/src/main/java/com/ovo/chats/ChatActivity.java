@@ -158,6 +158,7 @@ public class ChatActivity extends Activity {
         LinearLayout.LayoutParams qlp = Ui.lp(Ui.dp(this, 36), Ui.dp(this, 36));
         qlp.leftMargin = Ui.dp(this, 4);
         inputBar.addView(plusBtn, qlp);
+        if (input != null) input.setText(draftGet());
 
         input = Ui.field(this, "发消息…");
         input.setBackground(null);
@@ -294,8 +295,27 @@ public class ChatActivity extends Activity {
     }
 
     @Override protected void onPause() {
+        draftSave();
         super.onPause();
         alive = false;
+    }
+
+    private String draftKey() { return gid > 0 ? ("g" + gid) : ("u" + peer); }
+
+    private void draftSave() {
+        if (input == null) return;
+        String text = input.getText() == null ? "" : input.getText().toString();
+        android.content.SharedPreferences sp = getSharedPreferences("ovo_drafts", MODE_PRIVATE);
+        if (text.trim().isEmpty()) sp.edit().remove(draftKey()).apply();
+        else sp.edit().putString(draftKey(), text).apply();
+    }
+
+    private String draftGet() {
+        return getSharedPreferences("ovo_drafts", MODE_PRIVATE).getString(draftKey(), "");
+    }
+
+    private void draftClear() {
+        getSharedPreferences("ovo_drafts", MODE_PRIVATE).edit().remove(draftKey()).apply();
     }
 
     @Override protected void onDestroy() {
@@ -686,6 +706,7 @@ public class ChatActivity extends Activity {
         String text = input.getText().toString().trim();
         if (text.isEmpty()) return;
         input.setText("");
+        draftClear();
         clearQuote();
         JSONObject m = MessageStore.make(text, "text", true);
         try { m.put("from", App.myId()); m.put("from_name", App.myName()); } catch (Exception ignored) {}

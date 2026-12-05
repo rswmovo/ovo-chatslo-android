@@ -1,6 +1,7 @@
 package com.ovo.chats;
 
 import android.content.Context;
+import android.content.SharedPreferences;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
@@ -107,10 +108,25 @@ public final class Ui {
         return new RippleDrawable(ColorStateList.valueOf(0x22000000), bg, null);
     }
 
+    /** 字体大小档位：0 小 / 1 标准 / 2 大 / 3 特大 */
+    public static float fontScale(Context c) {
+        int level = 1;
+        try {
+            SharedPreferences sp = c.getApplicationContext().getSharedPreferences("ovo_font", Context.MODE_PRIVATE);
+            level = sp.contains("level") ? sp.getInt("level", 1) : App.prefs().getInt("ovo_font_level", 1);
+        } catch (Throwable ignored) {}
+        switch (level) {
+            case 0: return 0.9f;
+            case 2: return 1.15f;
+            case 3: return 1.3f;
+            default: return 1f;
+        }
+    }
+
     public static TextView text(Context c, String s, float size, int color, boolean bold) {
         TextView t = new TextView(c);
         t.setText(s);
-        t.setTextSize(size);
+        t.setTextSize(Math.max(9f, size * fontScale(c)));
         t.setTextColor(color);
         t.setTypeface(Typeface.create("sans-serif", bold ? Typeface.BOLD : Typeface.NORMAL));
         t.setIncludeFontPadding(false);

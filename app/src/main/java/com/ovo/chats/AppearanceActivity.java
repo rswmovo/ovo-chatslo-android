@@ -54,6 +54,20 @@ public class AppearanceActivity extends PageBase {
         }
         body2.addView(colors);
         body2.addView(hint("强调色影响按钮与高亮，需要重启应用生效。"));
+
+        body2.addView(section("字体大小"));
+        String[] sizes = {"小", "标准", "大", "特大"};
+        int level = App.prefs().getInt("ovo_font_level", 1);
+        for (int i = 0; i < sizes.length; i++) {
+            final int idx = i;
+            body2.addView(card(row(sizes[i], level == idx ? "使用中" : "", () -> {
+                App.prefs().edit().putInt("ovo_font_level", idx).apply();
+                getSharedPreferences("ovo_font", MODE_PRIVATE).edit().putInt("level", idx).apply();
+                ToastCompat.show(this, "已切换到" + sizes[idx] + "字体");
+                recreate();
+            })));
+        }
+        body2.addView(hint("字体大小立即生效，聊天、列表、按钮一起变。"));
     }
 
     private void setBar(String style) {
