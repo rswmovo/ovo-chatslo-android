@@ -66,12 +66,17 @@ public class SettingsActivity extends Activity {
         }));
         body.addView(row("检查更新", "当前 " + Config.VERSION, () -> startActivity(new android.content.Intent(this, CheckUpdateActivity.class))));
         boolean auto = App.prefs().getBoolean("autoUpdate", true);
-        body.addView(row("自动更新", auto ? "开" : "关", () -> {
+        TextView autoValue = Ui.text(this, auto ? "开" : "关", 12, Ui.MUTED, false);
+        View autoRow = row("自动更新", "", () -> {
             boolean on = App.prefs().getBoolean("autoUpdate", true);
-            App.prefs().edit().putBoolean("autoUpdate", !on).apply();
-            ToastCompat.show(this, on ? "已关闭自动更新" : "已开启自动更新，启动时自动检查");
-            recreate();
-        }));
+            boolean next = !on;
+            App.prefs().edit().putBoolean("autoUpdate", next).apply();
+            autoValue.setText(next ? "开" : "关");
+            ToastCompat.show(this, next ? "已开启自动更新，启动时自动检查" : "已关闭自动更新");
+        });
+        LinearLayout autoBox = (LinearLayout) autoRow;
+        autoBox.addView(autoValue, autoBox.getChildCount() - 1);
+        body.addView(autoRow);
         body.addView(row("用户守则与隐私政策", "", () -> startActivity(new android.content.Intent(this, LegalActivity.class))));
         body.addView(row("关于 ovo-chatslo", Config.VERSION, () -> new AlertDialog.Builder(this)
                 .setTitle("ovo-chatslo")

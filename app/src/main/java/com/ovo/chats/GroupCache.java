@@ -1,0 +1,53 @@
+package com.ovo.chats;
+
+import org.json.JSONObject;
+
+import java.util.HashMap;
+import java.util.Map;
+
+/** 群资料本地缓存：进群即预取，打开群资料时直接读缓存，后台再刷新 */
+public final class GroupCache {
+    private static final Map<Integer, JSONObject> DATA = new HashMap<>();
+    private static final Map<Integer, Long> AT = new HashMap<>();
+    private static final Map<Integer, Boolean> LOADING = new HashMap<>();
+    private static final long TTL = 5 * 60 * 1000L;
+
+    private GroupCache() {}
+
+    public static JSONObject get(int gid) {
+        if (gid <= 0) return null;
+        Long at = AT.get(gid);
+        if (at == null) return null;
+        if (System.currentTimeMillis() - at > TTL) return null;
+        return DATA.get(gid);
+    }
+
+    public static JSONObject getAny(int gid) {
+        return gid <= 0 ? null : DATA.get(gid);
+    }
+
+    public static synchronized void prefetch(final int gid) {
+        if (gid <= 0) return;
+        if (get(gid) != null) return;
+        if (LOADING.containsKey(gid)) return;
+        LOADING.put(gid, true);
+        Api.get("/group_info?gid=" + gid, (json, error) -> {
+            LOADING.remove(gid);
+            if (error != null) return;
+            JSONObject g = Api.obj(json, "group");
+            if (g == null) return;
+            put(gid, g);
+        });
+    }
+
+    public static void put(int gid, JSONObject group) {
+        if (gid <= 0 || group == null) return;
+        DATA.put(gid, group);
+        AT.put(gid, System.currentTimeMillis());
+    }
+
+    public static void clear(int gid) {
+        DATA.remove(gid);
+        AT.remove(gid);
+    }
+}

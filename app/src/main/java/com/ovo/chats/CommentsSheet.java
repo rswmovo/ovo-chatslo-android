@@ -88,6 +88,18 @@ public class CommentsSheet {
         send.setPadding(Ui.dp(context, 12), 0, Ui.dp(context, 12), 0);
         bar.addView(send, Ui.lp(ViewGroup.LayoutParams.WRAP_CONTENT, Ui.dp(context, 40)));
         send.setOnClickListener(v -> send());
+        final TextView sendRef = send;
+        send.setEnabled(false);
+        send.setAlpha(0.45f);
+        input.addTextChangedListener(new android.text.TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) {}
+            @Override public void onTextChanged(CharSequence s, int a, int b, int c) {
+                boolean on = s != null && s.toString().trim().length() > 0;
+                sendRef.setEnabled(on);
+                sendRef.setAlpha(on ? 1f : 0.45f);
+            }
+            @Override public void afterTextChanged(android.text.Editable s) {}
+        });
         input.setOnFocusChangeListener((v, hasFocus) -> { if (hasFocus) hideEmoji(); });
         sheet.addView(bar);
 

@@ -109,6 +109,7 @@ public class ChatActivity extends Activity {
         nlp.leftMargin = Ui.dp(this, 16); nlp.rightMargin = Ui.dp(this, 16); nlp.topMargin = Ui.dp(this, 6);
         root.addView(noticeBanner, nlp);
         refreshNotice();
+        if (gid > 0) { GroupCache.prefetch(gid); }
 
         scroll = new ScrollView(this);
         scroll.setVerticalScrollBarEnabled(false);
@@ -766,6 +767,18 @@ public class ChatActivity extends Activity {
         box.setBackgroundColor(Ui.WHITE);
         box.setPadding(0, Ui.dp(this, 10), 0, Ui.dp(this, 10));
         TextView title = Ui.title(this, "群工具", 15); title.setGravity(Gravity.CENTER); title.setPadding(0, 0, 0, Ui.dp(this, 8)); box.addView(title);
+
+        JSONObject cached = GroupCache.getAny(gid);
+        if (cached != null) {
+            String gname = Api.str(cached, "name", "群聊");
+            int members = Api.arr(cached, "members").length();
+            TextView info = Ui.text(this, gname + (members > 0 ? " · " + members + " 人" : ""), 12, Ui.MUTED, false);
+            info.setGravity(Gravity.CENTER);
+            info.setPadding(0, 0, 0, Ui.dp(this, 8));
+            box.addView(info, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            String notice = Api.str(cached, "notice", "");
+            if (!notice.isEmpty()) { App.prefs().edit().putString("notice_" + gid, notice).apply(); refreshNotice(); }
+        }
         String[] items = {"群公告置顶", "群投票", "群待办", "@接龙", "拍一拍"};
         for (String it : items) {
             TextView t = Ui.text(this, it, 14, Ui.INK, false);
