@@ -121,6 +121,25 @@ public final class Api {
         return e.isEmpty() ? fallback : e;
     }
 
+    /** 服务端按 Content-Type 判定类型，octet-stream 会被直接拒绝 */
+    private static String mimeOf(String fileName) {
+        String n = fileName == null ? "" : fileName.toLowerCase();
+        if (n.endsWith(".png")) return "image/png";
+        if (n.endsWith(".gif")) return "image/gif";
+        if (n.endsWith(".webp")) return "image/webp";
+        if (n.endsWith(".heic")) return "image/heic";
+        if (n.endsWith(".jpg") || n.endsWith(".jpeg")) return "image/jpeg";
+        if (n.endsWith(".mov")) return "video/quicktime";
+        if (n.endsWith(".m4v")) return "video/x-m4v";
+        if (n.endsWith(".mp4")) return "video/mp4";
+        if (n.endsWith(".webm")) return "video/webm";
+        if (n.endsWith(".mp3")) return "audio/mpeg";
+        if (n.endsWith(".m4a")) return "audio/mp4";
+        if (n.endsWith(".wav")) return "audio/wav";
+        if (n.endsWith(".gif")) return "image/gif";
+        return "application/octet-stream";
+    }
+
     public static void upload(File file, Callback cb) {
         if (App.guest) { cb.onResult(null, "游客模式下不能上传"); return; }
         POOL.execute(() -> {
@@ -143,7 +162,7 @@ public final class Api {
                 String name = file.getName();
                 out.writeBytes("--" + boundary + "\r\n");
                 out.writeBytes("Content-Disposition: form-data; name=\"file\"; filename=\"" + name + "\"\r\n");
-                out.writeBytes("Content-Type: application/octet-stream\r\n\r\n");
+                out.writeBytes("Content-Type: " + mimeOf(name) + "\r\n\r\n");
                 try (FileInputStream in = new FileInputStream(file)) {
                     byte[] buf = new byte[8192]; int n;
                     while ((n = in.read(buf)) > 0) out.write(buf, 0, n);

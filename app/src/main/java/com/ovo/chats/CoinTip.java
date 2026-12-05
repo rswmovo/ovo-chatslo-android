@@ -4,17 +4,20 @@ import android.app.Dialog;
 import android.content.Context;
 import android.graphics.Color;
 import android.graphics.drawable.ColorDrawable;
+import android.os.Build;
+import android.os.VibrationEffect;
+import android.os.Vibrator;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
+import android.view.animation.OvershootInterpolator;
 import android.widget.FrameLayout;
-import android.widget.GridLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import org.json.JSONObject;
 
-/** 投币：1~10 枚，硬币来自每日签到 */
+/** 投币：点金币投一枚，金币飞进箱子，最多 10 枚 */
 public class CoinTip {
     public interface Done { void run(int total, int left); }
 
@@ -28,91 +31,136 @@ public class CoinTip {
         });
     }
 
+    private static void buzz(Context c) {
+        try {
+            Vibrator v = (Vibrator) c.getSystemService(Context.VIBRATOR_SERVICE);
+            if (v == null || !v.hasVibrator()) return;
+            if (Build.VERSION.SDK_INT >= 26) v.vibrate(VibrationEffect.createOneShot(14, VibrationEffect.DEFAULT_AMPLITUDE));
+            else v.vibrate(14);
+        } catch (Exception ignored) {}
+    }
+
     private static void build(final Context context, final JSONObject moment, final String mid,
                               final int balance, final boolean infinite, final Done done) {
         final Dialog dialog = new Dialog(context);
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
         final FrameLayout root = new FrameLayout(context);
         root.setBackgroundColor(0x66000000);
-        root.setOnClickListener(v -> dialog.dismiss());
 
         final LinearLayout card = Ui.column(context);
-        card.setBackground(Ui.shape(Ui.WHITE, Ui.dp(context, 24)));
+        card.setBackground(Ui.shape(Ui.WHITE, Ui.dp(context, 26)));
         card.setPadding(Ui.dp(context, 20), Ui.dp(context, 18), Ui.dp(context, 20), Ui.dp(context, 16));
         FrameLayout.LayoutParams clp = new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER);
-        clp.leftMargin = Ui.dp(context, 26); clp.rightMargin = Ui.dp(context, 26);
+        clp.leftMargin = Ui.dp(context, 24); clp.rightMargin = Ui.dp(context, 24);
         root.addView(card, clp);
 
+        // 顶部：标题 + 余额
         LinearLayout head = Ui.row(context);
-        TextView coinIcon = MIcon.make(context, "paid", 22, 0xFFE0A32E);
-        head.addView(coinIcon);
-        TextView title = Ui.title(context, "投币支持", 16);
+        head.setGravity(Gravity.CENTER_VERTICAL);
+        head.addView(MIcon.make(context, "paid", 20, 0xFFE0A32E));
+        TextView title = Ui.title(context, "投币支持", 17);
         LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
-        tlp.leftMargin = Ui.dp(context, 6);
+        tlp.leftMargin = Ui.dp(context, 8);
         head.addView(title, tlp);
-        TextView bal = Ui.text(context, infinite ? "硬币 ∞" : ("硬币 " + balance), 12, Ui.MUTED, false);
-        head.addView(bal);
+        head.addView(Ui.text(context, infinite ? "硬币 ∞" : ("硬币 " + balance), 12, Ui.MUTED, false));
         card.addView(head);
 
-        TextView hint = Ui.text(context, balance <= 0 ? "还没有硬币，每天签到可以领 1 枚" : "每个视频最多投 10 枚，签到每天 +1",
-                11.5f, Ui.MUTED, false);
-        hint.setPadding(0, Ui.dp(context, 6), 0, Ui.dp(context, 12));
-        card.addView(hint);
+        // 舞台：左金币，右箱子
+        final FrameLayout stage = new FrameLayout(context);
+        LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(context, 172));
+        slp.topMargin = Ui.dp(context, 8);
+        card.addView(stage, slp);
 
-        final int[] picked = {balance > 0 ? 1 : 0};
-        GridLayout grid = new GridLayout(context);
-        grid.setColumnCount(5);
-        final TextView[] tiles = new TextView[10];
-        for (int i = 1; i <= 10; i++) {
-            final int n = i;
-            final TextView tile = Ui.text(context, String.valueOf(n), 14, Ui.INK, true);
-            tile.setGravity(Gravity.CENTER);
-            tile.setBackground(Ui.shape(Ui.SOFT, Ui.dp(context, 12)));
-            tile.setOnClickListener(v -> {
-                if (n > balance) { ToastCompat.show(context, "硬币不够，明天签到再来"); return; }
-                picked[0] = n;
-                for (int k = 0; k < 10; k++) {
-                    TextView t = tiles[k];
-                    if (t == null) continue;
-                    boolean on = (k + 1) == n;
-                    t.setBackground(Ui.shape(on ? Ui.GREEN : Ui.SOFT, Ui.dp(context, 12)));
-                    t.setTextColor(on ? Color.WHITE : Ui.INK);
-                }
-                if (tiles[0] != null && picked[0] > 0) { /* 状态已在上面统一刷 */ }
-            });
-            tiles[i - 1] = tile;
-            GridLayout.LayoutParams lp = new GridLayout.LayoutParams();
-            lp.width = Ui.dp(context, 54); lp.height = Ui.dp(context, 44);
-            lp.setMargins(Ui.dp(context, 3), Ui.dp(context, 3), Ui.dp(context, 3), Ui.dp(context, 3));
-            grid.addView(tile, lp);
-        }
-        card.addView(grid);
+        final TextView box = Ui.text(context, "📦", 54, Ui.INK, false);
+        box.setGravity(Gravity.CENTER);
+        FrameLayout.LayoutParams blp = new FrameLayout.LayoutParams(Ui.dp(context, 92), Ui.dp(context, 92));
+        blp.gravity = Gravity.END | Gravity.CENTER_VERTICAL;
+        blp.rightMargin = Ui.dp(context, 6);
+        stage.addView(box, blp);
 
-        final TextView submit = Ui.text(context, "投 1 枚", 14, Color.WHITE, true);
+        final FrameLayout coinStage = new FrameLayout(context);
+        coinStage.setBackground(Ui.shape(0xFFFFF4DC, Ui.dp(context, 44)));
+        FrameLayout.LayoutParams cslp = new FrameLayout.LayoutParams(Ui.dp(context, 88), Ui.dp(context, 88));
+        cslp.gravity = Gravity.START | Gravity.CENTER_VERTICAL;
+        cslp.leftMargin = Ui.dp(context, 10);
+        stage.addView(coinStage, cslp);
+
+        final TextView coin = MIcon.make(context, "paid", 44, 0xFFE0A32E);
+        coin.setGravity(Gravity.CENTER);
+        coinStage.addView(coin, new FrameLayout.LayoutParams(-1, -1));
+
+        final TextView hint = Ui.text(context, "点金币，投一枚", 11, Ui.MUTED, false);
+        hint.setGravity(Gravity.CENTER);
+        FrameLayout.LayoutParams hlp = new FrameLayout.LayoutParams(-1, -2);
+        hlp.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
+        stage.addView(hint, hlp);
+
+        // 已投数量
+        final TextView counted = Ui.text(context, "已投 0 个硬币", 13.5f, Ui.INK, true);
+        counted.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams nlp = new LinearLayout.LayoutParams(-1, -2);
+        nlp.topMargin = Ui.dp(context, 2);
+        card.addView(counted, nlp);
+
+        final int[] picked = {0};
+        final int limit = infinite ? 10 : Math.min(10, Math.max(0, balance));
+
+        // 按钮
+        LinearLayout btns = Ui.row(context);
+        btns.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams brp = new LinearLayout.LayoutParams(-1, -2);
+        brp.topMargin = Ui.dp(context, 14);
+        card.addView(btns, brp);
+
+        TextView cancel = Ui.text(context, "取消", 14, Ui.MUTED, true);
+        cancel.setGravity(Gravity.CENTER);
+        cancel.setBackground(Ui.ripple(Ui.SOFT, Ui.dp(context, 18)));
+        btns.addView(cancel, Ui.lp(Ui.dp(context, 88), Ui.dp(context, 44)));
+        cancel.setOnClickListener(v -> dialog.dismiss());
+
+        final TextView submit = Ui.text(context, "确认投币", 14, Color.WHITE, true);
         submit.setGravity(Gravity.CENTER);
-        submit.setBackground(Ui.ripple(Ui.GREEN, Ui.dp(context, 16)));
-        LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(context, 46));
-        slp.topMargin = Ui.dp(context, 16);
-        card.addView(submit, slp);
-        if (balance <= 0) { submit.setAlpha(0.45f); submit.setEnabled(false); }
-        if (tiles[0] != null && balance > 0) {
-            tiles[0].setBackground(Ui.shape(Ui.GREEN, Ui.dp(context, 12)));
-            tiles[0].setTextColor(Color.WHITE);
-        }
+        submit.setBackground(Ui.ripple(Ui.GREEN, Ui.dp(context, 18)));
+        LinearLayout.LayoutParams subLp = new LinearLayout.LayoutParams(0, Ui.dp(context, 44), 1f);
+        subLp.leftMargin = Ui.dp(context, 10);
+        btns.addView(submit, subLp);
+        submit.setAlpha(0.45f);
+
+        final Runnable refresh = () -> {
+            counted.setText("已投 " + picked[0] + " 个硬币");
+            submit.setText(picked[0] > 0 ? ("确认投币 " + picked[0] + " 枚") : "确认投币");
+            submit.setAlpha(picked[0] > 0 ? 1f : 0.45f);
+        };
+
+        View.OnClickListener drop = v -> {
+            if (limit <= 0) { ToastCompat.show(context, "还没有硬币，每天签到可以领 1 枚"); return; }
+            if (picked[0] >= 10) { ToastCompat.show(context, "一次最多投 10 枚"); return; }
+            if (picked[0] >= limit) { ToastCompat.show(context, "硬币不够，明天签到再来"); return; }
+            picked[0]++;
+            buzz(context);
+            hint.setText(picked[0] >= 10 ? "已投满 10 枚" : "再来一枚");
+            refresh.run();
+            fly(root, coin, box, context);
+        };
+        coin.setOnClickListener(drop);
+        coinStage.setOnClickListener(drop);
+
         submit.setOnClickListener(v -> {
             int n = picked[0];
-            if (n <= 0) return;
+            if (n <= 0) { ToastCompat.show(context, "先点金币投一枚"); return; }
             submit.setEnabled(false);
             submit.setText("投币中…");
             JSONObject body = new JSONObject();
             try { body.put("moment_id", mid); body.put("count", n); } catch (Exception ignored) {}
             Api.post("/coin_tip", body, (json, error) -> {
-                if (error != null) { ToastCompat.show(context, error); submit.setEnabled(true); submit.setText("投 " + n + " 枚"); return; }
-                if (!Api.ok(json)) {
+                if (error != null) {
+                    ToastCompat.show(context, error);
+                    submit.setEnabled(true); refresh.run(); return;
+                }
+                if (json == null || !Api.ok(json)) {
                     ToastCompat.show(context, Api.error(json, "投币失败"));
-                    submit.setEnabled(true); submit.setText("投 " + n + " 枚");
-                    return;
+                    submit.setEnabled(true); refresh.run(); return;
                 }
                 int given = json.optInt("given", n);
                 int total = json.optInt("total", 0);
@@ -124,12 +172,54 @@ public class CoinTip {
             });
         });
 
+        root.setOnClickListener(v -> dialog.dismiss());
+        card.setOnClickListener(v -> { });
+
         dialog.setContentView(root);
         Window w = dialog.getWindow();
         if (w != null) {
             w.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
-            w.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            w.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
         }
         dialog.show();
+    }
+
+    /** 金币从左边飞进右边的箱子 */
+    private static void fly(final FrameLayout root, View from, View to, Context c) {
+        try {
+            int[] a = new int[2], b = new int[2], r = new int[2];
+            from.getLocationInWindow(a);
+            to.getLocationInWindow(b);
+            root.getLocationInWindow(r);
+
+            final TextView flying = MIcon.make(c, "paid", 22, 0xFFE0A32E);
+            flying.setGravity(Gravity.CENTER);
+            int size = Ui.dp(c, 30);
+            flying.setLayoutParams(new FrameLayout.LayoutParams(size, size));
+            flying.setX(a[0] - r[0] + (from.getWidth() - size) / 2f);
+            flying.setY(a[1] - r[1] + (from.getHeight() - size) / 2f);
+            flying.setAlpha(0.95f);
+            root.addView(flying);
+
+            float endX = b[0] - r[0] + to.getWidth() / 2f - size / 2f;
+            float endY = b[1] - r[1] + to.getHeight() / 2f - size / 2f;
+
+            flying.animate()
+                    .x(endX)
+                    .y(endY)
+                    .scaleX(0.45f)
+                    .scaleY(0.45f)
+                    .alpha(0.15f)
+                    .setDuration(430)
+                    .setInterpolator(new android.view.animation.AccelerateDecelerateInterpolator())
+                    .withEndAction(() -> {
+                        root.removeView(flying);
+                        to.animate().scaleX(1.14f).scaleY(1.14f).setDuration(110)
+                                .withEndAction(() -> to.animate().scaleX(1f).scaleY(1f)
+                                        .setInterpolator(new OvershootInterpolator()).setDuration(180).start())
+                                .start();
+                    })
+                    .start();
+        } catch (Exception ignored) {}
     }
 }

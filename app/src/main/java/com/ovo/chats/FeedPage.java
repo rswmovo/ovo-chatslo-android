@@ -375,21 +375,11 @@ public class FeedPage extends FrameLayout {
                     mp.setLooping(true);
                     if (active) { video.start(); playBadge.setVisibility(GONE); }
                 });
-                video.setOnErrorListener((mp, what, extra) -> {
-                    ToastCompat.show(getContext(), "视频播放失败");
-                    return true;
-                });
-                java.io.File hit = VideoCache.cached(getContext(), url);
-                if (hit != null) {
-                    video.setVideoPath(hit.getAbsolutePath());
-                } else {
+                playBadge.setVisibility(VISIBLE);
+                VideoCache.play(video, url, () -> {
                     playBadge.setVisibility(VISIBLE);
-                    ToastCompat.show(getContext(), "正在加载视频…");
-                    VideoCache.ensure(getContext(), url, (file, err) -> {
-                        if (file != null && video != null) video.setVideoPath(file.getAbsolutePath());
-                        else if (err != null) ToastCompat.show(getContext(), err);
-                    });
-                }
+                    ToastCompat.show(getContext(), "视频播放失败，链接可能已失效");
+                });
             }
             if (video != null) {
                 if (on) { video.start(); playBadge.setVisibility(GONE); }

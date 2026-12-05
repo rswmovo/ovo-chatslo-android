@@ -183,7 +183,7 @@ public final class Update {
             final String url = apkUrl(release);
             if (url.isEmpty()) return;
             if (act.isFinishing()) return;
-            UpdateDialog.show(act, tag, url, true);
+            UpdateDialog.show(act, tag, url, true, release.optString("body", ""));
         });
     }
 

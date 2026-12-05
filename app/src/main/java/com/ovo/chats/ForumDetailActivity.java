@@ -161,6 +161,35 @@ public class ForumDetailActivity extends Activity {
             }
         }
 
+        LinearLayout likeRow = Ui.row(this);
+        LinearLayout.LayoutParams lrlp = new LinearLayout.LayoutParams(-1, -2);
+        lrlp.topMargin = Ui.dp(this, 14);
+        card.addView(likeRow, lrlp);
+        final TextView likeBtn = MIcon.labeled(this, post.optBoolean("liked", false) ? "heart.fill" : "heart",
+                String.valueOf(post.optInt("likeCount", 0)),
+                13, post.optBoolean("liked", false) ? 0xFFE24C4C : Ui.MUTED);
+        likeBtn.setPadding(Ui.dp(this, 12), Ui.dp(this, 6), Ui.dp(this, 12), Ui.dp(this, 6));
+        likeBtn.setBackground(Ui.ripple(Ui.SOFT, Ui.dp(this, 14)));
+        likeRow.addView(likeBtn);
+        likeBtn.setOnClickListener(v -> {
+            likeBtn.setEnabled(false);
+            try {
+                JSONObject b = new JSONObject();
+                b.put("pid", post.optInt("id", 0));
+                Api.post("/forum_like", b, (json, error) -> {
+                    likeBtn.setEnabled(true);
+                    if (error != null || json == null || !Api.ok(json)) {
+                        ToastCompat.show(this, Api.error(json, "点赞失败"));
+                        return;
+                    }
+                    boolean liked = json.optBoolean("liked", false);
+                    int n = json.optInt("likeCount", post.optInt("likeCount", 0));
+                    likeBtn.setText(MIcon.glyph(liked ? "heart.fill" : "heart") + " " + n);
+                    likeBtn.setTextColor(liked ? 0xFFE24C4C : Ui.MUTED);
+                });
+            } catch (Exception e) { likeBtn.setEnabled(true); }
+        });
+
         TextView count = Ui.text(this, post.optInt("replyCount", 0) + " 条评论", 12, Ui.MUTED, false);
         LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(-1, -2);
         clp.topMargin = Ui.dp(this, 16);

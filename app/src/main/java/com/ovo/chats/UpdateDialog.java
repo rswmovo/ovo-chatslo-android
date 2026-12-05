@@ -10,6 +10,7 @@ import android.view.Window;
 import android.view.WindowManager;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
+import android.widget.ScrollView;
 import android.widget.TextView;
 
 import java.io.File;
@@ -19,6 +20,10 @@ public final class UpdateDialog {
     private UpdateDialog() {}
 
     public static void show(final Activity act, final String tag, final String url, final boolean canDownload) {
+        show(act, tag, url, canDownload, "");
+    }
+
+    public static void show(final Activity act, final String tag, final String url, final boolean canDownload, final String notes) {
         final Dialog d = new Dialog(act);
         LinearLayout card = Ui.column(act);
         card.setBackground(Ui.shape(Ui.WHITE, act.getResources().getDisplayMetrics().density >= 3 ? 28 : 24));
@@ -32,6 +37,19 @@ public final class UpdateDialog {
         LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(-1, -2);
         blp.topMargin = Ui.dp(act, 10);
         card.addView(body, blp);
+
+        if (notes != null && !notes.trim().isEmpty()) {
+            ScrollView noteScroll = new ScrollView(act);
+            TextView noteText = Ui.text(act, notes.trim(), 13, Ui.INK, false);
+            noteText.setLineSpacing(Ui.dp(act, 4), 1f);
+            int pad = Ui.dp(act, 12);
+            noteText.setPadding(pad, pad, pad, pad);
+            noteScroll.setBackground(Ui.shape(Ui.SOFT, Ui.dp(act, 14)));
+            noteScroll.addView(noteText);
+            LinearLayout.LayoutParams nlp2 = new LinearLayout.LayoutParams(-1, Ui.dp(act, 190));
+            nlp2.topMargin = Ui.dp(act, 12);
+            card.addView(noteScroll, nlp2);
+        }
 
         final ProgressBar bar = new ProgressBar(act, null, android.R.attr.progressBarStyleHorizontal);
         bar.setMax(100);

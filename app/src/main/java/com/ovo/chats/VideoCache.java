@@ -31,6 +31,39 @@ public final class VideoCache {
         return null;
     }
 
+    /** 直连播放用的请求头：宿主有防盗链，带 UA 和 Referer 才放行 */
+    public static java.util.Map<String, String> headers() {
+        java.util.HashMap<String, String> h = new java.util.HashMap<>();
+        h.put("User-Agent", "Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Mobile Safari/537.36");
+        h.put("Referer", Config.ORIGIN + "/");
+        String ck = WebGate.cookie();
+        if (!ck.isEmpty()) h.put("Cookie", ck);
+        return h;
+    }
+
+    /**
+     * 先直连播，失败再退回“下载到本地再播”。
+     * iOS 的 AVPlayer 就是直连，安卓这边也用同样思路，失败了才走缓存。
+     */
+    public static void play(final android.widget.VideoView video, final String url, final Runnable onFail) {
+        final Context c = video.getContext();
+        File hit = cached(c, url);
+        if (hit != null) { video.setVideoPath(hit.getAbsolutePath()); return; }
+        if (url != null && url.startsWith("http")) {
+            video.setVideoURI(android.net.Uri.parse(Config.mediaUrl(url)), headers());
+            video.setOnErrorListener((mp, what, extra) -> {
+                video.setOnErrorListener(null);
+                ensure(c, url, (file, err) -> {
+                    if (file != null) video.setVideoPath(file.getAbsolutePath());
+                    else if (onFail != null) onFail.run();
+                });
+                return true;
+            });
+            return;
+        }
+        video.setVideoPath(url);
+    }
+
     public static void ensure(Context c, String url, Done done) {
         final String key = Config.mediaUrl(url);
         if (key.isEmpty()) { done.onDone(null, "没有视频地址"); return; }
