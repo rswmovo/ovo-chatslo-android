@@ -18,7 +18,7 @@ import org.json.JSONObject;
 public class MePage extends FrameLayout {
 
     private LinearLayout menuBox;
-    private TextView nameLabel, signLabel, uidLabel, videoStat, vaccStat, checkinBtn;
+    private TextView nameLabel, signLabel, uidLabel, videoStat, vaccStat, checkinBtn, coinLabel;
     private CircleImageView avatar;
     private boolean checkedIn;
 
@@ -38,6 +38,14 @@ public class MePage extends FrameLayout {
         head.setPadding(Ui.dp(c, 20), Ui.dp(c, 8), Ui.dp(c, 16), Ui.dp(c, 6));
         col.addView(head);
         head.addView(Ui.title(c, "我的", 26), new LinearLayout.LayoutParams(0, -2, 1f));
+
+        coinLabel = Ui.text(c, "硬币 0", 12, 0xFFB08020, true);
+        coinLabel.setGravity(Gravity.CENTER);
+        coinLabel.setBackground(Ui.ripple(Ui.SOFT, Ui.dp(c, 15)));
+        LinearLayout.LayoutParams colp = new LinearLayout.LayoutParams(Ui.dp(c, 72), Ui.dp(c, 30));
+        colp.rightMargin = Ui.dp(c, 8);
+        head.addView(coinLabel, colp);
+        coinLabel.setOnClickListener(v -> c.startActivity(new Intent(c, CheckinActivity.class)));
 
         checkinBtn = Ui.text(c, "签到", 12, Ui.GREEN_DARK, true);
         checkinBtn.setGravity(Gravity.CENTER);
@@ -195,6 +203,10 @@ public class MePage extends FrameLayout {
 
     private void loadStats() {
         if (App.myId() <= 0) return;
+        Api.get("/coin_my", (json, error) -> {
+            if (json == null) return;
+            if (coinLabel != null) coinLabel.setText("硬币 " + json.optInt("coins", 0));
+        });
         Api.get("/videos_of?id=" + App.myId(), (json, error) -> {
             if (json == null) return;
             JSONArray arr = Api.arr(json, "moments");
