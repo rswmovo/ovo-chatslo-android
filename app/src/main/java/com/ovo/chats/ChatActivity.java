@@ -622,6 +622,55 @@ public class ChatActivity extends Activity {
         renderMessages();
     }
 
+    /** 转发：选一位好友，直接把这条消息的文字发过去 */
+    private void forwardMessage(JSONObject m) {
+        String text = m.optString("content", "");
+        if (text.isEmpty()) { ToastCompat.show(this, "这条消息没有可转发的文字"); return; }
+        final Dialog d = new Dialog(this);
+        final LinearLayout box = Ui.column(this);
+        box.setBackgroundColor(Ui.WHITE);
+        box.setPadding(0, Ui.dp(this, 10), 0, Ui.dp(this, 10));
+        TextView title = Ui.title(this, "转发给…", 15);
+        title.setGravity(Gravity.CENTER);
+        title.setPadding(0, 0, 0, Ui.dp(this, 8));
+        box.addView(title);
+        final android.widget.ScrollView sv = new android.widget.ScrollView(this);
+        final LinearLayout list = Ui.column(this);
+        sv.addView(list);
+        box.addView(sv, Ui.lp(-1, Ui.dp(this, 300)));
+        d.setContentView(box);
+        d.show();
+        Api.get("/friends", (json, error) -> {
+            if (json == null) return;
+            JSONArray arr = Api.arr(json, "friends");
+            for (int i = 0; i < arr.length(); i++) {
+                JSONObject u = arr.optJSONObject(i);
+                if (u == null) continue;
+                final int uid = u.optInt("id", 0);
+                if (uid <= 0) continue;
+                TextView row = Ui.text(this, Remarks.get(this, uid, u.optString("name", "用户")), 15, Ui.INK, false);
+                row.setPadding(Ui.dp(this, 20), Ui.dp(this, 13), Ui.dp(this, 20), Ui.dp(this, 13));
+                row.setBackground(Ui.ripple(Ui.SOFT, 0));
+                row.setOnClickListener(v -> {
+                    d.dismiss();
+                    JSONObject body = new JSONObject();
+                    try { body.put("to", uid); body.put("content", text); body.put("type", "text"); } catch (Exception ignored) {}
+                    Api.post("/send", body, (j2, e2) -> {
+                        boolean ok = e2 == null && Api.ok(j2);
+                        ToastCompat.show(this, ok ? "已转发" : "转发失败");
+                        if (ok) {
+                            JSONObject nm = MessageStore.make(text, "text", true);
+                            try { nm.put("from", App.myId()); nm.put("from_name", App.myName()); } catch (Exception ignored) {}
+                            MessageStore.append(uid, 0, nm);
+                        }
+                    });
+                });
+                list.addView(row);
+            }
+            if (list.getChildCount() == 0) list.addView(Ui.text(this, "还没有好友", 13, Ui.MUTED, false));
+        });
+    }
+
     private void messageMenu(JSONObject m) {
         Dialog d = new Dialog(this);
         LinearLayout box = Ui.column(this);
@@ -635,6 +684,20 @@ public class ChatActivity extends Activity {
             Toast.makeText(this, "已复制", Toast.LENGTH_SHORT).show(); d.dismiss();
         });
         addMenuItem(box, "加表情", () -> { toggleReaction(m); d.dismiss(); });
+        addMenuItem(box, "转发", () -> { d.dismiss(); forwardMessage(m); });
+        addMenuItem(box, "删除本条", () -> {
+            d.dismiss();
+            new android.app.AlertDialog.Builder(this)
+                    .setTitle("删除这条消息")
+                    .setMessage("只从本机删除，对方那边不受影响。")
+                    .setNegativeButton("取消", null)
+                    .setPositiveButton("删除", (dl, w2) -> {
+                        MessageStore.remove(peer, gid, m.optString("id"));
+                        renderMessages();
+                        ToastCompat.show(this, "已删除");
+                    })
+                    .show();
+        });
         if (isMine(m)) {
             addMenuItem(box, "编辑", () -> { editMessage(m); d.dismiss(); });
             addMenuItem(box, "撤回", () -> { recallMessage(m); d.dismiss(); });

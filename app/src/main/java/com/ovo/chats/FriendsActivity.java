@@ -64,32 +64,49 @@ public class FriendsActivity extends PageBase {
             if (json == null) return;
             JSONArray arr = Api.arr(json, "friends");
             if (arr.length() == 0) { friendBox.addView(hint("还没有好友，点上面加一个")); return; }
+            java.util.TreeMap<String, java.util.List<JSONObject>> groups = new java.util.TreeMap<>();
             for (int i = 0; i < arr.length(); i++) {
                 JSONObject u = arr.optJSONObject(i);
                 if (u == null) continue;
-                final int uid = u.optInt("id", 0);
-                LinearLayout row = Ui.row(this);
-                row.setPadding(Ui.dp(this, 14), Ui.dp(this, 12), Ui.dp(this, 14), Ui.dp(this, 12));
-                row.setBackground(Ui.ripple(0x00000000, Ui.dp(this, 14)));
-                LinearLayout.LayoutParams lp = Ui.lp(-1, -2);
-                lp.bottomMargin = Ui.dp(this, 8);
-                row.setLayoutParams(lp);
-                CircleImageView av = new CircleImageView(this);
-                av.setBackground(Ui.shape(Ui.GREEN, Ui.dp(this, 20)));
-                row.addView(av, Ui.lp(Ui.dp(this, 40), Ui.dp(this, 40)));
-                ImageLoader.load(u.optString("avatar", ""), av);
-                LinearLayout col = Ui.column(this);
-                final String realName = u.optString("name", "用户");
-                TextView n = Ui.text(this, Remarks.get(this, uid, realName), 14, Ui.INK, true);
-                TextView s = Ui.text(this, u.optString("signature", "UID " + uid), 11, Ui.MUTED, false);
-                col.addView(n);
-                col.addView(s);
-                LinearLayout.LayoutParams clp = Ui.lp(0, -2, 1f);
-                clp.leftMargin = Ui.dp(this, 10);
-                row.addView(col, clp);
-                row.setOnClickListener(v -> startActivity(new Intent(this, ProfileActivity.class).putExtra("uid", uid)));
-                row.setOnLongClickListener(v -> { remarkDialog(uid, realName); return true; });
-                friendBox.addView(row);
+                int uid = u.optInt("id", 0);
+                String shown = Remarks.get(this, uid, u.optString("name", "用户"));
+                String key = Pinyin.initial(shown);
+                if (!groups.containsKey(key)) groups.put(key, new java.util.ArrayList<>());
+                groups.get(key).add(u);
+            }
+            if (groups.containsKey("#")) {
+                java.util.List<JSONObject> rest = groups.remove("#");
+                groups.put("#", rest);
+            }
+            for (java.util.Map.Entry<String, java.util.List<JSONObject>> e : groups.entrySet()) {
+                TextView head = Ui.text(this, e.getKey(), 12, Ui.MUTED, true);
+                head.setPadding(Ui.dp(this, 6), Ui.dp(this, 12), 0, Ui.dp(this, 4));
+                friendBox.addView(head);
+                for (JSONObject u : e.getValue()) {
+                    final int uid = u.optInt("id", 0);
+                    LinearLayout row = Ui.row(this);
+                    row.setPadding(Ui.dp(this, 14), Ui.dp(this, 12), Ui.dp(this, 14), Ui.dp(this, 12));
+                    row.setBackground(Ui.ripple(0x00000000, Ui.dp(this, 14)));
+                    LinearLayout.LayoutParams lp = Ui.lp(-1, -2);
+                    lp.bottomMargin = Ui.dp(this, 8);
+                    row.setLayoutParams(lp);
+                    CircleImageView av = new CircleImageView(this);
+                    av.setBackground(Ui.shape(Ui.GREEN, Ui.dp(this, 20)));
+                    row.addView(av, Ui.lp(Ui.dp(this, 40), Ui.dp(this, 40)));
+                    ImageLoader.load(u.optString("avatar", ""), av);
+                    LinearLayout col = Ui.column(this);
+                    final String realName = u.optString("name", "用户");
+                    TextView n = Ui.text(this, Remarks.get(this, uid, realName), 14, Ui.INK, true);
+                    TextView sy = Ui.text(this, u.optString("signature", "UID " + uid), 11, Ui.MUTED, false);
+                    col.addView(n);
+                    col.addView(sy);
+                    LinearLayout.LayoutParams clp = Ui.lp(0, -2, 1f);
+                    clp.leftMargin = Ui.dp(this, 10);
+                    row.addView(col, clp);
+                    row.setOnClickListener(v -> startActivity(new Intent(this, ProfileActivity.class).putExtra("uid", uid)));
+                    row.setOnLongClickListener(v -> { remarkDialog(uid, realName); return true; });
+                    friendBox.addView(row);
+                }
             }
         });
     }

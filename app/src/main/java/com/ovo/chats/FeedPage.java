@@ -185,7 +185,17 @@ public class FeedPage extends FrameLayout {
         private android.media.MediaPlayer player;
         private TextView soundBadge;
 
-        /* 进页面默认静音，点一下才开声音 */
+        /* 全局声音状态：任何一个视频开了声音，后面的都开；一个静音，全部静音 */
+        static final java.util.List<FeedItemView> LIVE = new java.util.ArrayList<>();
+
+        static void applySoundAll(Context c) {
+            boolean on = soundOn(c);
+            for (FeedItemView v : new java.util.ArrayList<>(LIVE)) {
+                if (v.player != null) v.player.setVolume(on ? 1f : 0f, on ? 1f : 0f);
+                if (v.soundBadge != null) v.soundBadge.setText(on ? "🔊 声音开" : "🔇 点击开声音");
+            }
+        }
+
         static boolean soundOn(Context c) {
             return c.getSharedPreferences("ovo_feed", Context.MODE_PRIVATE).getBoolean("sound", false);
         }
@@ -235,11 +245,11 @@ public class FeedPage extends FrameLayout {
             sbLp.bottomMargin = Ui.dp(c, 112);
             sbLp.gravity = Gravity.BOTTOM | Gravity.START;
             addView(soundBadge, sbLp);
+            LIVE.add(this);
             soundBadge.setOnClickListener(v -> {
                 boolean next = !soundOn(c);
                 setSoundOn(c, next);
-                if (player != null) player.setVolume(next ? 1f : 0f, next ? 1f : 0f);
-                soundBadge.setText(next ? "🔊 声音开" : "🔇 点击开声音");
+                applySoundAll(c);
                 ToastCompat.show(c, next ? "已开启声音" : "已静音");
             });
 
@@ -404,6 +414,7 @@ public class FeedPage extends FrameLayout {
                     player = mp;
                     mp.setLooping(true);
                     float v = soundOn(getContext()) ? 1f : 0f;
+                    if (soundBadge != null) soundBadge.setText(v > 0 ? "🔊 声音开" : "🔇 点击开声音");
                     mp.setVolume(v, v);
                     if (active) { video.start(); playBadge.setVisibility(GONE); }
                 });
