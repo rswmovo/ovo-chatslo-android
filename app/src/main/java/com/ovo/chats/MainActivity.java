@@ -17,8 +17,16 @@ public class MainActivity extends Activity {
     private FrameLayout loader;
     private final View[] pages = new View[5];
 
+    private static final int REQ_UNLOCK = 77;
+
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
+        if (AppLock.needsUnlock(this)) {
+            setContentView(new android.widget.FrameLayout(this));
+            AppLock.request(this, REQ_UNLOCK);
+            return;
+        }
+        Shortcuts.setup(this);
         Window w = getWindow();
         w.setStatusBarColor(Color.TRANSPARENT);
         w.getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
@@ -91,6 +99,19 @@ public class MainActivity extends Activity {
             case 3: return new ForumPage(this);
             default: return new MePage(this);
         }
+    }
+
+    @Override protected void onActivityResult(int req, int res, android.content.Intent data) {
+        super.onActivityResult(req, res, data);
+        if (req == REQ_UNLOCK) {
+            if (res == RESULT_OK) { AppLock.markUnlocked(); recreate(); }
+            else { finish(); }
+        }
+    }
+
+    @Override protected void onDestroy() {
+        super.onDestroy();
+        if (isFinishing()) { AppLock.relock(); }
     }
 
     @Override protected void onResume() {

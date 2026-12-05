@@ -44,6 +44,25 @@ public class PhotoBrowserActivity extends Activity {
             runOnUiThread(() -> { if (f != null) iv.setImageBitmap(f); });
         }).start();
 
+        iv.setOnLongClickListener(v -> {
+            Bitmap bmp = null;
+            try {
+                bmp = ((android.graphics.drawable.BitmapDrawable) iv.getDrawable()).getBitmap();
+            } catch (Throwable ignored) {}
+            if (bmp == null) { ToastCompat.show(this, "图片还没加载好"); return true; }
+            final Bitmap target = bmp;
+            new android.app.AlertDialog.Builder(this)
+                    .setTitle("保存图片")
+                    .setMessage("保存到系统相册？")
+                    .setNegativeButton("取消", null)
+                    .setPositiveButton("保存", (d, w) -> new Thread(() -> {
+                        boolean ok = saveToGallery(target);
+                        runOnUiThread(() -> ToastCompat.show(this, ok ? "已保存到相册" : "保存失败"));
+                    }).start())
+                    .show();
+            return true;
+        });
+
         final ScaleGestureDetector scaleDetector = new ScaleGestureDetector(this, new ScaleGestureDetector.SimpleOnScaleGestureListener() {
             @Override public boolean onScale(ScaleGestureDetector d) {
                 scale = Math.max(1f, Math.min(4f, scale * d.getScaleFactor()));
@@ -72,6 +91,23 @@ public class PhotoBrowserActivity extends Activity {
             }
             return true;
         });
+    }
+
+    private boolean saveToGallery(Bitmap bmp) {
+        try {
+            android.content.ContentValues cv = new android.content.ContentValues();
+            cv.put(android.provider.MediaStore.Images.Media.DISPLAY_NAME, "ovo_" + System.currentTimeMillis() + ".jpg");
+            cv.put(android.provider.MediaStore.Images.Media.MIME_TYPE, "image/jpeg");
+            if (android.os.Build.VERSION.SDK_INT >= 29) {
+                cv.put(android.provider.MediaStore.Images.Media.RELATIVE_PATH, "Pictures/OVO");
+            }
+            android.net.Uri uri = getContentResolver().insert(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, cv);
+            if (uri == null) return false;
+            java.io.OutputStream out = getContentResolver().openOutputStream(uri);
+            bmp.compress(Bitmap.CompressFormat.JPEG, 92, out);
+            out.close();
+            return true;
+        } catch (Throwable e) { return false; }
     }
 
     private void apply(ImageView iv) {

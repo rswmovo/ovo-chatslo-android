@@ -68,6 +68,14 @@ public class AppearanceActivity extends PageBase {
             })));
         }
         body2.addView(hint("字体大小立即生效，聊天、列表、按钮一起变。"));
+
+        body2.addView(section("安全"));
+        body2.addView(card(row("应用锁", AppLock.enabled(this) ? "已开启" : "用锁屏密码或指纹解锁", () -> {
+            AppLock.setEnabled(this, !AppLock.enabled(this));
+            if (AppLock.enabled(this)) { AppLock.relock(); ToastCompat.show(this, "已开启，下次进入需要解锁"); }
+            else ToastCompat.show(this, "已关闭应用锁");
+            render();
+        })));
     }
 
     private void setBar(String style) {
