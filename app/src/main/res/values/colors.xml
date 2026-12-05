@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="cream">#FAF9F5</color>
+    <color name="green">#12B76A</color>
+    <color name="green_dark">#078A50</color>
+    <color name="ink">#17201A</color>
+    <color name="muted">#7D857F</color>
+    <color name="line">#E8EBE6</color>
+</resources>

@@ -1,0 +1,231 @@
+package com.ovo.chats;
+
+import android.app.Activity;
+import android.graphics.Color;
+import android.os.Bundle;
+import android.view.Gravity;
+import android.view.View;
+import android.view.Window;
+import android.widget.EditText;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+/** 帖子详情：楼主评论带红色 UP，楼主可置顶 */
+public class ForumDetailActivity extends Activity {
+    private JSONObject post;
+    private LinearLayout listBox;
+    private EditText input;
+    private ScrollView scroll;
+
+    @Override protected void onCreate(Bundle b) {
+        super.onCreate(b);
+        Window w = getWindow();
+        w.setStatusBarColor(Color.TRANSPARENT);
+        w.getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);
+        try { post = new JSONObject(getIntent().getStringExtra("post")); } catch (Exception e) { post = new JSONObject(); }
+
+        FrameLayout root = new FrameLayout(this);
+        root.setBackgroundColor(Ui.CREAM);
+
+        LinearLayout col = Ui.column(this);
+        root.addView(col, new FrameLayout.LayoutParams(-1, -1));
+        col.setOnApplyWindowInsetsListener((v, insets) -> {
+            v.setPadding(0, insets.getSystemWindowInsetTop(), 0, 0);
+            return insets;
+        });
+
+        LinearLayout head = Ui.row(this);
+        head.setPadding(Ui.dp(this, 16), Ui.dp(this, 10), Ui.dp(this, 16), Ui.dp(this, 6));
+        col.addView(head);
+        TextView back = Ui.text(this, "‹", 28, Ui.INK, false);
+        back.setGravity(Gravity.CENTER);
+        head.addView(back, new LinearLayout.LayoutParams(Ui.dp(this, 36), Ui.dp(this, 36)));
+        back.setOnClickListener(v -> finish());
+        head.addView(Ui.title(this, "帖子详情", 18), new LinearLayout.LayoutParams(0, -2, 1f));
+
+        scroll = new ScrollView(this);
+        col.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1f));
+        listBox = Ui.column(this);
+        listBox.setPadding(Ui.dp(this, 16), 0, Ui.dp(this, 16), Ui.dp(this, 12));
+        scroll.addView(listBox);
+
+        LinearLayout bar = Ui.row(this);
+        bar.setPadding(Ui.dp(this, 16), Ui.dp(this, 8), Ui.dp(this, 16), Ui.dp(this, 14));
+        col.addView(bar);
+        input = Ui.field(this, "写评论…");
+        input.setBackground(Ui.shape(Ui.SOFT, Ui.dp(this, 20)));
+        input.setTextSize(14);
+        bar.addView(input, new LinearLayout.LayoutParams(0, Ui.dp(this, 42), 1f));
+        TextView send = Ui.pill(this, "发送", Ui.GREEN, Color.WHITE);
+        LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(Ui.dp(this, 64), Ui.dp(this, 42));
+        slp.leftMargin = Ui.dp(this, 8);
+        bar.addView(send, slp);
+        send.setOnClickListener(v -> submit(false, 0));
+
+        setContentView(root);
+        renderPost();
+        loadReplies();
+    }
+
+    private void renderPost() {
+        LinearLayout card = Ui.column(this);
+        card.setBackground(Ui.shape(Ui.SOFT, Ui.dp(this, 20)));
+        card.setPadding(Ui.dp(this, 16), Ui.dp(this, 16), Ui.dp(this, 16), Ui.dp(this, 16));
+        listBox.addView(card);
+
+        String name = post.optString("name", "用户");
+        LinearLayout head = Ui.row(this);
+        card.addView(head);
+        FrameLayout av = new FrameLayout(this);
+        av.setBackground(Ui.shape(0xFFE7DEFF, Ui.dp(this, 22)));
+        TextView letter = Ui.text(this, name.isEmpty() ? "?" : name.substring(0, 1), 17, Ui.GREEN, true);
+        letter.setGravity(Gravity.CENTER);
+        av.addView(letter, new FrameLayout.LayoutParams(-1, -1));
+        head.addView(av, new LinearLayout.LayoutParams(Ui.dp(this, 44), Ui.dp(this, 44)));
+        LinearLayout who = Ui.column(this);
+        LinearLayout.LayoutParams wlp = new LinearLayout.LayoutParams(0, -2, 1f);
+        wlp.leftMargin = Ui.dp(this, 10);
+        head.addView(who, wlp);
+        who.addView(Ui.text(this, name, 16, Ui.INK, true));
+        who.addView(Ui.text(this, LGTime.string(post.optLong("ts", 0)), 11, Ui.MUTED, false));
+
+        TextView text = Ui.text(this, post.optString("text", ""), 15, Ui.INK, false);
+        text.setLineSpacing(Ui.dp(this, 4), 1f);
+        LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(-1, -2);
+        tlp.topMargin = Ui.dp(this, 12);
+        card.addView(text, tlp);
+
+        JSONArray tags = post.optJSONArray("tags");
+        if (tags != null && tags.length() > 0) {
+            StringBuilder sb = new StringBuilder();
+            for (int i = 0; i < tags.length(); i++) sb.append("#").append(tags.optString(i)).append("  ");
+            TextView t = Ui.text(this, sb.toString().trim(), 12, Ui.GREEN, true);
+            LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(-1, -2);
+            tp.topMargin = Ui.dp(this, 10);
+            card.addView(t, tp);
+        }
+
+        TextView count = Ui.text(this, post.optInt("replyCount", 0) + " 条评论", 12, Ui.MUTED, false);
+        LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(-1, -2);
+        clp.topMargin = Ui.dp(this, 16);
+        listBox.addView(count, clp);
+    }
+
+    private void loadReplies() {
+        try {
+            JSONObject body = new JSONObject();
+            body.put("id", post.optInt("id", 0));
+            body.put("page", 1);
+            body.put("size", 50);
+            Api.post("/forum_replies", body, (json, error) -> {
+                if (json == null) return;
+                JSONArray arr = json.optJSONArray("replies");
+                if (arr == null) return;
+                for (int i = 0; i < arr.length(); i++) {
+                    JSONObject r = arr.optJSONObject(i);
+                    if (r != null) addReplyRow(r);
+                }
+            });
+        } catch (Exception ignored) {}
+    }
+
+    private void addReplyRow(JSONObject r) {
+        int postUid = post.optInt("uid", 0);
+        boolean owner = postUid > 0 && postUid == App.myId();
+        String name = r.optString("name", "用户");
+
+        LinearLayout row = Ui.row(this);
+        row.setGravity(Gravity.TOP);
+        row.setPadding(0, Ui.dp(this, 12), 0, Ui.dp(this, 12));
+        listBox.addView(row);
+
+        FrameLayout av = new FrameLayout(this);
+        av.setBackground(Ui.shape(0xFFE7DEFF, Ui.dp(this, 18)));
+        TextView letter = Ui.text(this, name.isEmpty() ? "?" : name.substring(0, 1), 14, Ui.GREEN, true);
+        letter.setGravity(Gravity.CENTER);
+        av.addView(letter, new FrameLayout.LayoutParams(-1, -1));
+        row.addView(av, new LinearLayout.LayoutParams(Ui.dp(this, 36), Ui.dp(this, 36)));
+
+        LinearLayout body = Ui.column(this);
+        LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(0, -2, 1f);
+        blp.leftMargin = Ui.dp(this, 10);
+        row.addView(body, blp);
+
+        LinearLayout nameRow = Ui.row(this);
+        body.addView(nameRow);
+        if (r.optBoolean("pinned", false)) nameRow.addView(Ui.text(this, "置顶  ", 11, Ui.GREEN, true));
+        nameRow.addView(Ui.text(this, name, 13, Ui.GREEN, true));
+        if (postUid > 0 && r.optInt("uid", 0) == postUid) {
+            TextView up = Ui.text(this, " UP ", 9, Color.WHITE, true);
+            up.setBackground(Ui.shape(0xFFF0303D, Ui.dp(this, 3)));
+            LinearLayout.LayoutParams ulp = new LinearLayout.LayoutParams(-2, -2);
+            ulp.leftMargin = Ui.dp(this, 5);
+            nameRow.addView(up, ulp);
+        }
+
+        String toName = r.optString("toName", "");
+        String text = toName.isEmpty() ? r.optString("text", "") : ("回复 @" + toName + "：" + r.optString("text", ""));
+        TextView bodyText = Ui.text(this, text, 14, Ui.INK, false);
+        bodyText.setLineSpacing(Ui.dp(this, 2), 1f);
+        LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(-1, -2);
+        tp.topMargin = Ui.dp(this, 4);
+        body.addView(bodyText, tp);
+
+        LinearLayout foot = Ui.row(this);
+        LinearLayout.LayoutParams flp = new LinearLayout.LayoutParams(-1, -2);
+        flp.topMargin = Ui.dp(this, 6);
+        body.addView(foot, flp);
+        foot.addView(Ui.text(this, LGTime.string(r.optLong("ts", 0)), 10, Ui.MUTED, false));
+        TextView reply = Ui.text(this, "  回复", 11, Ui.MUTED, false);
+        foot.addView(reply);
+        reply.setOnClickListener(v -> {
+            input.setHint("回复 @" + name + "…");
+            input.requestFocus();
+            input.setTag(r.optInt("id", 0));
+        });
+        if (owner) {
+            TextView pin = Ui.text(this, r.optBoolean("pinned", false) ? "  取消置顶" : "  置顶", 11, Ui.GREEN, true);
+            foot.addView(pin);
+            pin.setOnClickListener(v -> pinReply(r.optInt("id", 0), !r.optBoolean("pinned", false)));
+        }
+    }
+
+    private void pinReply(int rid, boolean pin) {
+        try {
+            JSONObject body = new JSONObject();
+            body.put("pid", post.optInt("id", 0));
+            body.put("rid", pin ? rid : 0);
+            Api.post("/forum_pin_reply", body, (json, error) -> {
+                if (error != null || !Api.ok(json)) { ToastCompat.show(this, "置顶失败"); return; }
+                listBox.removeAllViews();
+                renderPost();
+                loadReplies();
+                ToastCompat.show(this, pin ? "已置顶" : "已取消置顶");
+            });
+        } catch (Exception ignored) {}
+    }
+
+    private void submit(boolean reply, int rid) {
+        String text = input.getText().toString().trim();
+        if (text.isEmpty()) return;
+        try {
+            JSONObject body = new JSONObject();
+            body.put("pid", post.optInt("id", 0));
+            body.put("text", text);
+            if (rid > 0) body.put("parent", rid);
+            input.setText("");
+            Api.post("/forum_reply", body, (json, error) -> {
+                if (error != null) { ToastCompat.show(this, error); return; }
+                if (!Api.ok(json)) { ToastCompat.show(this, Api.error(json, "发送失败")); return; }
+                JSONObject fresh = json.optJSONObject("reply");
+                if (fresh != null) addReplyRow(fresh);
+            });
+        } catch (Exception ignored) {}
+    }
+}
