@@ -53,20 +53,53 @@ public class AiPage extends FrameLayout {
         messages.setPadding(Ui.dp(c, 16), Ui.dp(c, 4), Ui.dp(c, 16), Ui.dp(c, 12));
         scroll.addView(messages);
 
+        hints(c, col);
+
         LinearLayout bar = Ui.row(c);
-        bar.setPadding(Ui.dp(c, 16), Ui.dp(c, 8), Ui.dp(c, 16), Ui.dp(c, 96));
+        bar.setGravity(Gravity.CENTER_VERTICAL);
+        bar.setPadding(Ui.dp(c, 14), Ui.dp(c, 8), Ui.dp(c, 14), Ui.dp(c, 96));
         col.addView(bar);
+
+        FrameLayout shell = new FrameLayout(c);
+        shell.setBackground(Ui.stroke(Ui.WHITE, Ui.dp(c, 26), Ui.LINE, Ui.dp(c, 1)));
+        bar.addView(shell, new LinearLayout.LayoutParams(0, Ui.dp(c, 52), 1f));
         input = Ui.field(c, "问我任何问题…");
-        input.setBackground(Ui.shape(Ui.SOFT, Ui.dp(c, 22)));
+        input.setBackground(null);
         input.setTextSize(14);
-        bar.addView(input, new LinearLayout.LayoutParams(0, Ui.dp(c, 44), 1f));
-        TextView send = Ui.pill(c, "发送", Ui.GREEN, Color.WHITE);
-        LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(Ui.dp(c, 64), Ui.dp(c, 44));
-        slp.leftMargin = Ui.dp(c, 8);
-        bar.addView(send, slp);
+        input.setPadding(Ui.dp(c, 18), 0, Ui.dp(c, 52), 0);
+        shell.addView(input, new FrameLayout.LayoutParams(-1, -1));
+
+        FrameLayout send = new FrameLayout(c);
+        send.setBackground(Ui.ripple(Ui.GREEN, Ui.dp(c, 20)));
+        FrameLayout.LayoutParams sfp = new FrameLayout.LayoutParams(Ui.dp(c, 40), Ui.dp(c, 40));
+        sfp.gravity = Gravity.END | Gravity.CENTER_VERTICAL;
+        sfp.rightMargin = Ui.dp(c, 6);
+        shell.addView(send, sfp);
+        LineIcon sendIcon = new LineIcon(c);
+        sendIcon.setMode(LineIcon.SEND);
+        sendIcon.setIconColor(Color.WHITE);
+        send.addView(sendIcon, new FrameLayout.LayoutParams(-1, -1));
         send.setOnClickListener(v -> ask());
 
         emptyState();
+    }
+
+    /** 空对话时的建议问题 */
+    private void hints(Context c, LinearLayout col) {
+        LinearLayout wrap = Ui.row(c);
+        wrap.setPadding(Ui.dp(c, 14), 0, Ui.dp(c, 14), Ui.dp(c, 10));
+        String[] ideas = {"解释概念", "写段代码", "润色文字"};
+        for (String idea : ideas) {
+            TextView chip = Ui.text(c, idea, 12, Ui.GREEN_DARK, true);
+            chip.setGravity(Gravity.CENTER);
+            chip.setPadding(Ui.dp(c, 14), Ui.dp(c, 7), Ui.dp(c, 14), Ui.dp(c, 7));
+            chip.setBackground(Ui.stroke(Ui.WHITE, Ui.dp(c, 16), Ui.LINE, Ui.dp(c, 1)));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
+            lp.rightMargin = Ui.dp(c, 8);
+            chip.setOnClickListener(v -> { input.setText(idea + "："); input.setSelection(input.getText().length()); });
+            wrap.addView(chip, lp);
+        }
+        col.addView(wrap);
     }
 
     private void hideKeyboard() {
@@ -151,11 +184,15 @@ public class AiPage extends FrameLayout {
 
     private TextView bubble(String text, boolean mine) {
         Context c = getContext();
-        int max = getResources().getDisplayMetrics().widthPixels - Ui.dp(c, 96);
+        int max = getResources().getDisplayMetrics().widthPixels - Ui.dp(c, 120);
         TextView t = Ui.text(c, text, 14, mine ? Color.WHITE : Ui.INK, false);
         t.setLineSpacing(Ui.dp(c, 3), 1f);
-        t.setPadding(Ui.dp(c, 14), Ui.dp(c, 10), Ui.dp(c, 14), Ui.dp(c, 10));
-        t.setBackground(Ui.shape(mine ? Ui.GREEN : Ui.SOFT, Ui.dp(c, 18)));
+        t.setPadding(Ui.dp(c, 14), Ui.dp(c, 11), Ui.dp(c, 14), Ui.dp(c, 11));
+        if (mine) {
+            t.setBackground(Ui.shape(Ui.GREEN, Ui.dp(c, 18)));
+        } else {
+            t.setBackground(Ui.stroke(Ui.WHITE, Ui.dp(c, 18), Ui.LINE, Ui.dp(c, 1)));
+        }
         t.setMaxWidth(max);
         t.setOnLongClickListener(v -> {
             android.content.ClipboardManager cm = (android.content.ClipboardManager) getContext().getSystemService(Context.CLIPBOARD_SERVICE);
@@ -166,8 +203,17 @@ public class AiPage extends FrameLayout {
         LinearLayout row = Ui.row(c);
         row.setGravity(mine ? Gravity.END : Gravity.START);
         LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(-1, -2);
-        rlp.topMargin = Ui.dp(c, 8);
+        rlp.topMargin = Ui.dp(c, 10);
         row.setLayoutParams(rlp);
+        if (!mine) {
+            TextView face = Ui.text(c, "AI", 9.5f, Color.WHITE, true);
+            face.setGravity(Gravity.CENTER);
+            face.setBackground(Ui.shape(Ui.GREEN_DARK, Ui.dp(c, 12)));
+            LinearLayout.LayoutParams fp = new LinearLayout.LayoutParams(Ui.dp(c, 24), Ui.dp(c, 24));
+            fp.rightMargin = Ui.dp(c, 8);
+            fp.gravity = Gravity.TOP;
+            row.addView(face, fp);
+        }
         row.addView(t);
         messages.addView(row);
         scroll.post(() -> scroll.fullScroll(View.FOCUS_DOWN));

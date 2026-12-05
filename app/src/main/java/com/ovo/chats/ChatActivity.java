@@ -73,6 +73,7 @@ public class ChatActivity extends Activity {
         gid = getIntent().getIntExtra("gid", 0);
         titleName = getIntent().getStringExtra("name");
         if (titleName == null || titleName.isEmpty()) titleName = gid > 0 ? "群聊" : "聊天";
+        if (peer > 0) titleName = Remarks.get(this, peer, titleName);
         Window w = getWindow();
         w.setStatusBarColor(Ui.CREAM); w.setNavigationBarColor(Ui.CREAM);
         w.getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);

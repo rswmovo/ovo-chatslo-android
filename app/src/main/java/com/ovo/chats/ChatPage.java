@@ -123,7 +123,7 @@ public class ChatPage extends FrameLayout {
             String name = g.optString("name", "");
             if (!matches(name)) continue;
             if (!groupHead) { listBox.addView(section("群聊")); groupHead = true; }
-            listBox.addView(row(name, "群聊 · " + g.optInt("members_count", g.optInt("memberCount", 0)) + " 人", true, g.optInt("id", 0), g.optString("avatar", "")));
+            listBox.addView(row(name, "群聊 · " + g.optInt("members_count", g.optInt("memberCount", 0)) + " 人", true, g.optInt("id", 0), g.optString("avatar", ""), name));
             shown++;
         }
         for (JSONObject f : friends) {
@@ -133,7 +133,9 @@ public class ChatPage extends FrameLayout {
             String fAvatar = f.optString("avatar", "");
             if (fAvatar.isEmpty()) fAvatar = Avatars.of(f.optInt("id", 0));
             Avatars.put(f.optInt("id", 0), fAvatar);
-            listBox.addView(row(name, f.optString("signature", "这个人很安静"), false, f.optInt("id", 0), fAvatar));
+            int fid = f.optInt("id", 0);
+            String title = Remarks.get(getContext(), fid, name);
+            listBox.addView(row(title, f.optString("signature", "这个人很安静"), false, fid, fAvatar, name));
             shown++;
         }
         if (shown == 0) {
@@ -156,11 +158,29 @@ public class ChatPage extends FrameLayout {
         return box;
     }
 
+    /** 长按好友：给 ta 设一个备注，留空即恢复原名 */
+    private void askRemark(int uid, String original) {
+        Context c = getContext();
+        final android.widget.EditText input = Ui.field(c, "给个备注名");
+        input.setText(Remarks.raw(c, uid));
+        int pad = Ui.dp(c, 20);
+        FrameLayout wrap = new FrameLayout(c);
+        wrap.setPadding(pad, Ui.dp(c, 8), pad, 0);
+        wrap.addView(input, new FrameLayout.LayoutParams(-1, Ui.dp(c, 48)));
+        new android.app.AlertDialog.Builder(c)
+                .setTitle("备注 " + original)
+                .setView(wrap)
+                .setNegativeButton("取消", null)
+                .setNeutralButton("清除", (d, w) -> { Remarks.set(c, uid, ""); render(); })
+                .setPositiveButton("保存", (d, w) -> { Remarks.set(c, uid, input.getText().toString()); render(); })
+                .show();
+    }
+
     private boolean matches(String name) {
         return query.isEmpty() || name.toLowerCase().contains(query.toLowerCase());
     }
 
-    private View row(String name, String desc, boolean group, int id, String avatarUrl) {
+    private View row(String name, String desc, boolean group, int id, String avatarUrl, String original) {
         Context c = getContext();
         LinearLayout r = Ui.row(c);
         r.setPadding(Ui.dp(c, 20), Ui.dp(c, 10), Ui.dp(c, 20), Ui.dp(c, 10));
@@ -203,6 +223,9 @@ public class ChatPage extends FrameLayout {
             it.putExtra("name", name);
             c.startActivity(it);
         });
+        if (!group) {
+            r.setOnLongClickListener(v -> { askRemark(id, original); return true; });
+        }
         return r;
     }
 }

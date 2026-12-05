@@ -2,6 +2,7 @@ package com.ovo.chats;
 
 import android.content.Intent;
 import android.view.Gravity;
+import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import org.json.JSONArray;
@@ -78,7 +79,8 @@ public class FriendsActivity extends PageBase {
                 row.addView(av, Ui.lp(Ui.dp(this, 40), Ui.dp(this, 40)));
                 ImageLoader.load(u.optString("avatar", ""), av);
                 LinearLayout col = Ui.column(this);
-                TextView n = Ui.text(this, u.optString("name", "用户"), 14, Ui.INK, true);
+                final String realName = u.optString("name", "用户");
+                TextView n = Ui.text(this, Remarks.get(this, uid, realName), 14, Ui.INK, true);
                 TextView s = Ui.text(this, u.optString("signature", "UID " + uid), 11, Ui.MUTED, false);
                 col.addView(n);
                 col.addView(s);
@@ -86,9 +88,25 @@ public class FriendsActivity extends PageBase {
                 clp.leftMargin = Ui.dp(this, 10);
                 row.addView(col, clp);
                 row.setOnClickListener(v -> startActivity(new Intent(this, ProfileActivity.class).putExtra("uid", uid)));
+                row.setOnLongClickListener(v -> { remarkDialog(uid, realName); return true; });
                 friendBox.addView(row);
             }
         });
+    }
+
+    private void remarkDialog(int uid, String original) {
+        final android.widget.EditText input = Ui.field(this, "给个备注名");
+        input.setText(Remarks.raw(this, uid));
+        FrameLayout wrap = new FrameLayout(this);
+        wrap.setPadding(Ui.dp(this, 20), Ui.dp(this, 8), Ui.dp(this, 20), 0);
+        wrap.addView(input, new FrameLayout.LayoutParams(-1, Ui.dp(this, 48)));
+        new android.app.AlertDialog.Builder(this)
+                .setTitle("备注 " + original)
+                .setView(wrap)
+                .setNegativeButton("取消", null)
+                .setNeutralButton("清除", (d, w) -> { Remarks.set(this, uid, ""); load(); })
+                .setPositiveButton("保存", (d, w) -> { Remarks.set(this, uid, input.getText().toString()); load(); })
+                .show();
     }
 
     private void respond(String path, int from, String msg) {
