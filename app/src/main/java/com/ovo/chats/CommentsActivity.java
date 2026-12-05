@@ -23,6 +23,7 @@ public class CommentsActivity extends Activity {
     private LinearLayout list;
     private TextView title;
     private EditText input;
+    private String replyCid = "", replyName = "";
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -48,7 +49,7 @@ public class CommentsActivity extends Activity {
         sheet.addView(head);
         title = Ui.title(this, "评论", 18);
         head.addView(title, new LinearLayout.LayoutParams(0, -2, 1f));
-        TextView close = Ui.text(this, "✕", 18, Ui.MUTED, false);
+        TextView close = MIcon.make(this, "xmark", 17, Ui.MUTED);
         close.setGravity(Gravity.CENTER);
         head.addView(close, new LinearLayout.LayoutParams(Ui.dp(this, 34), Ui.dp(this, 34)));
         close.setOnClickListener(v -> finish());
@@ -111,11 +112,12 @@ public class CommentsActivity extends Activity {
         row.setPadding(0, Ui.dp(this, 10), 0, Ui.dp(this, 10));
         row.setGravity(Gravity.TOP);
 
-        String name = c.optString("user_name", "");
-        if (name.isEmpty()) {
+        String rawName = c.optString("user_name", "");
+        if (rawName.isEmpty()) {
             JSONObject a = c.optJSONObject("author");
-            if (a != null) name = a.optString("name", "用户");
+            if (a != null) rawName = a.optString("name", "用户");
         }
+        final String name = rawName;
         ImageView av = new ImageView(this);
         av.setBackground(Ui.shape(0xFFE7DEFF, Ui.dp(this, 18)));
         Ui.circle(av);
@@ -155,11 +157,74 @@ public class CommentsActivity extends Activity {
                 return true;
             });
         }
-        TextView time = Ui.text(this, LGTime.string(c.optLong("ts", 0)), 10, Ui.MUTED, false);
-        LinearLayout.LayoutParams timlp = new LinearLayout.LayoutParams(-1, -2);
-        timlp.topMargin = Ui.dp(this, 4);
-        body.addView(time, timlp);
+        LinearLayout foot = Ui.row(this);
+        foot.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams flp = new LinearLayout.LayoutParams(-1, -2);
+        flp.topMargin = Ui.dp(this, 4);
+        body.addView(foot, flp);
+        foot.addView(Ui.text(this, LGTime.string(c.optLong("ts", 0)), 10, Ui.MUTED, false));
+        if (!c.optString("reply_name", "").isEmpty()) {
+            TextView to = Ui.text(this, "  回复 @" + c.optString("reply_name", ""), 10, Ui.MUTED, false);
+            foot.addView(to);
+        }
+
+        TextView gap = new TextView(this);
+        foot.addView(gap, new LinearLayout.LayoutParams(0, 1, 1f));
+
+        final String cid = c.optString("cid", "").isEmpty() ? c.optString("id", "") : c.optString("cid", "");
+        final int likeCount = c.optJSONArray("likes") == null ? 0 : c.optJSONArray("likes").length();
+        final boolean liked0 = c.optJSONArray("likes") != null && containsLike(c.optJSONArray("likes"));
+        final TextView like = MIconText.like(this, liked0, likeCount);
+        like.setPadding(Ui.dp(this, 8), Ui.dp(this, 2), Ui.dp(this, 8), Ui.dp(this, 2));
+        foot.addView(like);
+        like.setOnClickListener(v -> toggleLike(c, cid, like));
+
+        TextView reply = Ui.text(this, "回复", 11, Ui.MUTED, false);
+        reply.setPadding(Ui.dp(this, 8), Ui.dp(this, 2), Ui.dp(this, 2), Ui.dp(this, 2));
+        foot.addView(reply);
+        reply.setOnClickListener(v -> {
+            replyCid = cid;
+            replyName = name;
+            input.setHint("回复：");
+            input.requestFocus();
+            android.view.inputmethod.InputMethodManager im = (android.view.inputmethod.InputMethodManager)
+                    getSystemService(android.content.Context.INPUT_METHOD_SERVICE);
+            im.showSoftInput(input, 0);
+        });
         return row;
+    }
+
+    private boolean containsLike(JSONArray likes) {
+        int me = App.myId();
+        for (int i = 0; i < likes.length(); i++) if (likes.optInt(i, 0) == me) return true;
+        return false;
+    }
+
+    private void toggleLike(JSONObject c, String cid, TextView view) {
+        try {
+            JSONObject body = new JSONObject();
+            body.put("moment_id", moment.optInt("id", 0));
+            body.put("comment_id", cid);
+            Api.post("/comment_like", body, (json, error) -> {
+                if (error != null || json == null || !Api.ok(json)) { ToastCompat.show(this, "操作失败"); return; }
+                JSONArray likes = c.optJSONArray("likes");
+                if (likes == null) likes = new JSONArray();
+                boolean wasLiked = containsLike(likes);
+                JSONArray next = new JSONArray();
+                int me = App.myId();
+                for (int i = 0; i < likes.length(); i++) {
+                    int id = likes.optInt(i, 0);
+                    if (!wasLiked || id != me) next.put(id);
+                }
+                if (!wasLiked) next.put(me);
+                try { c.put("likes", next); } catch (Exception ignored) {}
+                int n = json.optInt("count", next.length());
+                if (n < 0) n = 0;
+                boolean now = !wasLiked;
+                view.setText(MIconText.text(this, now, n));
+                view.setTextColor(now ? 0xFFF0303D : Ui.MUTED);
+            });
+        } catch (Exception ignored) {}
     }
 
     private void pinComment(JSONObject c, boolean pin) {
@@ -198,11 +263,14 @@ public class CommentsActivity extends Activity {
         if (text.isEmpty()) return;
         try {
             JSONObject body = new JSONObject();
-            body.put("mid", moment.optInt("id", 0));
-            body.put("text", text);
-            body.put("client_id", java.util.UUID.randomUUID().toString());
+            body.put("moment_id", moment.optInt("id", 0));
+            body.put("content", text);
+            if (!replyCid.isEmpty()) body.put("comment_id", replyCid);
             input.setText("");
-            Api.post("/comment", body, (json, error) -> {
+            input.setHint("说点什么…");
+            final boolean isReply = !replyCid.isEmpty();
+            replyCid = ""; replyName = "";
+            Api.post(isReply ? "/comment_reply" : "/comment", body, (json, error) -> {
                 if (error != null) { ToastCompat.show(this, error); return; }
                 if (!Api.ok(json)) { ToastCompat.show(this, Api.error(json, "发送失败")); return; }
                 JSONObject created = json.optJSONObject("comment");

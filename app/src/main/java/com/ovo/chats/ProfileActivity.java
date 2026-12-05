@@ -189,7 +189,7 @@ public class ProfileActivity extends Activity {
             if (thumb.isEmpty() && m != null) thumb = m.optString("image", "");
             if (!thumb.isEmpty()) ImageLoader.load(thumb, iv);
             cell.addView(iv, new FrameLayout.LayoutParams(-1, -1));
-            TextView cnt = Ui.text(this, "▶", 14, Color.WHITE, false);
+            TextView cnt = MIcon.make(this, "play.fill", 13, Color.WHITE);
             cnt.setGravity(Gravity.CENTER);
             cnt.setShadowLayer(Ui.dp(this, 4), 0, 1, 0x99000000);
             FrameLayout.LayoutParams clp = new FrameLayout.LayoutParams(-2, -2);
@@ -206,6 +206,7 @@ public class ProfileActivity extends Activity {
                 Intent it = new Intent(this, VideoPlayerActivity.class);
                 it.putExtra("url", url);
                 it.putExtra("title", m.optString("content", "视频"));
+                it.putExtra("moment", m.toString());
                 startActivity(it);
             });
         }

@@ -65,7 +65,7 @@ public class FeedPage extends FrameLayout {
         lp.topMargin = Ui.dp(getContext(), 44);
         addView(brand, lp);
 
-        TextView publish = Ui.text(getContext(), "＋", 24, Color.WHITE, false);
+        TextView publish = MIcon.make(getContext(), "plus", 24, Color.WHITE);
         publish.setGravity(Gravity.CENTER);
         publish.setBackground(Ui.ripple(0x33FFFFFF, Ui.dp(getContext(), 20)));
         FrameLayout.LayoutParams plp = new FrameLayout.LayoutParams(Ui.dp(getContext(), 40), Ui.dp(getContext(), 40));
@@ -190,7 +190,7 @@ public class FeedPage extends FrameLayout {
             shade.setBackground(g);
             addView(shade, new LayoutParams(-1, -1));
 
-            TextView play = Ui.text(c, "▶", 48, 0xCCFFFFFF, false);
+            TextView play = MIcon.make(c, "play.fill", 48, 0xCCFFFFFF);
             play.setGravity(Gravity.CENTER);
             playBadge = play;
             LayoutParams plp = new LayoutParams(-2, -2);
@@ -317,13 +317,6 @@ public class FeedPage extends FrameLayout {
                     ((android.app.Activity) c).startActivity(new android.content.Intent(c, CommentsActivity.class)
                             .putExtra("moment", m.toString()));
                 }
-            }));
-            rail.addView(action(c, "share", -1, () -> {
-                try {
-                    android.content.ClipboardManager cm = (android.content.ClipboardManager) c.getSystemService(Context.CLIPBOARD_SERVICE);
-                    cm.setPrimaryClip(android.content.ClipData.newPlainText("ovo", Api.str(m, "id", "") + " " + Config.ORIGIN));
-                    ToastCompat.show(c, "分享链接已复制");
-                } catch (Exception e) { ToastCompat.show(c, "复制失败"); }
             }));
         }
 

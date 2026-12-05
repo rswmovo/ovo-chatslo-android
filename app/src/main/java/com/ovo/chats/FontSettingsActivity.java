@@ -23,7 +23,7 @@ public class FontSettingsActivity extends PageBase {
         box = Ui.column(this);
         body.addView(box);
         String current = App.prefs().getString("lg.fontPath", "");
-        body.addView(card(row("系统默认", current.isEmpty() ? "✓ 使用中" : "恢复默认", () -> {
+        body.addView(card(row("系统默认", current.isEmpty() ? "使用中" : "恢复默认", () -> {
             App.prefs().edit().putString("lg.fontPath", "").apply();
             ToastCompat.show(this, "已恢复默认字体");
             onBuildAgain();
@@ -50,7 +50,7 @@ public class FontSettingsActivity extends PageBase {
                 String file = f.optString("file", f.optString("url", ""));
                 final String path = file;
                 boolean used = !current.isEmpty() && current.contains(file);
-                box.addView(card(row(name, used ? "✓ 使用中" : f.optInt("downloads", 0) + " 次使用", () -> apply(path))));
+                box.addView(card(row(name, used ? "使用中" : f.optInt("downloads", 0) + " 次使用", () -> apply(path))));
             }
         });
     }

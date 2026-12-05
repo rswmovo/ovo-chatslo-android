@@ -48,7 +48,7 @@ public class ChatPage extends FrameLayout {
         TextView title = Ui.title(c, "聊天", 24);
         head.addView(title, new LinearLayout.LayoutParams(0, -2, 1f));
 
-        TextView add = Ui.text(c, "＋", 24, Ui.GREEN, false);
+        TextView add = MIcon.make(c, "plus", 24, Ui.GREEN);
         add.setGravity(Gravity.CENTER);
         add.setBackground(Ui.ripple(Ui.SOFT, Ui.dp(c, 18)));
         head.addView(add, new LinearLayout.LayoutParams(Ui.dp(c, 36), Ui.dp(c, 36)));
@@ -92,9 +92,13 @@ public class ChatPage extends FrameLayout {
             friends.clear();
             JSONArray arr = json.optJSONArray("friends");
             if (arr == null) arr = json.optJSONArray("users");
+            java.util.Set<Integer> seen = new java.util.HashSet<>();
             if (arr != null) for (int i = 0; i < arr.length(); i++) {
                 JSONObject o = arr.optJSONObject(i);
-                if (o != null) friends.add(o);
+                if (o == null) continue;
+                int id = o.optInt("id", 0);
+                if (id > 0 && !seen.add(id)) continue;
+                friends.add(o);
             }
             render();
         });

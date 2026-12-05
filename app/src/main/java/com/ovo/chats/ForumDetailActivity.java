@@ -70,6 +70,13 @@ public class ForumDetailActivity extends Activity {
 
         setContentView(root);
         renderPost();
+        JSONArray cached = ForumCache.replies(PostId());
+        if (cached != null) {
+            for (int i = 0; i < cached.length(); i++) {
+                JSONObject r = cached.optJSONObject(i);
+                if (r != null) addReplyRow(r);
+            }
+        }
         loadReplies();
     }
 
@@ -87,6 +94,21 @@ public class ForumDetailActivity extends Activity {
         TextView letter = Ui.text(this, name.isEmpty() ? "?" : name.substring(0, 1), 17, Ui.GREEN, true);
         letter.setGravity(Gravity.CENTER);
         av.addView(letter, new FrameLayout.LayoutParams(-1, -1));
+        String avatarUrl = Api.str(post, "avatar", "");
+        if (avatarUrl.isEmpty()) {
+            JSONObject author = Api.obj(post, "author");
+            if (author != null) avatarUrl = Api.str(author, "avatar", "");
+        }
+        if (!avatarUrl.isEmpty()) {
+            android.widget.ImageView portrait = new android.widget.ImageView(this);
+            portrait.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
+            portrait.setOutlineProvider(new android.view.ViewOutlineProvider() {
+                @Override public void getOutline(View v, android.graphics.Outline o) { o.setOval(0, 0, v.getWidth(), v.getHeight()); }
+            });
+            portrait.setClipToOutline(true);
+            av.addView(portrait, new FrameLayout.LayoutParams(-1, -1));
+            ImageLoader.load(avatarUrl, portrait);
+        }
         head.addView(av, new LinearLayout.LayoutParams(Ui.dp(this, 44), Ui.dp(this, 44)));
         LinearLayout who = Ui.column(this);
         LinearLayout.LayoutParams wlp = new LinearLayout.LayoutParams(0, -2, 1f);
@@ -117,6 +139,8 @@ public class ForumDetailActivity extends Activity {
         listBox.addView(count, clp);
     }
 
+    private int PostId() { return post.optInt("id", 0); }
+
     private void loadReplies() {
         try {
             JSONObject body = new JSONObject();
@@ -127,6 +151,8 @@ public class ForumDetailActivity extends Activity {
                 if (json == null) return;
                 JSONArray arr = json.optJSONArray("replies");
                 if (arr == null) return;
+                ForumCache.putReplies(PostId(), arr);
+                if (ForumCache.replies(PostId()) != null && listBox.getChildCount() > 1) return;
                 for (int i = 0; i < arr.length(); i++) {
                     JSONObject r = arr.optJSONObject(i);
                     if (r != null) addReplyRow(r);
@@ -147,9 +173,24 @@ public class ForumDetailActivity extends Activity {
 
         FrameLayout av = new FrameLayout(this);
         av.setBackground(Ui.shape(0xFFE7DEFF, Ui.dp(this, 18)));
+        String replyAvatar = Api.str(r, "avatar", "");
+        if (replyAvatar.isEmpty()) {
+            JSONObject ra = Api.obj(r, "author");
+            if (ra != null) replyAvatar = Api.str(ra, "avatar", "");
+        }
         TextView letter = Ui.text(this, name.isEmpty() ? "?" : name.substring(0, 1), 14, Ui.GREEN, true);
         letter.setGravity(Gravity.CENTER);
         av.addView(letter, new FrameLayout.LayoutParams(-1, -1));
+        if (!replyAvatar.isEmpty()) {
+            android.widget.ImageView portrait = new android.widget.ImageView(this);
+            portrait.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
+            portrait.setOutlineProvider(new android.view.ViewOutlineProvider() {
+                @Override public void getOutline(View v, android.graphics.Outline o) { o.setOval(0, 0, v.getWidth(), v.getHeight()); }
+            });
+            portrait.setClipToOutline(true);
+            av.addView(portrait, new FrameLayout.LayoutParams(-1, -1));
+            ImageLoader.load(replyAvatar, portrait);
+        }
         row.addView(av, new LinearLayout.LayoutParams(Ui.dp(this, 36), Ui.dp(this, 36)));
 
         LinearLayout body = Ui.column(this);

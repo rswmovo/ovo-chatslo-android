@@ -101,7 +101,7 @@ public class LoginActivity extends Activity {
         final boolean[] on = {false};
         View.OnClickListener toggle = v -> {
             on[0] = !on[0];
-            gateCheck.setText(on[0] ? "✓" : "");
+            gateCheck.setText(on[0] ? MIcon.glyph("checkmark") : "");gateCheck.setTypeface(MIcon.typeface(this));
             gateCheck.setBackground(Ui.shape(on[0] ? Ui.GREEN : Ui.SOFT, Ui.dp(LoginActivity.this, 7)));
             agree.setAlpha(on[0] ? 1f : 0.45f);
             agree.setEnabled(on[0]);
@@ -200,7 +200,7 @@ public class LoginActivity extends Activity {
 
         View.OnClickListener toggle = v -> {
             checked = !checked;
-            checkBox.setText(checked ? "✓" : "");
+            checkBox.setText(checked ? MIcon.glyph("checkmark") : "");checkBox.setTypeface(MIcon.typeface(this));
             checkBox.setBackground(Ui.shape(checked ? Ui.GREEN : Ui.SOFT, Ui.dp(LoginActivity.this, 6)));
         };
         checkBox.setOnClickListener(toggle);

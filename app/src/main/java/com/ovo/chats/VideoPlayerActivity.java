@@ -25,6 +25,7 @@ public class VideoPlayerActivity extends Activity {
     private LinearLayout toolbar, meta;
     private TextView fullBtn, titleView, subView;
     private String videoUrl, title, sub;
+    private JSONObject moment;
     private boolean landscapeVideo = false;
     private boolean fullscreen = false;
     private int vw = 0, vh = 0;
@@ -35,9 +36,18 @@ public class VideoPlayerActivity extends Activity {
         videoUrl = getIntent().getStringExtra("url");
         title = getIntent().getStringExtra("title");
         sub = getIntent().getStringExtra("sub");
-        if (videoUrl == null) videoUrl = "android.resource://" + getPackageName() + "/" + R.raw.demo_video;
+        if (videoUrl == null) videoUrl = "";
+        videoUrl = videoUrl.trim();
+        if (videoUrl.startsWith("/")) videoUrl = Config.ORIGIN + videoUrl;
+        else if (!videoUrl.isEmpty() && !videoUrl.startsWith("http") && !videoUrl.startsWith("android.resource")
+                && !videoUrl.startsWith("content") && !videoUrl.startsWith("file")) {
+            videoUrl = videoUrl.contains("/") ? Config.ORIGIN + "/" + videoUrl : Config.ORIGIN + "/uploads/" + videoUrl;
+        }
+        if (videoUrl.isEmpty()) videoUrl = "android.resource://" + getPackageName() + "/" + R.raw.demo_video;
         if (title == null) title = "视频";
         if (sub == null) sub = "OVO 视频号";
+        try { moment = new JSONObject(getIntent().getStringExtra("moment")); }
+        catch (Exception e) { moment = null; }
         Window w = getWindow();
         w.setStatusBarColor(Color.BLACK); w.setNavigationBarColor(Color.BLACK);
         w.getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);
@@ -73,6 +83,10 @@ public class VideoPlayerActivity extends Activity {
         controller.setAnchorView(video);
         video.setMediaController(controller);
         video.setVideoURI(Uri.parse(videoUrl));
+        video.setOnErrorListener((mp, what, extra) -> {
+            ToastCompat.show(this, "视频加载失败，检查网络或视频地址");
+            return true;
+        });
         video.setOnPreparedListener(mp -> {
             vw = mp.getVideoWidth(); vh = mp.getVideoHeight();
             landscapeVideo = vw > 0 && vh > 0 && vw > vh;
@@ -174,16 +188,32 @@ public class VideoPlayerActivity extends Activity {
     }
 
     private void openComments() {
-        JSONObject m = new JSONObject();
+        if (moment != null) {
+            startActivity(new android.content.Intent(this, CommentsActivity.class).putExtra("moment", moment.toString()));
+            return;
+        }
+        ToastCompat.show(this, "暂时拿不到这条视频的评论");
+    }
+
+    private void sendComment(String text) {
+        if (text == null || text.trim().isEmpty()) return;
         try {
-            m.put("id", "");
-            m.put("content", sub);
-            JSONArray c = new JSONArray();
-            JSONObject o = new JSONObject(); o.put("user_name", "小风"); o.put("content", "原生播放器，横屏会自动居中。"); c.put(o);
-            JSONObject o2 = new JSONObject(); o2.put("user_name", "薯条"); o2.put("content", "评论框这次跟键盘走了。"); c.put(o2);
-            m.put("comments", c);
+            JSONObject body = new JSONObject();
+            body.put("moment_id", moment.optInt("id", 0));
+            body.put("content", text.trim());
+            Api.post("/comment", body, (json, error) -> {
+                if (error != null || json == null || !Api.ok(json)) {
+                    ToastCompat.show(this, Api.error(json, "评论失败"));
+                    return;
+                }
+                JSONObject created = json.optJSONObject("comment");
+                JSONArray arr = moment.optJSONArray("comments");
+                if (arr == null) arr = new JSONArray();
+                if (created != null) arr.put(created);
+                try { moment.put("comments", arr); } catch (Exception ignored) {}
+                ToastCompat.show(this, "已评论");
+            });
         } catch (Exception ignored) {}
-        new CommentsSheet(this, m, text -> {}).show();
     }
 
     @Override public void onBackPressed() {

@@ -19,8 +19,9 @@ public class TabBarView extends View {
 
     private final String[] titles = {"聊天", "视频", "AI", "论坛", "我的"};
     private final String[] ICONS = {
-            MIcon.glyph("chat"), MIcon.glyph("play"), MIcon.glyph("sparkles"),
-            MIcon.glyph("forum"), MIcon.glyph("person")
+            MIcon.glyph("bubble.left.and.bubble.right.fill"), MIcon.glyph("play.rectangle.fill"),
+            MIcon.glyph("sparkles"), MIcon.glyph("text.bubble.fill"),
+            MIcon.glyph("person.crop.circle.fill")
     };
     private final Paint bgPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint indPaint = new Paint(Paint.ANTI_ALIAS_FLAG);

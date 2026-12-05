@@ -172,7 +172,7 @@ public class VaccHomeActivity extends Activity {
         clp.leftMargin = Ui.dp(this, 10);
         row.addView(cap, clp);
 
-        TextView more = Ui.text(this, "⋯", 20, Ui.MUTED, false);
+        TextView more = MIcon.make(this, "ellipsis", 20, Ui.MUTED);
         more.setGravity(Gravity.CENTER);
         row.addView(more, new LinearLayout.LayoutParams(Ui.dp(this, 34), Ui.dp(this, 34)));
         more.setOnClickListener(v -> new AlertDialog.Builder(this)
@@ -182,6 +182,7 @@ public class VaccHomeActivity extends Activity {
                         if (!u.isEmpty()) {
                             android.content.Intent it = new android.content.Intent(this, VideoPlayerActivity.class);
                             it.putExtra("url", u);
+                            it.putExtra("moment", m.toString());
                             startActivity(it);
                         }
                     } else {

@@ -56,7 +56,7 @@ public class ForumPage extends FrameLayout {
         listBox.setPadding(Ui.dp(c, 16), 0, Ui.dp(c, 16), 0);
         scroll.addView(listBox);
 
-        TextView fab = Ui.text(c, "＋", 26, Color.WHITE, false);
+        TextView fab = MIcon.make(c, "plus", 26, Color.WHITE);
         fab.setGravity(Gravity.CENTER);
         fab.setBackground(Ui.ripple(Ui.GREEN, Ui.dp(c, 28)));
         LayoutParams flp = new LayoutParams(Ui.dp(c, 56), Ui.dp(c, 56));
@@ -188,6 +188,7 @@ public class ForumPage extends FrameLayout {
         foot.addView(cmt, cmlp);
 
         card.setOnClickListener(v -> {
+            ForumCache.prefetch(p);
             Intent it = new Intent(c, ForumDetailActivity.class);
             it.putExtra("post", p.toString());
             c.startActivity(it);

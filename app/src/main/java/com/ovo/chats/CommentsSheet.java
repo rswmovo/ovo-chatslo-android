@@ -152,6 +152,17 @@ public class CommentsSheet {
             av.setBackground(Ui.shape(0xFFE7DEFF, Ui.dp(context, 999)));
             TextView a = Ui.text(context, "O", 12, Ui.GREEN_DARK, true); a.setGravity(Gravity.CENTER);
             av.addView(a, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            String avUrl = c.optString("user_avatar", "");
+            if (avUrl.isEmpty()) {
+                JSONObject au = c.optJSONObject("author");
+                if (au != null) avUrl = au.optString("avatar", "");
+            }
+            if (!avUrl.isEmpty()) {
+                android.widget.ImageView portrait = new android.widget.ImageView(context);
+                portrait.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
+                av.addView(portrait, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+                ImageLoader.load(avUrl, portrait);
+            }
             row.addView(av, Ui.lp(Ui.dp(context, 30), Ui.dp(context, 30)));
             LinearLayout col = Ui.column(context); col.setPadding(Ui.dp(context, 10), 0, 0, 0);
             TextView name = Ui.text(context, c.optString("user_name", "OVO 用户"), 11.5f, Ui.GREEN_DARK, true);
@@ -160,7 +171,7 @@ public class CommentsSheet {
             text.setPadding(0, Ui.dp(context, 2), 0, 0);
             col.addView(text);
             row.addView(col, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-            TextView like = Ui.text(context, "♡", 15, Ui.MUTED, false);
+            TextView like = MIcon.make(context, "heart", 15, Ui.MUTED);
             like.setPadding(Ui.dp(context, 8), 0, 0, 0);
             row.addView(like);
             listBox.addView(row);

@@ -108,12 +108,12 @@ public class AiPage extends FrameLayout {
         input.setText("");
         hideKeyboard();
         bubble(text, true);
-        final TextView loading = bubble("思考中…", false);
+        final View loadingRow = thinking();
         try {
             JSONObject body = new JSONObject();
             body.put("content", text);
             Api.post("/ai", body, (json, error) -> {
-                messages.removeView(loading);
+                messages.removeView(loadingRow);
                 if (error != null) { bubble("网络错误：" + error, false); return; }
                 String answer = json != null ? json.optString("answer", "") : "";
                 if (answer.isEmpty() && json != null) answer = json.optString("text", "");
@@ -121,8 +121,32 @@ public class AiPage extends FrameLayout {
                 bubble(answer, false);
             });
         } catch (Exception e) {
-            messages.removeView(loading);
+            messages.removeView(loadingRow);
         }
+    }
+
+    private View thinking() {
+        Context c = getContext();
+        LinearLayout row = Ui.row(c);
+        row.setGravity(Gravity.START);
+        LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(-1, -2);
+        rlp.topMargin = Ui.dp(c, 8);
+        row.setLayoutParams(rlp);
+        LinearLayout box = Ui.row(c);
+        box.setGravity(Gravity.CENTER_VERTICAL);
+        box.setPadding(Ui.dp(c, 12), Ui.dp(c, 8), Ui.dp(c, 14), Ui.dp(c, 8));
+        box.setBackground(Ui.shape(Ui.SOFT, Ui.dp(c, 18)));
+        android.widget.ProgressBar pb = new android.widget.ProgressBar(c);
+        pb.setIndeterminate(true);
+        box.addView(pb, new LinearLayout.LayoutParams(Ui.dp(c, 16), Ui.dp(c, 16)));
+        TextView label = Ui.text(c, "思考中…", 13, Ui.MUTED, false);
+        LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(-2, -2);
+        llp.leftMargin = Ui.dp(c, 8);
+        box.addView(label, llp);
+        row.addView(box);
+        messages.addView(row);
+        scroll.post(() -> scroll.fullScroll(View.FOCUS_DOWN));
+        return row;
     }
 
     private TextView bubble(String text, boolean mine) {

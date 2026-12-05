@@ -12,7 +12,7 @@ public class FriendsActivity extends PageBase {
 
     @Override protected void onBuild() {
         setTitle2("好友");
-        android.widget.TextView add = Ui.text(this, "＋", 22, 0xFFFFFFFF, true);
+        android.widget.TextView add = MIcon.make(this, "person.badge.plus", 20, 0xFFFFFFFF);
         add.setGravity(Gravity.CENTER);
         add.setBackground(Ui.ripple(Ui.GREEN, Ui.dp(this, 20)));
         body.addView(add, Ui.lp(-1, Ui.dp(this, 44)));

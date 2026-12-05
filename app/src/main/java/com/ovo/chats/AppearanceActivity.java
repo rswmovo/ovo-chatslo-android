@@ -17,15 +17,15 @@ public class AppearanceActivity extends PageBase {
         body2.removeAllViews();
         body2.addView(section("底栏样式"));
         String bar = App.prefs().getString("lg.barStyle", "capsule");
-        body2.addView(card(row("悬浮胶囊", bar.equals("capsule") ? "✓ 使用中" : "圆角悬浮，左右留白", () -> setBar("capsule"))));
-        body2.addView(card(row("全宽贴底", bar.equals("full") ? "✓ 使用中" : "贴底通栏，经典样式", () -> setBar("full"))));
+        body2.addView(card(row("悬浮胶囊", bar.equals("capsule") ? "使用中" : "圆角悬浮，左右留白", () -> setBar("capsule"))));
+        body2.addView(card(row("全宽贴底", bar.equals("full") ? "使用中" : "贴底通栏，经典样式", () -> setBar("full"))));
 
         body2.addView(section("主题"));
         int theme = App.prefs().getInt("lg.theme", 0);
         String[] names = {"跟随系统", "浅色", "深色"};
         for (int i = 0; i < 3; i++) {
             final int idx = i;
-            body2.addView(card(row(names[i], theme == i ? "✓ 使用中" : "", () -> {
+            body2.addView(card(row(names[i], theme == i ? "使用中" : "", () -> {
                 App.prefs().edit().putInt("lg.theme", idx).apply();
                 Ui.applyPalette(idx, App.prefs().getInt("lg.accent", 0xFF6D4CC8));
                 ToastCompat.show(this, "已切换主题");
