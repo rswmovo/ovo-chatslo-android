@@ -1,0 +1,52 @@
+package com.ovo.chats;
+
+import android.app.Application;
+import android.content.SharedPreferences;
+import org.json.JSONObject;
+
+public class App extends Application {
+    private static App instance;
+    private SharedPreferences prefs;
+    public static String token = "";
+    public static JSONObject user = new JSONObject();
+    public static boolean guest = false;
+
+    @Override public void onCreate() {
+        super.onCreate();
+        instance = this;
+        prefs = getSharedPreferences("ovo", MODE_PRIVATE);
+        token = prefs.getString("token", "");
+        guest = prefs.getBoolean("guest", false);
+        try { user = new JSONObject(prefs.getString("user", "{}")); } catch (Exception ignored) { user = new JSONObject(); }
+        if (!token.isEmpty() && user.optInt("id", 0) <= 0 && user.optString("name", "").trim().isEmpty()) {
+            token = ""; user = new JSONObject();
+            prefs.edit().remove("token").remove("user").apply();
+        }
+    }
+
+    public static App get() { return instance; }
+    public static SharedPreferences prefs() { return instance.prefs; }
+
+    public static void saveSession(String t, JSONObject u) {
+        token = t == null ? "" : t;
+        user = u == null ? new JSONObject() : u;
+        guest = false;
+        prefs().edit().putString("token", token).putString("user", user.toString()).putBoolean("guest", false).apply();
+    }
+
+    public static void enterGuest() {
+        guest = true;
+        token = "";
+        prefs().edit().putBoolean("guest", true).apply();
+    }
+
+    public static void logout() {
+        token = "";
+        user = new JSONObject();
+        guest = false;
+        prefs().edit().remove("token").remove("user").putBoolean("guest", false).apply();
+    }
+
+    public static String myName() { return Api.str(user, "name", "我"); }
+    public static int myId() { return Api.integer(user, "id", 0); }
+}

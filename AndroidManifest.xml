@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.ovo.chats"
+    android:versionCode="9"
+    android:versionName="1.8">
+
+    <uses-sdk android:minSdkVersion="23" android:targetSdkVersion="34" />
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
+    <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
+
+    <application
+        android:name=".App"
+        android:label="@string/app_name"
+        android:theme="@style/AppTheme"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher"
+        android:allowBackup="true"
+        android:supportsRtl="true"
+        android:usesCleartextTraffic="false">
+
+        <activity android:name=".LoginActivity" android:exported="true"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+        <activity android:name=".MainActivity" android:exported="false"
+            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:windowSoftInputMode="adjustResize" />
+        <activity android:name=".ChatActivity" android:exported="false"
+            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:windowSoftInputMode="adjustResize" />
+        <activity android:name=".MomentsActivity" android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+        <activity android:name=".LegalActivity" android:exported="false" />
+        <activity android:name=".PostActivity" android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+        <activity android:name=".ProfileActivity" android:exported="false" />
+        <activity android:name=".VaccHomeActivity" android:exported="false" />
+        <activity android:name=".NotifActivity" android:exported="false" />
+        <activity android:name=".SettingsActivity" android:exported="false" />
+        <activity android:name=".CheckinActivity" android:exported="false" />
+        <activity android:name=".AnnouncementActivity" android:exported="false" />
+        <activity android:name=".BlockListActivity" android:exported="false" />
+        <activity android:name=".StickerStoreActivity" android:exported="false" />
+        <activity android:name=".StickerPackActivity" android:exported="false" />
+        <activity android:name=".PhotoBrowserActivity" android:exported="false" />
+        <activity android:name=".AboutActivity" android:exported="false" />
+        <activity android:name=".ChangePasswordActivity" android:exported="false" />
+        <activity android:name=".ProfileEditActivity" android:exported="false" />
+        <activity android:name=".FriendsActivity" android:exported="false" />
+        <activity android:name=".AddFriendActivity" android:exported="false" />
+        <activity android:name=".SpeedTestActivity" android:exported="false" />
+        <activity android:name=".ContributorsActivity" android:exported="false" />
+        <activity android:name=".VaccFavActivity" android:exported="false" />
+        <activity android:name=".AppearanceActivity" android:exported="false" />
+        <activity android:name=".FontSettingsActivity" android:exported="false" />
+        <activity android:name=".StorageActivity" android:exported="false" />
+        <activity android:name=".AdminActivity" android:exported="false" />
+        <activity android:name=".GroupCreateActivity" android:exported="false" />
+
+        <activity android:name=".SearchActivity" android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+        <activity android:name=".CommentsActivity" android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+        <activity android:name=".ForumDetailActivity" android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+        <activity android:name=".VideoPlayerActivity" android:exported="false"
+            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:screenOrientation="unspecified" />
+    </application>
+</manifest>

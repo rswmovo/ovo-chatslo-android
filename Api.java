@@ -1,0 +1,178 @@
+package com.ovo.chats;
+
+import android.os.Handler;
+import android.os.Looper;
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.io.BufferedReader;
+import java.io.DataOutputStream;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+import java.util.Iterator;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+public final class Api {
+    public interface Callback { void onResult(JSONObject json, String error); }
+    private static final String[] BASES = {Config.API_BASE, Config.ORIGIN + "/0.php"};
+    private static final ExecutorService POOL = Executors.newFixedThreadPool(4);
+    private static final Handler MAIN = new Handler(Looper.getMainLooper());
+    public static final String CLIENT_KEY = Config.CLIENT_KEY;
+
+    private Api() {}
+
+    public static void get(String path, Callback cb) { request("GET", path, null, cb); }
+    public static void post(String path, JSONObject body, Callback cb) { request("POST", path, body == null ? new JSONObject() : body, cb); }
+
+    private static void request(String method, String path, JSONObject body, Callback cb) {
+        if (App.guest) {
+            MAIN.post(() -> cb.onResult(null, "游客模式下不能使用网络功能"));
+            return;
+        }
+        POOL.execute(() -> {
+            String lastError = "网络连接失败";
+            for (String base : BASES) {
+                HttpURLConnection conn = null;
+                try {
+                    URL url = new URL(base + path);
+                    conn = (HttpURLConnection) url.openConnection();
+                    conn.setRequestMethod(method);
+                    conn.setConnectTimeout(12000);
+                    conn.setReadTimeout(path.contains("/vacc") ? 30000 : 15000);
+                    conn.setRequestProperty("Accept", "application/json");
+                    conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Mobile Safari/537.36");
+                    conn.setRequestProperty("Referer", Config.ORIGIN + "/");
+                    String ck = WebGate.cookie();
+                    if (!ck.isEmpty()) conn.setRequestProperty("Cookie", ck);
+                    conn.setRequestProperty("X-OVO-Client", CLIENT_KEY);
+                    if (!App.token.isEmpty()) conn.setRequestProperty("X-Token", App.token);
+                    if ("POST".equals(method)) {
+                        conn.setDoOutput(true);
+                        conn.setRequestProperty("Content-Type", "application/json; charset=utf-8");
+                        byte[] data = body.toString().getBytes(StandardCharsets.UTF_8);
+                        try (DataOutputStream out = new DataOutputStream(conn.getOutputStream())) { out.write(data); }
+                    }
+                    int code = conn.getResponseCode();
+                    InputStream stream = code >= 400 ? conn.getErrorStream() : conn.getInputStream();
+                    StringBuilder sb = new StringBuilder();
+                    if (stream != null) {
+                        try (BufferedReader reader = new BufferedReader(new InputStreamReader(stream, StandardCharsets.UTF_8))) {
+                            String line;
+                            while ((line = reader.readLine()) != null) sb.append(line);
+                        }
+                    }
+                    String text = sb.toString();
+                    JSONObject json = null;
+                    if (!text.isEmpty()) {
+                        try { json = new JSONObject(text); } catch (Exception ignored) {}
+                    }
+                    if (json != null) {
+                        JSONObject normalized = normalize(json);
+                        MAIN.post(() -> cb.onResult(normalized, null));
+                        return;
+                    }
+                    if (text.startsWith("<") || text.contains("requires Javascript")) {
+                        lastError = "服务器需要浏览器验证，请稍后重试";
+                    } else {
+                        lastError = "服务器返回异常 (HTTP " + code + ")";
+                    }
+                } catch (Exception e) {
+                    lastError = e.getMessage() == null ? "网络连接失败" : e.getMessage();
+                } finally {
+                    if (conn != null) conn.disconnect();
+                }
+            }
+            final String msg = lastError;
+            MAIN.post(() -> cb.onResult(null, msg));
+        });
+    }
+
+    private static JSONObject normalize(JSONObject in) {
+        try {
+            if (!in.has("ok")) {
+                if (in.has("code")) in.put("ok", in.optInt("code") == 0);
+                else if (in.has("success")) in.put("ok", in.optBoolean("success"));
+                else if (in.optJSONObject("data") != null) in.put("ok", true);
+            }
+            JSONObject data = in.optJSONObject("data");
+            if (data != null) {
+                if (!in.has("token") && data.has("token")) in.put("token", data.opt("token"));
+                if (!in.has("user") && data.optJSONObject("user") != null) in.put("user", data.optJSONObject("user"));
+            }
+        } catch (Exception ignored) {}
+        return in;
+    }
+
+    public static boolean ok(JSONObject json) {
+        return json != null && json.optBoolean("ok", !json.has("error"));
+    }
+
+    public static String error(JSONObject json, String fallback) {
+        if (json == null) return fallback;
+        String e = json.optString("error", "");
+        if (e.isEmpty()) e = json.optString("message", "");
+        return e.isEmpty() ? fallback : e;
+    }
+
+    public static void upload(File file, Callback cb) {
+        if (App.guest) { cb.onResult(null, "游客模式下不能上传"); return; }
+        POOL.execute(() -> {
+            String boundary = "OVO" + System.currentTimeMillis();
+            HttpURLConnection conn = null;
+            try {
+                URL url = new URL(BASES[0] + "/upload");
+                conn = (HttpURLConnection) url.openConnection();
+                conn.setRequestMethod("POST");
+                conn.setDoOutput(true);
+                conn.setConnectTimeout(15000);
+                conn.setReadTimeout(60000);
+                conn.setRequestProperty("Content-Type", "multipart/form-data; boundary=" + boundary);
+                conn.setRequestProperty("X-OVO-Client", CLIENT_KEY);
+                conn.setRequestProperty("Referer", Config.ORIGIN + "/");
+                    String ck = WebGate.cookie();
+                    if (!ck.isEmpty()) conn.setRequestProperty("Cookie", ck);
+                if (!App.token.isEmpty()) conn.setRequestProperty("X-Token", App.token);
+                DataOutputStream out = new DataOutputStream(conn.getOutputStream());
+                String name = file.getName();
+                out.writeBytes("--" + boundary + "\r\n");
+                out.writeBytes("Content-Disposition: form-data; name=\"file\"; filename=\"" + name + "\"\r\n");
+                out.writeBytes("Content-Type: application/octet-stream\r\n\r\n");
+                try (FileInputStream in = new FileInputStream(file)) {
+                    byte[] buf = new byte[8192]; int n;
+                    while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+                }
+                out.writeBytes("\r\n--" + boundary + "--\r\n");
+                out.flush(); out.close();
+                int code = conn.getResponseCode();
+                InputStream stream = code >= 400 ? conn.getErrorStream() : conn.getInputStream();
+                StringBuilder sb = new StringBuilder();
+                try (BufferedReader r = new BufferedReader(new InputStreamReader(stream, StandardCharsets.UTF_8))) {
+                    String line; while ((line = r.readLine()) != null) sb.append(line);
+                }
+                JSONObject json = new JSONObject(sb.toString());
+                JSONObject normalized = normalize(json);
+                MAIN.post(() -> cb.onResult(normalized, null));
+            } catch (Exception e) {
+                final String msg = e.getMessage() == null ? "上传失败" : e.getMessage();
+                MAIN.post(() -> cb.onResult(null, msg));
+            } finally { if (conn != null) conn.disconnect(); }
+        });
+    }
+
+    public static String str(JSONObject o, String key, String def) {
+        if (o == null) return def;
+        String s = o.optString(key, def);
+        return s == null ? def : s;
+    }
+    public static int integer(JSONObject o, String key, int def) { return o == null ? def : o.optInt(key, def); }
+    public static JSONObject obj(JSONObject o, String key) { return o == null ? null : o.optJSONObject(key); }
+    public static JSONArray arr(JSONObject o, String key) { return o == null ? new JSONArray() : o.optJSONArray(key); }
+    public static JSONArray arrOr(JSONArray a) { return a == null ? new JSONArray() : a; }
+}

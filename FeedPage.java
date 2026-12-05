@@ -1,0 +1,373 @@
+package com.ovo.chats;
+
+import android.content.Context;
+import android.graphics.Color;
+import android.graphics.drawable.GradientDrawable;
+import android.media.MediaPlayer;
+import android.os.Handler;
+import android.os.Looper;
+import android.view.Gravity;
+import android.view.MotionEvent;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+import android.widget.VideoView;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.util.ArrayList;
+import java.util.List;
+
+public class FeedPage extends FrameLayout {
+
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private final List<JSONObject> moments = new ArrayList<>();
+    private LinearLayout pagesBox;
+    private ScrollView scroller;
+    private int current = 0;
+    private boolean visible = true;
+
+    public FeedPage(Context c) {
+        super(c);
+        setBackgroundColor(Color.BLACK);
+
+        scroller = new ScrollView(c);
+        scroller.setVerticalScrollBarEnabled(false);
+        scroller.setOverScrollMode(OVER_SCROLL_NEVER);
+        addView(scroller, new LayoutParams(-1, -1));
+
+        pagesBox = new LinearLayout(c);
+        pagesBox.setOrientation(LinearLayout.VERTICAL);
+        scroller.addView(pagesBox, new ScrollView.LayoutParams(-1, -2));
+
+        scroller.setOnTouchListener((v, e) -> {
+            if (e.getAction() == MotionEvent.ACTION_UP || e.getAction() == MotionEvent.ACTION_CANCEL) {
+                snap();
+            }
+            return false;
+        });
+
+        header();
+        loadFeed();
+    }
+
+    private void header() {
+        TextView brand = Ui.text(getContext(), "ovo", 22, Color.WHITE, true);
+        brand.setShadowLayer(Ui.dp(getContext(), 6), 0, 2, 0x99000000);
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(-2, -2);
+        lp.leftMargin = Ui.dp(getContext(), 20);
+        lp.topMargin = Ui.dp(getContext(), 44);
+        addView(brand, lp);
+
+        TextView publish = Ui.text(getContext(), "＋", 24, Color.WHITE, false);
+        publish.setGravity(Gravity.CENTER);
+        publish.setBackground(Ui.ripple(0x33FFFFFF, Ui.dp(getContext(), 20)));
+        FrameLayout.LayoutParams plp = new FrameLayout.LayoutParams(Ui.dp(getContext(), 40), Ui.dp(getContext(), 40));
+        plp.gravity = Gravity.TOP | Gravity.END;
+        plp.rightMargin = Ui.dp(getContext(), 16);
+        plp.topMargin = Ui.dp(getContext(), 38);
+        addView(publish, plp);
+        publish.setOnClickListener(v -> {
+            if (getContext() instanceof android.app.Activity) {
+                ((android.app.Activity) getContext()).startActivity(
+                        new android.content.Intent(getContext(), PostActivity.class));
+            }
+        });
+    }
+
+    private void loadFeed() {
+        Api.get("/moments", (json, error) -> {
+            moments.clear();
+            if (json != null) {
+                JSONArray arr = json.optJSONArray("moments");
+                if (arr != null) for (int i = 0; i < arr.length(); i++) {
+                    JSONObject o = arr.optJSONObject(i);
+                    if (o != null) moments.add(o);
+                }
+            }
+            build();
+        });
+    }
+
+    private int pageHeight() {
+        return getHeight() > 0 ? getHeight() : getResources().getDisplayMetrics().heightPixels;
+    }
+
+    private void build() {
+        pagesBox.removeAllViews();
+        if (moments.isEmpty()) {
+            View empty = emptyView("还没有视频，去发布第一条");
+            pagesBox.addView(empty, new LinearLayout.LayoutParams(-1, pageHeight()));
+            return;
+        }
+        for (int i = 0; i < moments.size(); i++) {
+            View page = new FeedItemView(getContext(), moments.get(i));
+            pagesBox.addView(page, new LinearLayout.LayoutParams(-1, pageHeight()));
+        }
+    }
+
+    private View emptyView(String text) {
+        LinearLayout box = Ui.column(getContext());
+        box.setGravity(Gravity.CENTER);
+        box.setBackgroundColor(Color.BLACK);
+        box.addView(Ui.text(getContext(), text, 14, 0xFFAAAAAA, false));
+        return box;
+    }
+
+    private void snap() {
+        int h = pageHeight();
+        if (h <= 0) return;
+        int y = scroller.getScrollY();
+        int index = Math.round(y / (float) h);
+        index = Math.max(0, Math.min(pagesBox.getChildCount() - 1, index));
+        scroller.smoothScrollTo(0, index * h);
+        if (index != current) {
+            current = index;
+            updateActive();
+        }
+    }
+
+    private void updateActive() {
+        for (int i = 0; i < pagesBox.getChildCount(); i++) {
+            View child = pagesBox.getChildAt(i);
+            if (child instanceof FeedItemView) {
+                ((FeedItemView) child).setActive(visible && i == current);
+            }
+        }
+    }
+
+    @Override protected void onSizeChanged(int w, int h, int ow, int oh) {
+        super.onSizeChanged(w, h, ow, oh);
+        for (int i = 0; i < pagesBox.getChildCount(); i++) {
+            View child = pagesBox.getChildAt(i);
+            LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) child.getLayoutParams();
+            if (lp != null && lp.height != h) { lp.height = h; child.setLayoutParams(lp); }
+        }
+    }
+
+    public void onShow() {
+        visible = true;
+        post(this::updateActive);
+    }
+
+    public void onHide() {
+        visible = false;
+        updateActive();
+    }
+
+    
+    static class FeedItemView extends FrameLayout {
+        private VideoView video;
+        private final ImageView cover;
+        private boolean active;
+        private boolean prepared;
+        private final String url;
+        private final View playBadge;
+
+        FeedItemView(Context c, JSONObject m) {
+            super(c);
+            setBackgroundColor(Color.BLACK);
+
+            JSONObject videoObj = m.optJSONObject("video");
+            url = videoObj != null ? videoObj.optString("url", "") : "";
+            String thumb = videoObj != null ? videoObj.optString("thumb", "") : "";
+            if (thumb.isEmpty()) thumb = m.optString("image", "");
+
+            cover = new ImageView(c);
+            cover.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            addView(cover, new LayoutParams(-1, -1));
+            if (!thumb.isEmpty()) ImageLoader.load(thumb, cover);
+
+            GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP,
+                    new int[]{0xE6000000, 0x80000000, 0x00000000, 0x33000000});
+            View shade = new View(c);
+            shade.setBackground(g);
+            addView(shade, new LayoutParams(-1, -1));
+
+            TextView play = Ui.text(c, "▶", 48, 0xCCFFFFFF, false);
+            play.setGravity(Gravity.CENTER);
+            playBadge = play;
+            LayoutParams plp = new LayoutParams(-2, -2);
+            plp.gravity = Gravity.CENTER;
+            addView(play, plp);
+
+            buildInfo(c, m);
+            buildRail(c, m);
+            buildDanmaku(c, m);
+
+            setOnClickListener(v -> {
+                if (video != null && video.isPlaying()) { video.pause(); playBadge.setVisibility(VISIBLE); }
+                else if (video != null) { video.start(); playBadge.setVisibility(GONE); }
+            });
+        }
+
+        private void buildDanmaku(Context c, JSONObject m) {
+            final int mid = m.optInt("id", 0);
+            TextView btn = Ui.text(c, "发弹幕", 12, Color.WHITE, true);
+            btn.setGravity(Gravity.CENTER);
+            btn.setBackground(Ui.shape(0x4D000000, Ui.dp(c, 14)));
+            LayoutParams lp = new LayoutParams(Ui.dp(c, 70), Ui.dp(c, 28));
+            lp.leftMargin = Ui.dp(c, 18);
+            lp.bottomMargin = Ui.dp(c, 74);
+            lp.gravity = Gravity.BOTTOM;
+            addView(btn, lp);
+            btn.setOnClickListener(v -> {
+                final android.widget.EditText input = new android.widget.EditText(c);
+                input.setHint("发一条弹幕…");
+                new android.app.AlertDialog.Builder(c)
+                        .setTitle("弹幕")
+                        .setView(input)
+                        .setNegativeButton("取消", null)
+                        .setPositiveButton("发送", (d, w) -> {
+                            String text = input.getText().toString().trim();
+                            if (text.isEmpty()) return;
+                            try {
+                                JSONObject body = new JSONObject();
+                                body.put("mid", mid);
+                                body.put("text", text);
+                                body.put("at", 1.0);
+                                body.put("color", "#ffffff");
+                                body.put("cid", java.util.UUID.randomUUID().toString());
+                                Api.post("/danmaku_send", body, (json, error) -> {
+                                    ToastCompat.show(c, error == null && Api.ok(json) ? "弹幕已发送" : "弹幕发送失败");
+                                });
+                            } catch (Exception ignored) {}
+                        }).show();
+            });
+        }
+
+        private void buildInfo(Context c, JSONObject m) {
+            LinearLayout info = Ui.column(c);
+            LayoutParams lp = new LayoutParams(-1, -2);
+            lp.gravity = Gravity.BOTTOM;
+            lp.leftMargin = Ui.dp(c, 18);
+            lp.rightMargin = Ui.dp(c, 88);
+            lp.bottomMargin = Ui.dp(c, 104);
+            addView(info, lp);
+
+            JSONObject author = m.optJSONObject("author");
+            String name = author != null ? author.optString("name", "") : m.optString("user_name", "");
+            info.addView(shadow(Ui.text(c, "@" + (name.isEmpty() ? "用户" : name), 16, Color.WHITE, true)));
+            String content = m.optString("content", "");
+            if (!content.isEmpty()) {
+                TextView cap = Ui.text(c, content, 14, 0xF2FFFFFF, false);
+                cap.setLineSpacing(Ui.dp(c, 2), 1f);
+                LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(-1, -2);
+                clp.topMargin = Ui.dp(c, 6);
+                info.addView(cap, clp);
+            }
+            JSONArray tags = m.optJSONArray("tags");
+            if (tags != null && tags.length() > 0) {
+                StringBuilder sb = new StringBuilder();
+                for (int i = 0; i < tags.length(); i++) sb.append("#").append(tags.optString(i)).append("  ");
+                TextView t = Ui.text(c, sb.toString().trim(), 12, 0xFFD9CCFF, true);
+                LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(-1, -2);
+                tlp.topMargin = Ui.dp(c, 8);
+                info.addView(t, tlp);
+            }
+        }
+
+        private TextView shadow(TextView t) {
+            t.setShadowLayer(Ui.dp(getContext(), 6), 0, 1, 0xB3000000);
+            return t;
+        }
+
+        private void buildRail(Context c, JSONObject m) {
+            LinearLayout rail = Ui.column(c);
+            rail.setGravity(Gravity.CENTER_HORIZONTAL);
+            LayoutParams lp = new LayoutParams(Ui.dp(c, 60), -2);
+            lp.gravity = Gravity.BOTTOM | Gravity.END;
+            lp.rightMargin = Ui.dp(c, 14);
+            lp.bottomMargin = Ui.dp(c, 112);
+            addView(rail, lp);
+
+            JSONObject author = m.optJSONObject("author");
+            String name = author != null ? author.optString("name", "") : "用户";
+            String av = author != null ? author.optString("avatar", "") : "";
+            ImageView avatar = new ImageView(c);
+            avatar.setBackground(Ui.shape(0xFF7A5CE0, Ui.dp(c, 24)));
+            Ui.circle(avatar);
+            if (!av.isEmpty()) ImageLoader.load(av, avatar);
+            LinearLayout.LayoutParams alp = new LinearLayout.LayoutParams(Ui.dp(c, 48), Ui.dp(c, 48));
+            alp.bottomMargin = Ui.dp(c, 14);
+            final int authorId = author != null ? author.optInt("id", 0) : 0;
+            avatar.setOnClickListener(v -> {
+                if (authorId > 0 && c instanceof android.app.Activity) {
+                    ((android.app.Activity) c).startActivity(new android.content.Intent(c, ProfileActivity.class)
+                            .putExtra("uid", authorId));
+                }
+            });
+            rail.addView(avatar, alp);
+
+            JSONArray likes = m.optJSONArray("likes");
+            int likeCount = likes != null ? likes.length() : m.optInt("like_count", 0);
+            JSONArray comments = m.optJSONArray("comments");
+            int commentCount = comments != null ? comments.length() : m.optInt("comment_count", 0);
+
+            final TextView likeCountView = new TextView(c);
+            rail.addView(action(c, "♥", likeCount, () -> like(m)));
+            rail.addView(action(c, "💬", commentCount, () -> {
+                if (c instanceof android.app.Activity) {
+                    ((android.app.Activity) c).startActivity(new android.content.Intent(c, CommentsActivity.class)
+                            .putExtra("moment", m.toString()));
+                }
+            }));
+            rail.addView(action(c, "↗", -1, () -> ToastCompat.show(c, "分享链接已复制")));
+        }
+
+        private void like(JSONObject m) {
+            try {
+                JSONObject body = new JSONObject();
+                body.put("moment_id", m.optInt("id", 0));
+                Api.post("/like", body, (json, error) -> {
+                    if (error != null || !Api.ok(json)) { ToastCompat.show(getContext(), "点赞失败"); return; }
+                    ToastCompat.show(getContext(), json.optBoolean("liked", false) ? "已点赞" : "已取消");
+                });
+            } catch (Exception ignored) {}
+        }
+
+        private View action(Context c, String glyph, int count, Runnable tap) {
+            LinearLayout box = Ui.column(c);
+            box.setGravity(Gravity.CENTER_HORIZONTAL);
+            TextView icon = Ui.text(c, glyph, glyph.equals("↗") ? 24 : 26, Color.WHITE, false);
+            icon.setGravity(Gravity.CENTER);
+            icon.setShadowLayer(Ui.dp(c, 5), 0, 1, 0x99000000);
+            box.addView(icon);
+            if (count >= 0) {
+                TextView n = Ui.text(c, String.valueOf(count), 11, Color.WHITE, true);
+                n.setGravity(Gravity.CENTER);
+                n.setShadowLayer(Ui.dp(c, 4), 0, 1, 0x99000000);
+                box.addView(n);
+            }
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+            lp.bottomMargin = Ui.dp(c, 14);
+            box.setLayoutParams(lp);
+            box.setOnClickListener(v -> tap.run());
+            return box;
+        }
+
+        public void setActive(boolean on) {
+            active = on;
+            if (on && !prepared && !url.isEmpty()) {
+                prepared = true;
+                video = new VideoView(getContext());
+                addView(video, 1, new LayoutParams(-1, -1));
+                video.setVideoPath(url);
+                video.setOnPreparedListener(mp -> {
+                    mp.setLooping(true);
+                    if (active) { video.start(); playBadge.setVisibility(GONE); }
+                });
+                video.setOnErrorListener((mp, what, extra) -> true);
+            }
+            if (video != null) {
+                if (on) { video.start(); playBadge.setVisibility(GONE); }
+                else { video.pause(); }
+            }
+        }
+    }
+}

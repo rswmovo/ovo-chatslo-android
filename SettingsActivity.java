@@ -1,0 +1,96 @@
+package com.ovo.chats;
+
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.graphics.Color;
+import android.os.Bundle;
+import android.view.Gravity;
+import android.view.View;
+import android.view.Window;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+
+public class SettingsActivity extends Activity {
+    @Override protected void onCreate(Bundle b) {
+        super.onCreate(b);
+        Window w = getWindow();
+        w.setStatusBarColor(Color.TRANSPARENT);
+        w.getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);
+
+        LinearLayout col = Ui.column(this);
+        col.setBackgroundColor(Ui.CREAM);
+        setContentView(col);
+
+        LinearLayout head = Ui.row(this);
+        head.setPadding(Ui.dp(this, 16), Ui.dp(this, 40), Ui.dp(this, 16), Ui.dp(this, 8));
+        col.addView(head);
+        TextView back = Ui.text(this, "‹", 28, Ui.INK, false);
+        back.setGravity(Gravity.CENTER);
+        head.addView(back, new LinearLayout.LayoutParams(Ui.dp(this, 36), Ui.dp(this, 36)));
+        back.setOnClickListener(v -> finish());
+        head.addView(Ui.title(this, "设置", 18), new LinearLayout.LayoutParams(0, -2, 1f));
+
+        ScrollView scroll = new ScrollView(this);
+        col.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1f));
+        LinearLayout body = Ui.column(this);
+        body.setPadding(Ui.dp(this, 16), 0, Ui.dp(this, 16), Ui.dp(this, 20));
+        scroll.addView(body);
+
+        int theme = App.prefs().getInt("lg.theme", 0);
+        body.addView(row("主题", theme == 0 ? "跟随系统" : (theme == 1 ? "浅色" : "深色"), () -> {
+            new AlertDialog.Builder(this)
+                    .setTitle("主题")
+                    .setItems(new String[]{"跟随系统", "浅色", "深色"}, (d, which) -> {
+                        App.prefs().edit().putInt("lg.theme", which).apply();
+                        ToastCompat.show(this, "重启应用后生效");
+                    }).show();
+        }));
+        String lang = App.prefs().getString("lg.lang", "zh-Hans");
+        body.addView(row("语言", lang.startsWith("en") ? "English" : "简体中文", () -> {
+            new AlertDialog.Builder(this)
+                    .setTitle("语言")
+                    .setItems(new String[]{"简体中文", "English"}, (d, which) -> {
+                        App.prefs().edit().putString("lg.lang", which == 0 ? "zh-Hans" : "en").apply();
+                        ToastCompat.show(this, "重启应用后生效");
+                    }).show();
+        }));
+        body.addView(row("动态取色", App.prefs().getBoolean("lg.dynamicColor", false) ? "开" : "关", () -> {
+            boolean on = App.prefs().getBoolean("lg.dynamicColor", false);
+            App.prefs().edit().putBoolean("lg.dynamicColor", !on).apply();
+            ToastCompat.show(this, on ? "已关闭" : "已开启");
+        }));
+        body.addView(row("清除图片缓存", "", () -> {
+            ToastCompat.show(this, "缓存已清理");
+        }));
+        body.addView(row("用户守则与隐私政策", "", () -> startActivity(new android.content.Intent(this, LegalActivity.class))));
+        body.addView(row("关于 ovo-chatslo", "1.4", () -> new AlertDialog.Builder(this)
+                .setTitle("ovo-chatslo")
+                .setMessage("原生客户端\n安卓版 1.4\n聊天 · 视频 · AI · 论坛")
+                .setPositiveButton("知道了", null).show()));
+        body.addView(row("退出登录", "", () -> {
+            App.logout();
+            android.content.Intent it = new android.content.Intent(this, LoginActivity.class);
+            it.setFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK | android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK);
+            startActivity(it);
+            finish();
+        }));
+    }
+
+    private View row(String title, String value, Runnable tap) {
+        LinearLayout r = Ui.row(this);
+        r.setBackground(Ui.shape(Ui.SOFT, Ui.dp(this, 16)));
+        r.setPadding(Ui.dp(this, 16), Ui.dp(this, 14), Ui.dp(this, 16), Ui.dp(this, 14));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+        lp.bottomMargin = Ui.dp(this, 10);
+        r.setLayoutParams(lp);
+        r.addView(Ui.text(this, title, 15, Ui.INK, true), new LinearLayout.LayoutParams(0, -2, 1f));
+        if (!value.isEmpty()) r.addView(Ui.text(this, value, 12, Ui.MUTED, false));
+        TextView arrow = Ui.text(this, "›", 18, Ui.MUTED, false);
+        LinearLayout.LayoutParams alp = new LinearLayout.LayoutParams(-2, -2);
+        alp.leftMargin = Ui.dp(this, 8);
+        r.addView(arrow, alp);
+        r.setOnClickListener(v -> tap.run());
+        return r;
+    }
+}

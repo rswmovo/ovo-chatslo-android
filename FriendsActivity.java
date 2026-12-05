@@ -1,0 +1,104 @@
+package com.ovo.chats;
+
+import android.content.Intent;
+import android.view.Gravity;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+public class FriendsActivity extends PageBase {
+    private LinearLayout reqBox, friendBox;
+
+    @Override protected void onBuild() {
+        setTitle2("好友");
+        android.widget.TextView add = Ui.text(this, "＋", 22, 0xFFFFFFFF, true);
+        add.setGravity(Gravity.CENTER);
+        add.setBackground(Ui.ripple(Ui.GREEN, Ui.dp(this, 20)));
+        body.addView(add, Ui.lp(-1, Ui.dp(this, 44)));
+        add.setOnClickListener(v -> startActivity(new Intent(this, AddFriendActivity.class)));
+
+        body.addView(section("新的好友"));
+        reqBox = Ui.column(this);
+        body.addView(reqBox);
+        body.addView(section("我的好友"));
+        friendBox = Ui.column(this);
+        body.addView(friendBox);
+        load();
+    }
+
+    @Override protected void onResume() { super.onResume(); load(); }
+
+    private void load() {
+        Api.get("/friend_reqs", (json, error) -> {
+            reqBox.removeAllViews();
+            if (json == null) return;
+            JSONArray arr = Api.arr(json, "requests");
+            if (arr.length() == 0) { reqBox.addView(hint("没有新的请求")); return; }
+            for (int i = 0; i < arr.length(); i++) {
+                JSONObject r = arr.optJSONObject(i);
+                if (r == null) continue;
+                final int from = r.optInt("from", 0);
+                JSONObject u = r.optJSONObject("user");
+                LinearLayout row = Ui.row(this);
+                row.setPadding(Ui.dp(this, 14), Ui.dp(this, 12), Ui.dp(this, 14), Ui.dp(this, 12));
+                row.setBackground(Ui.shape(Ui.SOFT, Ui.dp(this, 14)));
+                LinearLayout.LayoutParams lp = Ui.lp(-1, -2);
+                lp.bottomMargin = Ui.dp(this, 8);
+                row.setLayoutParams(lp);
+                row.addView(Ui.text(this, u == null ? ("UID " + from) : u.optString("name", "用户"), 14, Ui.INK, true), Ui.lp(0, -2, 1f));
+                TextView accept = Ui.text(this, "接受", 13, Ui.GREEN_DARK, true);
+                TextView reject = Ui.text(this, "拒绝", 13, Ui.MUTED, true);
+                LinearLayout.LayoutParams rp = Ui.lp(-2, -2);
+                rp.leftMargin = Ui.dp(this, 14);
+                row.addView(accept);
+                row.addView(reject, rp);
+                accept.setOnClickListener(v -> respond("/friend_accept", from, "已添加"));
+                reject.setOnClickListener(v -> respond("/friend_reject", from, "已拒绝"));
+                reqBox.addView(row);
+            }
+        });
+        Api.get("/friends", (json, error) -> {
+            friendBox.removeAllViews();
+            if (json == null) return;
+            JSONArray arr = Api.arr(json, "friends");
+            if (arr.length() == 0) { friendBox.addView(hint("还没有好友，点上面加一个")); return; }
+            for (int i = 0; i < arr.length(); i++) {
+                JSONObject u = arr.optJSONObject(i);
+                if (u == null) continue;
+                final int uid = u.optInt("id", 0);
+                LinearLayout row = Ui.row(this);
+                row.setPadding(Ui.dp(this, 14), Ui.dp(this, 12), Ui.dp(this, 14), Ui.dp(this, 12));
+                row.setBackground(Ui.ripple(0x00000000, Ui.dp(this, 14)));
+                LinearLayout.LayoutParams lp = Ui.lp(-1, -2);
+                lp.bottomMargin = Ui.dp(this, 8);
+                row.setLayoutParams(lp);
+                CircleImageView av = new CircleImageView(this);
+                av.setBackground(Ui.shape(Ui.GREEN, Ui.dp(this, 20)));
+                row.addView(av, Ui.lp(Ui.dp(this, 40), Ui.dp(this, 40)));
+                ImageLoader.load(u.optString("avatar", ""), av);
+                LinearLayout col = Ui.column(this);
+                TextView n = Ui.text(this, u.optString("name", "用户"), 14, Ui.INK, true);
+                TextView s = Ui.text(this, u.optString("signature", "UID " + uid), 11, Ui.MUTED, false);
+                col.addView(n);
+                col.addView(s);
+                LinearLayout.LayoutParams clp = Ui.lp(0, -2, 1f);
+                clp.leftMargin = Ui.dp(this, 10);
+                row.addView(col, clp);
+                row.setOnClickListener(v -> startActivity(new Intent(this, ProfileActivity.class).putExtra("uid", uid)));
+                friendBox.addView(row);
+            }
+        });
+    }
+
+    private void respond(String path, int from, String msg) {
+        try {
+            JSONObject b = new JSONObject();
+            b.put("from", from);
+            Api.post(path, b, (json, error) -> {
+                ToastCompat.show(this, error == null && Api.ok(json) ? msg : "操作失败");
+                load();
+            });
+        } catch (Exception ignored) {}
+    }
+}
