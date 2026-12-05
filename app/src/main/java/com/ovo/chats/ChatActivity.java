@@ -46,6 +46,7 @@ import java.util.List;
 public class ChatActivity extends Activity {
     private int peer, gid;
     private String titleName = "";
+    private String pendingShare;
     private LinearLayout messageBox, root, inputBar, quoteBar, emojiPanel;
     private ScrollView scroll;
     private EditText input;
@@ -73,6 +74,7 @@ public class ChatActivity extends Activity {
         gid = getIntent().getIntExtra("gid", 0);
         titleName = getIntent().getStringExtra("name");
         if (titleName == null || titleName.isEmpty()) titleName = gid > 0 ? "群聊" : "聊天";
+        pendingShare = getIntent().getStringExtra("shareImagePath");
         if (peer > 0) titleName = Remarks.get(this, peer, titleName);
         Window w = getWindow();
         w.setStatusBarColor(Ui.CREAM); w.setNavigationBarColor(Ui.CREAM);
@@ -183,6 +185,16 @@ public class ChatActivity extends Activity {
         setContentView(root);
         renderMessages();
         markRead();
+
+        if (pendingShare != null && !pendingShare.isEmpty()) {
+            final String p = pendingShare;
+            pendingShare = null;
+            new android.os.Handler(getMainLooper()).postDelayed(() -> {
+                File f = new File(p);
+                if (!f.exists()) { ToastCompat.show(this, "图片已失效"); return; }
+                uploadMedia(Uri.fromFile(f), "image");
+            }, 350);
+        }
     }
 
     private FrameLayout iconBox(int mode, View.OnClickListener click) {

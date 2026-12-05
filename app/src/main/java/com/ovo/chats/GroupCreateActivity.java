@@ -50,7 +50,7 @@ public class GroupCreateActivity extends PageBase {
                 final JSONObject u = arr.optJSONObject(i);
                 if (u == null) continue;
                 final int uid = u.optInt("id", 0);
-                final TextView row = Ui.text(this, u.optString("name", "用户"), 14, Ui.INK, false);
+                final TextView row = Ui.text(this, Remarks.get(this, uid, u.optString("name", "用户")), 14, Ui.INK, false);
                 row.setBackground(Ui.shape(Ui.SOFT, Ui.dp(this, 14)));
                 row.setPadding(Ui.dp(this, 16), Ui.dp(this, 12), Ui.dp(this, 16), Ui.dp(this, 12));
                 LinearLayout.LayoutParams lp2 = Ui.lp(-1, -2);
