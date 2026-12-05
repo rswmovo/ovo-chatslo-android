@@ -99,6 +99,7 @@ public class ForumDetailActivity extends Activity {
             JSONObject author = Api.obj(post, "author");
             if (author != null) avatarUrl = Api.str(author, "avatar", "");
         }
+        if (avatarUrl.isEmpty()) avatarUrl = Avatars.of(post.optInt("uid", 0));
         if (!avatarUrl.isEmpty()) {
             android.widget.ImageView portrait = new android.widget.ImageView(this);
             portrait.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
@@ -178,6 +179,7 @@ public class ForumDetailActivity extends Activity {
             JSONObject ra = Api.obj(r, "author");
             if (ra != null) replyAvatar = Api.str(ra, "avatar", "");
         }
+        if (replyAvatar.isEmpty()) replyAvatar = Avatars.of(r.optInt("uid", 0));
         TextView letter = Ui.text(this, name.isEmpty() ? "?" : name.substring(0, 1), 14, Ui.GREEN, true);
         letter.setGravity(Gravity.CENTER);
         av.addView(letter, new FrameLayout.LayoutParams(-1, -1));

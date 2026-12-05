@@ -3,8 +3,21 @@ package com.ovo.chats;
 public final class Config {
     public static final String API_BASE = "https://chatluo.rf.gd/0.php/api";
     public static final String ORIGIN = "https://chatluo.rf.gd";
-    public static final String VERSION = "2.3.6";
-    public static final int VERSION_CODE = 16;
+
+    /** 服务端返回的多半是相对路径，统一补成绝对地址 */
+    public static String mediaUrl(String url) {
+        if (url == null) return "";
+        String u = url.trim();
+        if (u.isEmpty()) return "";
+        if (u.startsWith("http://") || u.startsWith("https://")
+                || u.startsWith("content://") || u.startsWith("file:")
+                || u.startsWith("android.resource")) return u;
+        if (u.startsWith("//")) return "https:" + u;
+        if (u.startsWith("/")) return ORIGIN + u;
+        return ORIGIN + "/" + u;
+    }
+    public static final String VERSION = "2.3.7";
+    public static final int VERSION_CODE = 17;
 
     public static final String CLIENT_KEY = "PUT_YOUR_CLIENT_KEY_HERE";
 

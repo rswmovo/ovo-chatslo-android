@@ -29,6 +29,7 @@ public final class Ui {
     public static int SOFT = 0xFFF1EEF9;
     public static int BUBBLE_ME = 0xFFE7DEFF;
     public static int DANGER = 0xFFE24C4C;
+    public static boolean DARK = false;
 
     /** 主题 + 强调色：由 App 启动时按偏好写入，切换后立即生效 */
     public static void applyPalette(int theme, int accent) {
@@ -38,6 +39,7 @@ public final class Ui {
                     & android.content.res.Configuration.UI_MODE_NIGHT_MASK;
             dark = mode == android.content.res.Configuration.UI_MODE_NIGHT_YES;
         }
+        DARK = dark;
         CREAM = dark ? 0xFF121016 : 0xFFF9F6FE;
         INK = dark ? 0xFFF2EFF7 : 0xFF1B1729;
         MUTED = dark ? 0xFFA9A2B8 : 0xFF605A72;

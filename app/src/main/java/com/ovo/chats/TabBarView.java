@@ -36,14 +36,23 @@ public class TabBarView extends View {
 
     public TabBarView(Context c) {
         super(c);
-        bgPaint.setColor(Ui.SOFT);
-        bgPaint.setShadowLayer(dp(14), 0, dp(6), 0x59000000);
+        applyPalette();
         setLayerType(LAYER_TYPE_SOFTWARE, null);
         indPaint.setColor(Ui.BUBBLE_ME);
         iconPaint.setStyle(Paint.Style.FILL);
         textPaint.setTextAlign(Paint.Align.CENTER);
         textPaint.setTypeface(android.graphics.Typeface.create("sans-serif-medium", 0));
         indicatorX = 0;
+    }
+
+    /** 浅色主题下阴影要收敛，否则胶囊外会有一圈黑边 */
+    public void applyPalette() {
+        bgPaint.setColor(Ui.SOFT);
+        boolean dark = Ui.DARK;
+        int shadow = dark ? 0x66000000 : 0x1F2A2140;
+        bgPaint.setShadowLayer(dp(dark ? 14 : 10), 0, dp(dark ? 6 : 4), shadow);
+        indPaint.setColor(Ui.BUBBLE_ME);
+        invalidate();
     }
 
     public void setOnSelect(OnSelect l) { listener = l; }

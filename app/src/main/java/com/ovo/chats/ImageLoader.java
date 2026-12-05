@@ -20,7 +20,8 @@ public class ImageLoader {
 
     public static void load(String url, ImageView view) {
         if (url == null || url.trim().isEmpty()) return;
-        final String key = url.startsWith("http") ? url : (url.startsWith("/") ? Config.ORIGIN + url : url);
+        final String key = Config.mediaUrl(url);
+        if (key.isEmpty()) return;
         Bitmap hit = CACHE.get(key);
         if (hit != null) { view.setImageBitmap(hit); return; }
         view.setTag(key);
@@ -30,7 +31,9 @@ public class ImageLoader {
                 HttpURLConnection conn = (HttpURLConnection) new URL(key).openConnection();
                 conn.setConnectTimeout(8000);
                 conn.setReadTimeout(12000);
-                conn.setRequestProperty("User-Agent", "OVO-Android/1.0");
+                conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36");
+                conn.setRequestProperty("Referer", Config.ORIGIN + "/");
+                if (!App.token.isEmpty()) conn.setRequestProperty("X-Token", App.token);
                 InputStream in = conn.getInputStream();
                 bitmap = BitmapFactory.decodeStream(in);
                 in.close();

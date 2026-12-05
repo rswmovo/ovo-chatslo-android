@@ -26,6 +26,7 @@ public class VideoPlayerActivity extends Activity {
     private TextView fullBtn, titleView, subView;
     private String videoUrl, title, sub;
     private JSONObject moment;
+    private boolean fellBack = false;
     private boolean landscapeVideo = false;
     private boolean fullscreen = false;
     private int vw = 0, vh = 0;
@@ -84,7 +85,13 @@ public class VideoPlayerActivity extends Activity {
         video.setMediaController(controller);
         video.setVideoURI(Uri.parse(videoUrl));
         video.setOnErrorListener((mp, what, extra) -> {
-            ToastCompat.show(this, "视频加载失败，检查网络或视频地址");
+            if (!fellBack && videoUrl.startsWith("http")) {
+                fellBack = true;
+                ToastCompat.show(this, "直连失败，改用本地缓存播放");
+                fetchAndPlay();
+            } else {
+                ToastCompat.show(this, "视频加载失败，检查网络或视频地址");
+            }
             return true;
         });
         video.setOnPreparedListener(mp -> {
@@ -185,6 +192,25 @@ public class VideoPlayerActivity extends Activity {
             getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_VISIBLE);
         }
         layoutVideo();
+    }
+
+    /** 站点有防盗链与 Cookie 挑战，直连失败时用带 Cookie 的请求落到缓存再播 */
+    private void fetchAndPlay() {
+        final java.io.File out = new java.io.File(getCacheDir(), "video_" + Math.abs(videoUrl.hashCode()) + ".mp4");
+        if (out.exists() && out.length() > 0) {
+            video.setVideoPath(out.getAbsolutePath());
+            video.start();
+            return;
+        }
+        ToastCompat.show(this, "正在加载视频…");
+        Api.download(videoUrl, out, (ok, file) -> {
+            if (!ok || file == null || file.length() == 0) {
+                ToastCompat.show(this, "视频下载失败，可能链接已失效");
+                return;
+            }
+            video.setVideoPath(file.getAbsolutePath());
+            video.start();
+        });
     }
 
     private void openComments() {

@@ -157,6 +157,7 @@ public class CommentsSheet {
                 JSONObject au = c.optJSONObject("author");
                 if (au != null) avUrl = au.optString("avatar", "");
             }
+            if (avUrl.isEmpty()) avUrl = Avatars.of(c.optInt("user_id", 0));
             if (!avUrl.isEmpty()) {
                 android.widget.ImageView portrait = new android.widget.ImageView(context);
                 portrait.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);

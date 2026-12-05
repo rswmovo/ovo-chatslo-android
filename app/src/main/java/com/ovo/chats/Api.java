@@ -166,6 +166,41 @@ public final class Api {
         });
     }
 
+    /** 需要带 Cookie/Referer 才能取到的媒体，先落到缓存再本地播放 */
+    public static void download(final String absoluteUrl, final java.io.File out, final DownloadCallback cb) {
+        POOL.execute(() -> {
+            boolean ok = false;
+            HttpURLConnection conn = null;
+            try {
+                conn = (HttpURLConnection) new URL(absoluteUrl).openConnection();
+                conn.setConnectTimeout(15000);
+                conn.setReadTimeout(60000);
+                conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36");
+                conn.setRequestProperty("Referer", Config.ORIGIN + "/");
+                String ck = WebGate.cookie();
+                if (!ck.isEmpty()) conn.setRequestProperty("Cookie", ck);
+                if (!App.token.isEmpty()) conn.setRequestProperty("X-Token", App.token);
+                java.io.InputStream in = conn.getInputStream();
+                java.io.File parent = out.getParentFile();
+                if (parent != null && !parent.exists()) parent.mkdirs();
+                java.io.FileOutputStream fos = new java.io.FileOutputStream(out);
+                byte[] buf = new byte[65536];
+                int n;
+                while ((n = in.read(buf)) > 0) fos.write(buf, 0, n);
+                fos.flush(); fos.close(); in.close();
+                ok = out.length() > 0;
+            } catch (Exception e) {
+                ok = false;
+            } finally {
+                if (conn != null) conn.disconnect();
+            }
+            final boolean done = ok;
+            MAIN.post(() -> cb.onDone(done, out));
+        });
+    }
+
+    public interface DownloadCallback { void onDone(boolean ok, java.io.File file); }
+
     public static String str(JSONObject o, String key, String def) {
         if (o == null) return def;
         String s = o.optString(key, def);

@@ -169,13 +169,16 @@ public class FeedPage extends FrameLayout {
         private boolean prepared;
         private final String url;
         private final View playBadge;
+        private boolean cacheAttempted = false;
 
         FeedItemView(Context c, JSONObject m) {
             super(c);
             setBackgroundColor(Color.BLACK);
 
             JSONObject videoObj = m.optJSONObject("video");
-            url = videoObj != null ? videoObj.optString("url", "") : "";
+            String raw = videoObj != null ? videoObj.optString("url", "") : "";
+            if (raw.isEmpty()) raw = m.optString("video_url", m.optString("video", ""));
+            url = Config.mediaUrl(raw);
             String thumb = videoObj != null ? videoObj.optString("thumb", "") : "";
             if (thumb.isEmpty()) thumb = m.optString("image", "");
 
@@ -361,7 +364,30 @@ public class FeedPage extends FrameLayout {
                     mp.setLooping(true);
                     if (active) { video.start(); playBadge.setVisibility(GONE); }
                 });
-                video.setOnErrorListener((mp, what, extra) -> true);
+                video.setOnErrorListener((mp, what, extra) -> {
+                    if (cacheAttempted || !url.startsWith("http")) {
+                        prepared = false;
+                        playBadge.setVisibility(VISIBLE);
+                        ToastCompat.show(getContext(), "视频加载失败，检查网络后重试");
+                        return true;
+                    }
+                    cacheAttempted = true;
+                    final java.io.File out = new java.io.File(getContext().getCacheDir(),
+                            "feed_" + Math.abs(url.hashCode()) + ".mp4");
+                    if (out.exists() && out.length() > 0) {
+                        video.setVideoPath(out.getAbsolutePath());
+                        return true;
+                    }
+                    Api.download(url, out, (ok, file) -> {
+                        if (ok && file != null && file.length() > 0 && video != null) {
+                            video.setVideoPath(file.getAbsolutePath());
+                        } else {
+                            playBadge.setVisibility(VISIBLE);
+                            ToastCompat.show(getContext(), "视频加载失败");
+                        }
+                    });
+                    return true;
+                });
             }
             if (video != null) {
                 if (on) { video.start(); playBadge.setVisibility(GONE); }

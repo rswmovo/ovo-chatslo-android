@@ -123,14 +123,17 @@ public class ChatPage extends FrameLayout {
             String name = g.optString("name", "");
             if (!matches(name)) continue;
             if (!groupHead) { listBox.addView(section("群聊")); groupHead = true; }
-            listBox.addView(row(name, "群聊 · " + g.optInt("members_count", g.optInt("memberCount", 0)) + " 人", true, g.optInt("id", 0)));
+            listBox.addView(row(name, "群聊 · " + g.optInt("members_count", g.optInt("memberCount", 0)) + " 人", true, g.optInt("id", 0), g.optString("avatar", "")));
             shown++;
         }
         for (JSONObject f : friends) {
             String name = f.optString("name", "");
             if (!matches(name)) continue;
             if (!friendHead) { listBox.addView(section("好友")); friendHead = true; }
-            listBox.addView(row(name, f.optString("signature", "这个人很安静"), false, f.optInt("id", 0)));
+            String fAvatar = f.optString("avatar", "");
+            if (fAvatar.isEmpty()) fAvatar = Avatars.of(f.optInt("id", 0));
+            Avatars.put(f.optInt("id", 0), fAvatar);
+            listBox.addView(row(name, f.optString("signature", "这个人很安静"), false, f.optInt("id", 0), fAvatar));
             shown++;
         }
         if (shown == 0) {
@@ -157,7 +160,7 @@ public class ChatPage extends FrameLayout {
         return query.isEmpty() || name.toLowerCase().contains(query.toLowerCase());
     }
 
-    private View row(String name, String desc, boolean group, int id) {
+    private View row(String name, String desc, boolean group, int id, String avatarUrl) {
         Context c = getContext();
         LinearLayout r = Ui.row(c);
         r.setPadding(Ui.dp(c, 20), Ui.dp(c, 10), Ui.dp(c, 20), Ui.dp(c, 10));
@@ -168,6 +171,18 @@ public class ChatPage extends FrameLayout {
         TextView letter = Ui.text(c, name.isEmpty() ? "?" : name.substring(0, 1), 17, Ui.GREEN, true);
         letter.setGravity(Gravity.CENTER);
         av.addView(letter, new LayoutParams(-1, -1));
+        if (avatarUrl != null && !avatarUrl.trim().isEmpty()) {
+            ImageView portrait = new ImageView(c);
+            portrait.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            portrait.setOutlineProvider(new android.view.ViewOutlineProvider() {
+                @Override public void getOutline(android.view.View v, android.graphics.Outline o) {
+                    o.setOval(0, 0, v.getWidth(), v.getHeight());
+                }
+            });
+            portrait.setClipToOutline(true);
+            av.addView(portrait, new LayoutParams(-1, -1));
+            ImageLoader.load(avatarUrl, portrait);
+        }
         r.addView(av, new LinearLayout.LayoutParams(Ui.dp(c, 48), Ui.dp(c, 48)));
 
         LinearLayout mid = Ui.column(c);
