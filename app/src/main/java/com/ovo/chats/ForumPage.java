@@ -42,10 +42,11 @@ public class ForumPage extends FrameLayout {
         head.setPadding(Ui.dp(c, 20), Ui.dp(c, 10), Ui.dp(c, 20), Ui.dp(c, 10));
         col.addView(head);
         head.addView(Ui.title(c, "论坛", 24), new LinearLayout.LayoutParams(0, -2, 1f));
-        TextView search = Ui.text(c, "🔍", 17, Ui.MUTED, false);
-        search.setGravity(Gravity.CENTER);
+        TextView search = MIcon.make(c, "search", 20, Ui.MUTED);
         head.addView(search, new LinearLayout.LayoutParams(Ui.dp(c, 36), Ui.dp(c, 36)));
-        search.setOnClickListener(v -> ToastCompat.show(c, "搜索帖子"));
+        search.setOnClickListener(v -> {
+            if (c instanceof android.app.Activity) { c.startActivity(new android.content.Intent(c, SearchActivity.class)); }
+        });
 
         ScrollView scroll = new ScrollView(c);
         scroll.setClipToPadding(false);
@@ -160,9 +161,11 @@ public class ForumPage extends FrameLayout {
         LinearLayout.LayoutParams flp = new LinearLayout.LayoutParams(-1, -2);
         flp.topMargin = Ui.dp(c, 10);
         card.addView(foot, flp);
-        foot.addView(Ui.text(c, "♥ " + p.optInt("likeCount", 0), 12, Ui.MUTED, false));
-        TextView cmt = Ui.text(c, "  💬 " + p.optInt("replyCount", 0), 12, Ui.MUTED, false);
-        foot.addView(cmt);
+        foot.addView(MIcon.labeled(c, "heart", String.valueOf(p.optInt("likeCount", 0)), 13, Ui.MUTED));
+        TextView cmt = MIcon.labeled(c, "comment", String.valueOf(p.optInt("replyCount", 0)), 13, Ui.MUTED);
+        LinearLayout.LayoutParams cmlp = new LinearLayout.LayoutParams(-2, -2);
+        cmlp.leftMargin = Ui.dp(c, 12);
+        foot.addView(cmt, cmlp);
 
         card.setOnClickListener(v -> {
             Intent it = new Intent(c, ForumDetailActivity.class);

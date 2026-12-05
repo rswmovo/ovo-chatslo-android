@@ -2,6 +2,9 @@ package com.ovo.chats;
 
 import android.content.Context;
 import android.graphics.Color;
+import android.graphics.Rect;
+import android.view.MotionEvent;
+import android.view.inputmethod.InputMethodManager;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.EditText;
@@ -66,6 +69,23 @@ public class AiPage extends FrameLayout {
         emptyState();
     }
 
+    private void hideKeyboard() {
+        try {
+            InputMethodManager imm = (InputMethodManager) getContext().getSystemService(Context.INPUT_METHOD_SERVICE);
+            if (imm != null) imm.hideSoftInputFromWindow(getWindowToken(), 0);
+            input.clearFocus();
+        } catch (Exception ignored) {}
+    }
+
+    @Override public boolean dispatchTouchEvent(MotionEvent ev) {
+        if (ev.getAction() == MotionEvent.ACTION_DOWN && input != null) {
+            Rect r = new Rect();
+            input.getGlobalVisibleRect(r);
+            if (!r.contains((int) ev.getRawX(), (int) ev.getRawY())) { hideKeyboard(); }
+        }
+        return super.dispatchTouchEvent(ev);
+    }
+
     private void emptyState() {
         LinearLayout box = Ui.column(getContext());
         box.setGravity(Gravity.CENTER);
@@ -86,6 +106,7 @@ public class AiPage extends FrameLayout {
         String text = input.getText().toString().trim();
         if (text.isEmpty()) return;
         input.setText("");
+        hideKeyboard();
         bubble(text, true);
         final TextView loading = bubble("思考中…", false);
         try {

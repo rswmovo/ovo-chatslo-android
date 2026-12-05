@@ -44,7 +44,9 @@ public class SettingsActivity extends Activity {
                     .setTitle("主题")
                     .setItems(new String[]{"跟随系统", "浅色", "深色"}, (d, which) -> {
                         App.prefs().edit().putInt("lg.theme", which).apply();
-                        ToastCompat.show(this, "重启应用后生效");
+                        Ui.applyPalette(which, App.prefs().getInt("lg.accent", 0xFF6D4CC8));
+                        ToastCompat.show(this, "已切换主题");
+                        recreate();
                     }).show();
         }));
         String lang = App.prefs().getString("lg.lang", "zh-Hans");
@@ -62,7 +64,8 @@ public class SettingsActivity extends Activity {
             ToastCompat.show(this, on ? "已关闭" : "已开启");
         }));
         body.addView(row("清除图片缓存", "", () -> {
-            ToastCompat.show(this, "缓存已清理");
+            long freed = clearCache();
+            ToastCompat.show(this, freed > 0 ? "已清理 " + Math.max(1, freed / 1024 / 1024) + " MB 缓存" : "缓存已经是空的");
         }));
         body.addView(row("检查更新", "当前 " + Config.VERSION, () -> startActivity(new android.content.Intent(this, CheckUpdateActivity.class))));
         boolean auto = App.prefs().getBoolean("autoUpdate", true);
@@ -89,6 +92,38 @@ public class SettingsActivity extends Activity {
             startActivity(it);
             finish();
         }));
+    }
+
+    private long clearCache() {
+        long freed = 0;
+        try {
+            java.io.File[] list = getCacheDir().listFiles();
+            if (list != null) {
+                for (java.io.File f : list) {
+                    freed += size(f);
+                    deleteRec(f);
+                }
+            }
+        } catch (Exception ignored) {}
+        return freed;
+    }
+
+    private long size(java.io.File f) {
+        if (f == null) return 0;
+        if (f.isFile()) return f.length();
+        long total = 0;
+        java.io.File[] list = f.listFiles();
+        if (list != null) for (java.io.File c : list) total += size(c);
+        return total;
+    }
+
+    private void deleteRec(java.io.File f) {
+        if (f == null) return;
+        if (f.isDirectory()) {
+            java.io.File[] list = f.listFiles();
+            if (list != null) for (java.io.File c : list) deleteRec(c);
+        }
+        f.delete();
     }
 
     private View row(String title, String value, Runnable tap) {

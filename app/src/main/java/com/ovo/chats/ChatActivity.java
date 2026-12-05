@@ -807,6 +807,22 @@ public class ChatActivity extends Activity {
         d.show();
     }
 
+    @Override public boolean dispatchTouchEvent(android.view.MotionEvent ev) {
+        if (ev.getAction() == android.view.MotionEvent.ACTION_DOWN && input != null) {
+            android.graphics.Rect r = new android.graphics.Rect();
+            input.getGlobalVisibleRect(r);
+            if (!r.contains((int) ev.getRawX(), (int) ev.getRawY())) {
+                try {
+                    android.view.inputmethod.InputMethodManager imm =
+                            (android.view.inputmethod.InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+                    if (imm != null) imm.hideSoftInputFromWindow(getWindow().getDecorView().getWindowToken(), 0);
+                    input.clearFocus();
+                } catch (Exception ignored) {}
+            }
+        }
+        return super.dispatchTouchEvent(ev);
+    }
+
     private void refreshNotice() {
         if (gid <= 0) { noticeBanner.setVisibility(View.GONE); return; }
         String n = App.prefs().getString("notice_" + gid, "");

@@ -58,12 +58,23 @@ public class MainActivity extends Activity {
         App.maybeAutoUpdate(this);
     }
 
+    private void hideKeyboard() {
+        try {
+            android.view.inputmethod.InputMethodManager imm =
+                    (android.view.inputmethod.InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+            if (imm != null) imm.hideSoftInputFromWindow(getWindow().getDecorView().getWindowToken(), 0);
+            View focus = getCurrentFocus();
+            if (focus != null) focus.clearFocus();
+        } catch (Exception ignored) {}
+    }
+
     private void select(int index) {
         if (pages[index] == null) pages[index] = buildPage(index);
         for (int i = 0; i < pages.length; i++) {
             if (pages[i] != null) pages[i].setVisibility(i == index ? View.VISIBLE : View.GONE);
         }
         bar.setSelected(index, true);
+        hideKeyboard();
         View page = pages[index];
         if (page.getParent() == null) content.addView(page, new FrameLayout.LayoutParams(-1, -1));
         page.bringToFront();

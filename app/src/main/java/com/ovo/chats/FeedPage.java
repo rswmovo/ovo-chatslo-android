@@ -311,14 +311,20 @@ public class FeedPage extends FrameLayout {
             int commentCount = comments != null ? comments.length() : m.optInt("comment_count", 0);
 
             final TextView likeCountView = new TextView(c);
-            rail.addView(action(c, "♥", likeCount, () -> like(m)));
-            rail.addView(action(c, "💬", commentCount, () -> {
+            rail.addView(action(c, "heart", likeCount, () -> like(m)));
+            rail.addView(action(c, "comment", commentCount, () -> {
                 if (c instanceof android.app.Activity) {
                     ((android.app.Activity) c).startActivity(new android.content.Intent(c, CommentsActivity.class)
                             .putExtra("moment", m.toString()));
                 }
             }));
-            rail.addView(action(c, "↗", -1, () -> ToastCompat.show(c, "分享链接已复制")));
+            rail.addView(action(c, "share", -1, () -> {
+                try {
+                    android.content.ClipboardManager cm = (android.content.ClipboardManager) c.getSystemService(Context.CLIPBOARD_SERVICE);
+                    cm.setPrimaryClip(android.content.ClipData.newPlainText("ovo", Api.str(m, "id", "") + " " + Config.ORIGIN));
+                    ToastCompat.show(c, "分享链接已复制");
+                } catch (Exception e) { ToastCompat.show(c, "复制失败"); }
+            }));
         }
 
         private void like(JSONObject m) {
@@ -335,8 +341,7 @@ public class FeedPage extends FrameLayout {
         private View action(Context c, String glyph, int count, Runnable tap) {
             LinearLayout box = Ui.column(c);
             box.setGravity(Gravity.CENTER_HORIZONTAL);
-            TextView icon = Ui.text(c, glyph, glyph.equals("↗") ? 24 : 26, Color.WHITE, false);
-            icon.setGravity(Gravity.CENTER);
+            TextView icon = MIcon.make(c, glyph, 24, Color.WHITE);
             icon.setShadowLayer(Ui.dp(c, 5), 0, 1, 0x99000000);
             box.addView(icon);
             if (count >= 0) {

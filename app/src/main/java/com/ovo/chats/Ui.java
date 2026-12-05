@@ -19,16 +19,50 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 public final class Ui {
-    public static final int CREAM = 0xFFF9F6FE;
-    public static final int GREEN = 0xFF6D4CC8;
-    public static final int GREEN_DARK = 0xFF5B3EAF;
-    public static final int INK = 0xFF1B1729;
-    public static final int MUTED = 0xFF605A72;
-    public static final int LINE = 0xFFE7E0F2;
-    public static final int WHITE = 0xFFFFFFFF;
-    public static final int SOFT = 0xFFF1EEF9;
-    public static final int BUBBLE_ME = 0xFFE7DEFF;
-    public static final int DANGER = 0xFFE24C4C;
+    public static int CREAM = 0xFFF9F6FE;
+    public static int GREEN = 0xFF6D4CC8;
+    public static int GREEN_DARK = 0xFF5B3EAF;
+    public static int INK = 0xFF1B1729;
+    public static int MUTED = 0xFF605A72;
+    public static int LINE = 0xFFE7E0F2;
+    public static int WHITE = 0xFFFFFFFF;
+    public static int SOFT = 0xFFF1EEF9;
+    public static int BUBBLE_ME = 0xFFE7DEFF;
+    public static int DANGER = 0xFFE24C4C;
+
+    /** 主题 + 强调色：由 App 启动时按偏好写入，切换后立即生效 */
+    public static void applyPalette(int theme, int accent) {
+        boolean dark = theme == 2;
+        if (theme == 0) {
+            int mode = android.content.res.Resources.getSystem().getConfiguration().uiMode
+                    & android.content.res.Configuration.UI_MODE_NIGHT_MASK;
+            dark = mode == android.content.res.Configuration.UI_MODE_NIGHT_YES;
+        }
+        CREAM = dark ? 0xFF121016 : 0xFFF9F6FE;
+        INK = dark ? 0xFFF2EFF7 : 0xFF1B1729;
+        MUTED = dark ? 0xFFA9A2B8 : 0xFF605A72;
+        LINE = dark ? 0xFF2C2733 : 0xFFE7E0F2;
+        WHITE = dark ? 0xFF1B1720 : 0xFFFFFFFF;
+        SOFT = dark ? 0xFF232029 : 0xFFF1EEF9;
+        GREEN = accent;
+        GREEN_DARK = shade(accent, dark ? 1.25f : 0.82f);
+        BUBBLE_ME = mix(accent, dark ? 0xFF171419 : 0xFFFFFFFF, dark ? 0.72f : 0.84f);
+    }
+
+    private static int mix(int a, int b, float wa) {
+        float wb = 1f - wa;
+        int r = Math.round(((a >> 16) & 0xFF) * wa + ((b >> 16) & 0xFF) * wb);
+        int g = Math.round(((a >> 8) & 0xFF) * wa + ((b >> 8) & 0xFF) * wb);
+        int bl = Math.round((a & 0xFF) * wa + (b & 0xFF) * wb);
+        return 0xFF000000 | (r << 16) | (g << 8) | bl;
+    }
+
+    private static int shade(int color, float k) {
+        int r = Math.min(255, Math.round(((color >> 16) & 0xFF) * k));
+        int g = Math.min(255, Math.round(((color >> 8) & 0xFF) * k));
+        int b = Math.min(255, Math.round((color & 0xFF) * k));
+        return 0xFF000000 | (r << 16) | (g << 8) | b;
+    }
 
     private Ui() {}
 

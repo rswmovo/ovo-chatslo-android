@@ -16,6 +16,7 @@ public class App extends Application {
         super.onCreate();
         instance = this;
         prefs = getSharedPreferences("ovo", MODE_PRIVATE);
+        Ui.applyPalette(prefs.getInt("lg.theme", 0), prefs.getInt("lg.accent", 0xFF6D4CC8));
         token = prefs.getString("token", "");
         guest = prefs.getBoolean("guest", false);
         try { user = new JSONObject(prefs.getString("user", "{}")); } catch (Exception ignored) { user = new JSONObject(); }

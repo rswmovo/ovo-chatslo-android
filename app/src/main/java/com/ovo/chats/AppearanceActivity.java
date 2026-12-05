@@ -27,8 +27,9 @@ public class AppearanceActivity extends PageBase {
             final int idx = i;
             body2.addView(card(row(names[i], theme == i ? "✓ 使用中" : "", () -> {
                 App.prefs().edit().putInt("lg.theme", idx).apply();
-                ToastCompat.show(this, "重启应用后生效");
-                render();
+                Ui.applyPalette(idx, App.prefs().getInt("lg.accent", 0xFF6D4CC8));
+                ToastCompat.show(this, "已切换主题");
+                recreate();
             })));
         }
 
@@ -46,8 +47,9 @@ public class AppearanceActivity extends PageBase {
             if (c == current) dot.setAlpha(1f); else dot.setAlpha(0.55f);
             dot.setOnClickListener(v -> {
                 App.prefs().edit().putInt("lg.accent", c).apply();
+                Ui.applyPalette(App.prefs().getInt("lg.theme", 0), c);
                 ToastCompat.show(this, "已切换强调色");
-                render();
+                recreate();
             });
         }
         body2.addView(colors);

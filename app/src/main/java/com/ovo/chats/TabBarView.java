@@ -18,6 +18,10 @@ public class TabBarView extends View {
     public interface OnSelect { void onSelect(int index); }
 
     private final String[] titles = {"聊天", "视频", "AI", "论坛", "我的"};
+    private final String[] ICONS = {
+            MIcon.glyph("chat"), MIcon.glyph("play"), MIcon.glyph("sparkles"),
+            MIcon.glyph("forum"), MIcon.glyph("person")
+    };
     private final Paint bgPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint indPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint iconPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -90,82 +94,31 @@ public class TabBarView extends View {
         rect.set(indicatorX, dp(7), indicatorX + slot - dp(16), h - dp(7));
         canvas.drawRoundRect(rect, dp(18), dp(18), indPaint);
 
+        android.graphics.Typeface iconType = MIcon.typeface(getContext());
+        iconPaint.setTypeface(iconType);
+        iconPaint.setTextAlign(Paint.Align.CENTER);
+        float iconSize = dp(22);
+        iconPaint.setTextSize(iconSize);
+        float labelSize = dp(10.5f);
+        textPaint.setTextSize(labelSize);
+
+        float labelH = labelSize * 1.15f;
+        float gap = dp(2);
+        float blockH = iconSize + gap + labelH;
+        float top = (h - blockH) / 2f + dp(3);
+        float iconBaseline = top + iconSize * 0.78f;
+        float labelBaseline = top + iconSize + gap + labelH * 0.78f;
+
         for (int i = 0; i < titles.length; i++) {
             boolean on = i == selected;
             int tint = on ? Ui.GREEN : Ui.MUTED;
             float cx = slot * i + slot / 2f;
             iconPaint.setColor(tint);
-            drawIcon(canvas, i, cx - dp(11), dp(11), dp(22));
+            canvas.drawText(ICONS[i], cx, iconBaseline, iconPaint);
             textPaint.setColor(tint);
-            textPaint.setTextSize(dp(10.5f));
-            canvas.drawText(titles[i], cx, h - dp(14), textPaint);
+            textPaint.setTextAlign(Paint.Align.CENTER);
+            canvas.drawText(titles[i], cx, labelBaseline, textPaint);
         }
-    }
-
-    private void drawIcon(Canvas c, int index, float x, float y, float size) {
-        float s = size / 24f;
-        c.save();
-        c.translate(x, y);
-        c.scale(s, s);
-        path.reset();
-        switch (index) {
-            case 0: /* 聊天气泡 */
-                rect.set(2, 3, 22, 17);
-                path.addRoundRect(rect, 5, 5, Path.Direction.CW);
-                path.moveTo(7, 16);
-                path.lineTo(6, 21);
-                path.lineTo(12, 17);
-                path.close();
-                c.drawPath(path, iconPaint);
-                break;
-            case 1: /* 播放矩形 */
-                rect.set(2, 4, 22, 20);
-                path.addRoundRect(rect, 4, 4, Path.Direction.CW);
-                c.drawPath(path, iconPaint);
-                iconPaint.setColor(0xFFFFFFFF);
-                path.reset();
-                path.moveTo(10, 9);
-                path.lineTo(16, 12);
-                path.lineTo(10, 15);
-                path.close();
-                c.drawPath(path, iconPaint);
-                break;
-            case 2: /* 星芒 */
-                path.moveTo(12, 2);
-                path.quadTo(13.4f, 9.5f, 22, 12);
-                path.quadTo(13.4f, 14.5f, 12, 22);
-                path.quadTo(10.6f, 14.5f, 2, 12);
-                path.quadTo(10.6f, 9.5f, 12, 2);
-                path.close();
-                c.drawPath(path, iconPaint);
-                path.reset();
-                path.moveTo(19, 2.5f);
-                path.quadTo(19.6f, 4.4f, 21.5f, 5);
-                path.quadTo(19.6f, 5.6f, 19, 7.5f);
-                path.quadTo(18.4f, 5.6f, 16.5f, 5);
-                path.quadTo(18.4f, 4.4f, 19, 2.5f);
-                path.close();
-                c.drawPath(path, iconPaint);
-                break;
-            case 3: /* 论坛带横线气泡 */
-                rect.set(2, 3, 22, 19);
-                path.addRoundRect(rect, 5, 5, Path.Direction.CW);
-                c.drawPath(path, iconPaint);
-                iconPaint.setColor(0xFFFFFFFF);
-                for (int i = 0; i < 3; i++) {
-                    rect.set(6, 7 + i * 3.4f, i == 2 ? 15 : 18, 8 + i * 3.4f);
-                    c.drawRoundRect(rect, 1, 1, iconPaint);
-                }
-                break;
-            default: /* 头像 */
-                iconPaint.setStyle(Paint.Style.FILL);
-                rect.set(7, 2.5f, 17, 12.5f);
-                c.drawOval(rect, iconPaint);
-                rect.set(3, 14, 21, 30);
-                c.drawOval(rect, iconPaint);
-                break;
-        }
-        c.restore();
     }
 
     public int indexAt(float x) {
