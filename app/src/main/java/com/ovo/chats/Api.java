@@ -215,7 +215,10 @@ public final class Api {
     }
 
     /** 需要带 Cookie/Referer 才能取到的媒体，先落到缓存再本地播放 */
+    public static String lastDownloadError = "";
+
     public static void download(final String absoluteUrl, final java.io.File out, final DownloadCallback cb) {
+        lastDownloadError = "";
         POOL.execute(() -> {
             boolean ok = false;
             HttpURLConnection conn = null;
@@ -227,6 +230,14 @@ public final class Api {
                 String ck = WebGate.cookie();
                 if (!ck.isEmpty()) conn.setRequestProperty("Cookie", ck);
                 if (!App.token.isEmpty()) conn.setRequestProperty("X-Token", App.token);
+                int code = conn.getResponseCode();
+                if (code != 200) {
+                    lastDownloadError = "服务器返回 HTTP " + code;
+                    java.io.InputStream err = conn.getErrorStream();
+                    if (err != null) try { err.close(); } catch (Exception ignored) {}
+                    MAIN.post(() -> cb.onDone(false, out));
+                    return;
+                }
                 java.io.InputStream in = conn.getInputStream();
                 java.io.File parent = out.getParentFile();
                 if (parent != null && !parent.exists()) parent.mkdirs();
@@ -238,6 +249,7 @@ public final class Api {
                 ok = out.length() > 0;
             } catch (Exception e) {
                 ok = false;
+                if (lastDownloadError.isEmpty()) lastDownloadError = e.getMessage() == null ? "网络错误" : e.getMessage();
             } finally {
                 if (conn != null) conn.disconnect();
             }

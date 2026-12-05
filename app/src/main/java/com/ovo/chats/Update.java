@@ -1,7 +1,6 @@
 package com.ovo.chats;
 
 import android.app.Activity;
-import android.app.AlertDialog;
 import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
@@ -154,20 +153,14 @@ public final class Update {
             return;
         }
         if (Build.VERSION.SDK_INT >= 26 && !act.getPackageManager().canRequestPackageInstalls()) {
-            new AlertDialog.Builder(act)
-                    .setTitle("需要安装权限")
-                    .setMessage("请允许 ovo-chatslo 安装未知应用，然后返回重试。")
-                    .setPositiveButton("去设置", (d, w) -> {
-                        try {
-                            Intent i = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                                    Uri.parse("package:" + act.getPackageName()));
-                            act.startActivity(i);
-                        } catch (Exception e) {
-                            ToastCompat.show(act, "请手动在系统设置里开启");
-                        }
-                    })
-                    .setNegativeButton("取消", null)
-                    .show();
+            ToastCompat.show(act, "请允许 ovo-chatslo 安装未知应用，然后返回重试");
+            try {
+                Intent i = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                        Uri.parse("package:" + act.getPackageName()));
+                act.startActivity(i);
+            } catch (Exception e) {
+                ToastCompat.show(act, "请手动在系统设置里开启");
+            }
             return;
         }
         ApkProvider.pending = apk.getAbsolutePath();
@@ -181,29 +174,16 @@ public final class Update {
         }
     }
 
-    /** 启动时静默检查：有新版就下载并弹安装 */
+    /** 每次启动都检查，发现新版本用应用内弹窗提示 */
     public static void checkQuiet(final Activity act) {
-        if (!App.prefs().getBoolean("autoUpdate", true)) return;
-        long last = App.prefs().getLong("autoUpdateAt", 0);
-        if (System.currentTimeMillis() - last < 6L * 3600L * 1000L) return;
         check((release, error) -> {
-            if (error != null || release == null) return;
-            App.prefs().edit().putLong("autoUpdateAt", System.currentTimeMillis()).apply();
+            if (error != null || release == null || act.isFinishing()) return;
             final String tag = tag(release);
             if (!isNewer(tag, Config.VERSION)) return;
-            String url = apkUrl(release);
+            final String url = apkUrl(release);
             if (url.isEmpty()) return;
-            ToastCompat.show(act, "发现新版本 " + tag + "，正在后台下载…");
-            download(act, url, null, (apk, err) -> {
-                if (err != null || apk == null) return;
-                if (act.isFinishing()) return;
-                new AlertDialog.Builder(act)
-                        .setTitle("ovo-chatslo " + tag)
-                        .setMessage("新版本已下载完成，是否立即安装？")
-                        .setPositiveButton("立即安装", (d, w) -> install(act, apk))
-                        .setNegativeButton("稍后", null)
-                        .show();
-            });
+            if (act.isFinishing()) return;
+            UpdateDialog.show(act, tag, url, true);
         });
     }
 

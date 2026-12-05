@@ -45,7 +45,8 @@ public final class VideoCache {
                 MEMORY.put(key, file);
                 done.onDone(file, null);
             } else {
-                done.onDone(null, "视频下载失败，链接可能已失效");
+                String why = Api.lastDownloadError;
+                done.onDone(null, why.isEmpty() ? "视频下载失败，链接可能已失效" : "视频下载失败：" + why);
             }
         });
     }
