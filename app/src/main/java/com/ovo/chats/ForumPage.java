@@ -68,6 +68,7 @@ public class ForumPage extends FrameLayout {
     }
 
     public void onShow() {
+        if (ForumCache.needReload) { ForumCache.needReload = false; loaded = true; load(); return; }
         if (!loaded) { loaded = true; load(); }
     }
 
@@ -197,26 +198,7 @@ public class ForumPage extends FrameLayout {
     }
 
     private void compose() {
-        final EditText input = new EditText(getContext());
-        input.setHint("写点什么…");
-        input.setMinLines(4);
-        new AlertDialog.Builder(getContext())
-                .setTitle("发布帖子")
-                .setView(input)
-                .setNegativeButton("取消", null)
-                .setPositiveButton("发布", (d, w) -> {
-                    String text = input.getText().toString().trim();
-                    if (text.isEmpty()) return;
-                    try {
-                        JSONObject body = new JSONObject();
-                        body.put("text", text);
-                        Api.post("/forum_post", body, (json, error) -> {
-                            if (error != null) { ToastCompat.show(getContext(), error); return; }
-                            if (!Api.ok(json)) { ToastCompat.show(getContext(), Api.error(json, "发布失败")); return; }
-                            load();
-                        });
-                    } catch (Exception ignored) {}
-                })
-                .show();
+        Intent it = new Intent(getContext(), ForumComposeActivity.class);
+        getContext().startActivity(it);
     }
 }

@@ -1,5 +1,6 @@
 package com.ovo.chats;
 
+import android.content.Intent;
 import android.app.Activity;
 import android.graphics.Color;
 import android.os.Bundle;
@@ -132,6 +133,32 @@ public class ForumDetailActivity extends Activity {
             LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(-1, -2);
             tp.topMargin = Ui.dp(this, 10);
             card.addView(t, tp);
+        }
+
+        final JSONArray imgs = post.optJSONArray("images");
+        if (imgs != null && imgs.length() > 0) {
+            int shown = Math.min(imgs.length(), 9);
+            LinearLayout labels = Ui.row(this);
+            LinearLayout.LayoutParams lp0 = new LinearLayout.LayoutParams(-1, -2);
+            lp0.topMargin = Ui.dp(this, 12);
+            card.addView(labels, lp0);
+            for (int i = 0; i < shown; i++) {
+                final String raw = imgs.optString(i, "");
+                if (raw.isEmpty()) continue;
+                ImageView iv = new ImageView(this);
+                iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
+                iv.setBackground(Ui.shape(0xFFE8E4F3, Ui.dp(this, 12)));
+                iv.setClipToOutline(true);
+                ImageLoader.load(raw, iv);
+                LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(0, Ui.dp(this, 110), 1f);
+                if (i > 0) ilp.leftMargin = Ui.dp(this, 8);
+                labels.addView(iv, ilp);
+                iv.setOnClickListener(v -> {
+                    Intent it = new Intent(this, PhotoBrowserActivity.class);
+                    it.putExtra("url", raw);
+                    startActivity(it);
+                });
+            }
         }
 
         TextView count = Ui.text(this, post.optInt("replyCount", 0) + " 条评论", 12, Ui.MUTED, false);

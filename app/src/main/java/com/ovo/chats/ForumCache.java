@@ -8,6 +8,8 @@ import java.util.Map;
 
 /** 帖子与评论预取缓存：列表点击时就开始拉评论，详情页直接命中 */
 public final class ForumCache {
+    /** 发帖成功后置位，论坛页下次显示时重新拉列表 */
+    public static boolean needReload = false;
     private static final Map<String, JSONObject> POSTS = new HashMap<>();
     private static final Map<String, JSONArray> REPLIES = new HashMap<>();
     private static final Map<String, Long> AT = new HashMap<>();
