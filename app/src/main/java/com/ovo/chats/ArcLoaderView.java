@@ -54,28 +54,31 @@ public class ArcLoaderView extends View {
     @Override protected void onDraw(Canvas canvas) {
         float size = Math.min(getWidth(), getHeight());
         float cx = getWidth() / 2f, cy = getHeight() / 2f;
-        float stroke = size * 0.072f;
+        float stroke = size * 0.068f;
         float r = size * 0.335f;
 
         canvas.save();
         canvas.rotate(angle, cx, cy);
 
+        /* 一个圆：几乎闭口的细圆弧，右上留一道缺口 */
         paint.setStrokeWidth(stroke);
         paint.setColor(0xFFC7B5F2);
         box.set(cx - r, cy - r, cx + r, cy + r);
-        canvas.drawArc(box, -168f, 196f, false, paint);
+        canvas.drawArc(box, -102f, 310f, false, paint);
 
-        paint.setStrokeWidth(stroke * 1.15f);
+        /* 一条波浪：沿同一条圆轨道起伏，相位随时间流动 */
+        paint.setStrokeWidth(stroke * 1.35f);
         paint.setColor(0xFF6A4CB5);
-        float from = -66f, to = 112f;
+        float from = -58f, to = 128f;
+        float phase = angle * 0.06f;
         wavy.reset();
-        int steps = 60;
+        int steps = 96;
         for (int i = 0; i <= steps; i++) {
             float t = i / (float) steps;
             float deg = from + (to - from) * t;
             double rad = Math.toRadians(deg);
-            float amp = size * 0.024f;
-            float rr = r + (float) Math.sin(t * Math.PI * 2.2) * amp;
+            float amp = size * 0.036f;
+            float rr = r + (float) Math.sin(t * Math.PI * 2.1 + phase) * amp;
             float x = cx + (float) Math.cos(rad) * rr;
             float y = cy + (float) Math.sin(rad) * rr;
             if (i == 0) wavy.moveTo(x, y); else wavy.lineTo(x, y);
