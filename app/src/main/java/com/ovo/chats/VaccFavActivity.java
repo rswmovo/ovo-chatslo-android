@@ -14,7 +14,7 @@ public class VaccFavActivity extends PageBase {
         box = Ui.column(this);
         body.addView(box);
         Api.get("/vfav_list", (json, error) -> {
-            if (json == null) { box.addView(hint("加载失败")); return; }
+            if (json == null) { box.addView(hint(error == null ? "加载失败" : error)); return; }
             JSONArray arr = Api.arr(json, "moments");
             if (arr.length() == 0) { box.addView(hint("还没有收藏")); return; }
             for (int i = 0; i < arr.length(); i++) {

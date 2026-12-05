@@ -39,7 +39,7 @@ public class FontSettingsActivity extends PageBase {
     private void load() {
         Api.get("/font_list", (json, error) -> {
             box.removeAllViews();
-            if (json == null) { box.addView(hint("加载失败")); return; }
+            if (json == null) { box.addView(hint(error == null ? "加载失败" : error)); return; }
             JSONArray arr = Api.arr(json, "fonts");
             if (arr.length() == 0) { box.addView(hint("字体库还没有上架字体")); return; }
             String current = App.prefs().getString("lg.fontPath", "");

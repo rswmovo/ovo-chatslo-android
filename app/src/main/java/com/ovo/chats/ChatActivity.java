@@ -133,33 +133,47 @@ public class ChatActivity extends Activity {
         quoteBar.addView(cancelQuote);
         root.addView(quoteBar, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
+        // 对照 iOS ChatViewController 的 composer：一个 24 圆角容器，图标在左、输入居中、发送在右
+        FrameLayout composerWrap = new FrameLayout(this);
+        composerWrap.setPadding(Ui.dp(this, 12), Ui.dp(this, 6), Ui.dp(this, 12), Ui.dp(this, 8));
         inputBar = Ui.row(this);
-        inputBar.setPadding(Ui.dp(this, 8), Ui.dp(this, 8), Ui.dp(this, 8), Ui.dp(this, 8));
-        inputBar.setBackgroundColor(Ui.CREAM);
-        inputBar.addView(iconBox(LineIcon.EMOJI, v -> toggleEmoji()), Ui.lp(Ui.dp(this, 38), Ui.dp(this, 42)));
-        inputBar.addView(iconBox(LineIcon.PLUS, v -> attachMenu()), Ui.lp(Ui.dp(this, 38), Ui.dp(this, 42)));
+        inputBar.setGravity(Gravity.CENTER_VERTICAL);
+        inputBar.setBackground(Ui.shape(Ui.SOFT, Ui.dp(this, 24)));
+        inputBar.setPadding(Ui.dp(this, 6), Ui.dp(this, 6), Ui.dp(this, 6), Ui.dp(this, 6));
+        composerWrap.addView(inputBar, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, 48)));
+
+        inputBar.addView(iconBox(LineIcon.EMOJI, v -> toggleEmoji()), Ui.lp(Ui.dp(this, 36), Ui.dp(this, 36)));
+        FrameLayout photoBtn = iconBox(LineIcon.CAMERA, v -> pickMedia("image/*", REQ_IMAGE));
+        LinearLayout.LayoutParams plp = Ui.lp(Ui.dp(this, 36), Ui.dp(this, 36));
+        plp.leftMargin = Ui.dp(this, 4);
+        inputBar.addView(photoBtn, plp);
+        FrameLayout plusBtn = iconBox(LineIcon.PLUS, v -> attachMenu());
+        LinearLayout.LayoutParams qlp = Ui.lp(Ui.dp(this, 36), Ui.dp(this, 36));
+        qlp.leftMargin = Ui.dp(this, 4);
+        inputBar.addView(plusBtn, qlp);
+
         input = Ui.field(this, "发消息…");
-        input.setBackground(Ui.shape(Ui.WHITE, Ui.dp(this, 20)));
-        input.setPadding(Ui.dp(this, 14), 0, Ui.dp(this, 14), 0);
+        input.setBackground(null);
+        input.setPadding(Ui.dp(this, 8), 0, Ui.dp(this, 8), 0);
         input.setMaxLines(4);
         input.setSingleLine(false);
         input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
-        LinearLayout.LayoutParams ilp = Ui.lp(0, Ui.dp(this, 42), 1);
+        LinearLayout.LayoutParams ilp = Ui.lp(0, Ui.dp(this, 36), 1);
         ilp.leftMargin = Ui.dp(this, 4); ilp.rightMargin = Ui.dp(this, 4);
         inputBar.addView(input, ilp);
         TextView send = Ui.text(this, "发送", 13, Color.WHITE, true);
         send.setGravity(Gravity.CENTER);
         send.setBackground(Ui.ripple(Ui.GREEN, Ui.dp(this, 18)));
-        send.setPadding(Ui.dp(this, 12), 0, Ui.dp(this, 12), 0);
-        inputBar.addView(send, Ui.lp(ViewGroup.LayoutParams.WRAP_CONTENT, Ui.dp(this, 42)));
+        send.setPadding(0, 0, 0, 0);
+        inputBar.addView(send, Ui.lp(Ui.dp(this, 60), Ui.dp(this, 36)));
         send.setOnClickListener(v -> sendText());
         input.setOnFocusChangeListener((v, hasFocus) -> { if (hasFocus) hideEmoji(); });
         input.addTextChangedListener(new TextWatcher() {
             public void beforeTextChanged(CharSequence s, int a, int b, int c) {}
             public void onTextChanged(CharSequence s, int a, int b, int c) {}
-            public void afterTextChanged(Editable s) { }
+            public void afterTextChanged(Editable s) { if (s != null && s.length() > 0) reportTyping(); }
         });
-        root.addView(inputBar, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        root.addView(composerWrap, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         emojiPanel = buildEmojiPanel();
         emojiPanel.setVisibility(View.GONE);
@@ -250,6 +264,107 @@ public class ChatActivity extends Activity {
     private void showKeyboard() {
         InputMethodManager imm = (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
         if (imm != null) imm.showSoftInput(input, InputMethodManager.SHOW_IMPLICIT);
+    }
+
+    // ---------- 消息长轮询 ----------
+    private String cursor = "0";
+    private boolean streaming = false, alive = true;
+
+    @Override protected void onResume() {
+        super.onResume();
+        alive = true;
+        startStream();
+    }
+
+    @Override protected void onPause() {
+        super.onPause();
+        alive = false;
+    }
+
+    @Override protected void onDestroy() {
+        alive = false;
+        super.onDestroy();
+    }
+
+    private void startStream() {
+        if (streaming || App.guest) return;
+        streaming = true;
+        if (!alive) { streaming = false; return; }
+        Api.stream(cursor, (json, error) -> {
+            streaming = false;
+            if (!alive) return;
+            if (json != null) {
+                String next = json.optString("cursor", "");
+                if (!next.isEmpty()) cursor = next;
+                handleEvents(json);
+            }
+            handler.postDelayed(this::startStream, error == null ? 300 : 4000);
+        });
+    }
+
+    private void handleEvents(JSONObject json) {
+        JSONArray events = json.optJSONArray("events");
+        boolean changed = false;
+        if (events != null) {
+            for (int i = 0; i < events.length(); i++) {
+                JSONObject e = events.optJSONObject(i);
+                if (e == null) continue;
+                String type = e.optString("type", "");
+                if (type.equals("typing")) {
+                    int from = e.optInt("from", 0);
+                    if (from != 0 && from != App.myId()) {
+                        subtitle.setText("对方正在输入…");
+                        if (typingRunnable != null) handler.removeCallbacks(typingRunnable);
+                        typingRunnable = () -> subtitle.setText(gid > 0 ? "群聊" : "");
+                        handler.postDelayed(typingRunnable, 2600);
+                    }
+                } else if (type.equals("read")) {
+                    String id = e.optString("id", "");
+                    if (!id.isEmpty()) {
+                        JSONObject patch = new JSONObject();
+                        try { patch.put("read", true); } catch (Exception ignored) {}
+                        MessageStore.update(peer, gid, id, patch);
+                        changed = true;
+                    }
+                } else {
+                    JSONObject msg = e.optJSONObject("message");
+                    if (msg == null && (type.equals("message") || type.equals("msg") || type.equals("chat"))) msg = e;
+                    if (msg != null) {
+                        int from = msg.optInt("from", msg.optInt("from_uid", 0));
+                        int msgGid = msg.optInt("gid", 0);
+                        boolean sameConv = gid > 0 ? msgGid == gid : (msgGid == 0 && from == peer);
+                        if (from == App.myId()) continue;
+                        if (!sameConv) continue;
+                        JSONObject copy = new JSONObject();
+                        try {
+                            java.util.Iterator<String> it = msg.keys();
+                            while (it.hasNext()) { String k = it.next(); copy.put(k, msg.opt(k)); }
+                            copy.put("mine", false);
+                            if (copy.optString("id", "").isEmpty()) copy.put("id", "s" + System.currentTimeMillis() + i);
+                            if (copy.optLong("ts", 0) == 0) copy.put("ts", System.currentTimeMillis() / 1000);
+                        } catch (Exception ignored) {}
+                        if (!alreadyStored(copy.optString("id", ""))) {
+                            MessageStore.append(peer, gid, copy);
+                            changed = true;
+                        }
+                    }
+                }
+            }
+        }
+        if (changed) {
+            renderMessages();
+            markRead();
+        }
+    }
+
+    private boolean alreadyStored(String id) {
+        if (id.isEmpty()) return false;
+        JSONArray list = MessageStore.load(peer, gid);
+        for (int i = 0; i < list.length(); i++) {
+            JSONObject m = list.optJSONObject(i);
+            if (m != null && id.equals(m.optString("id"))) return true;
+        }
+        return false;
     }
 
     // ---------- Messages ----------
@@ -406,7 +521,7 @@ public class ChatActivity extends Activity {
             TextView receipt = Ui.text(this, "", 9.5f, Ui.MUTED, false);
             if (status.equals("failed")) { receipt.setText("发送失败 · 点按重试"); receipt.setTextColor(Ui.DANGER); receipt.setOnClickListener(v -> retry(m)); }
             else if (status.equals("sending")) receipt.setText("发送中…");
-            else receipt.setText(m.optBoolean("read", false) ? "已读" : "未读");
+            else receipt.setText(m.optBoolean("read", false) ? "已读" : "");
             receipt.setGravity(Gravity.RIGHT);
             receipt.setPadding(0, Ui.dp(this, 2), Ui.dp(this, 2), 0);
             col.addView(receipt);
@@ -566,7 +681,7 @@ public class ChatActivity extends Activity {
     private void sendToServer(JSONObject m, String type, String content, JSONObject extra) {
         if (App.guest) {
             JSONObject patch = new JSONObject();
-            try { patch.put("status", "sent"); patch.put("read", true); } catch (Exception ignored) {}
+            try { patch.put("status", "sent"); } catch (Exception ignored) {}
             MessageStore.update(peer, gid, m.optString("id"), patch);
             renderMessages(); return;
         }
@@ -592,12 +707,10 @@ public class ChatActivity extends Activity {
                     if (!id.isEmpty()) patch.put("id", id);
                     JSONObject msg = Api.obj(json, "message");
                     if (msg != null && msg.optInt("dice", 0) > 0) patch.put("dice", msg.optInt("dice"));
-                    patch.put("read", true);
                 }
             } catch (Exception ignored) {}
             MessageStore.update(peer, gid, m.optString("id"), patch);
             renderMessages();
-            showTyping();
         });
     }
 
@@ -612,6 +725,20 @@ public class ChatActivity extends Activity {
             if (type.equals("video")) extra.put("video", m.optString("video", ""));
         } catch (Exception ignored) {}
         sendToServer(m, type, m.optString("content", ""), extra);
+    }
+
+    private long lastTypingSent = 0;
+
+    private void reportTyping() {
+        if (App.guest) return;
+        long now = System.currentTimeMillis();
+        if (now - lastTypingSent < 1200) return;
+        lastTypingSent = now;
+        try {
+            JSONObject body = new JSONObject();
+            if (gid > 0) body.put("gid", gid); else body.put("to", peer);
+            Api.post("/typing", body, (j, e) -> {});
+        } catch (Exception ignored) {}
     }
 
     private void showTyping() {
@@ -649,8 +776,8 @@ public class ChatActivity extends Activity {
         box.addView(title);
         LinearLayout grid = Ui.row(this);
         grid.setGravity(Gravity.CENTER);
-        String[] labels = {"图片", "视频", "骰子", "拍一拍"};
-        int[] icons = {LineIcon.CAMERA, LineIcon.VIDEO, LineIcon.GRID, LineIcon.CONTACTS};
+        String[] labels = {"图片", "视频", "骰子"};
+        int[] icons = {LineIcon.CAMERA, LineIcon.VIDEO, LineIcon.GRID};
         for (int i = 0; i < labels.length; i++) {
             final int which = i;
             LinearLayout item = Ui.column(this); item.setGravity(Gravity.CENTER);
@@ -664,8 +791,7 @@ public class ChatActivity extends Activity {
                 d.dismiss();
                 if (which == 0) pickMedia("image/*", REQ_IMAGE);
                 else if (which == 1) pickMedia("video/*", REQ_VIDEO);
-                else if (which == 2) sendDice();
-                else sendPat();
+                else sendDice();
             });
             grid.addView(item, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
         }
@@ -704,7 +830,7 @@ public class ChatActivity extends Activity {
         MessageStore.append(peer, gid, m);
         renderMessages();
         if (App.guest) {
-            JSONObject patch = new JSONObject(); try { patch.put("status", "sent"); patch.put("read", true); } catch (Exception ignored) {}
+            JSONObject patch = new JSONObject(); try { patch.put("status", "sent"); } catch (Exception ignored) {}
             MessageStore.update(peer, gid, m.optString("id"), patch); renderMessages(); return;
         }
         Api.upload(f, (json, error) -> {
@@ -779,7 +905,7 @@ public class ChatActivity extends Activity {
             String notice = Api.str(cached, "notice", "");
             if (!notice.isEmpty()) { App.prefs().edit().putString("notice_" + gid, notice).apply(); refreshNotice(); }
         }
-        String[] items = {"群公告置顶", "群投票", "群待办", "@接龙", "拍一拍"};
+        String[] items = {"群公告置顶", "群投票", "群待办", "@接龙"};
         for (String it : items) {
             TextView t = Ui.text(this, it, 14, Ui.INK, false);
             t.setGravity(Gravity.CENTER);

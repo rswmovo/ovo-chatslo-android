@@ -166,6 +166,54 @@ public final class Api {
         });
     }
 
+    /** 消息长轮询：/stream?mode=poll&fast=1&cursor=N，读超时压到 12 秒 */
+    public static void stream(final String cursor, final Callback cb) {
+        if (App.guest) { MAIN.post(() -> cb.onResult(null, "guest")); return; }
+        POOL.execute(() -> {
+            String lastError = "网络连接失败";
+            for (String base : BASES) {
+                HttpURLConnection conn = null;
+                try {
+                    URL url = new URL(base + "/stream?mode=poll&fast=1&cursor=" + cursor);
+                    conn = (HttpURLConnection) url.openConnection();
+                    conn.setRequestMethod("GET");
+                    conn.setConnectTimeout(8000);
+                    conn.setReadTimeout(12000);
+                    conn.setRequestProperty("Accept", "application/json");
+                    conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Mobile Safari/537.36");
+                    conn.setRequestProperty("Referer", Config.ORIGIN + "/");
+                    String ck = WebGate.cookie();
+                    if (!ck.isEmpty()) conn.setRequestProperty("Cookie", ck);
+                    conn.setRequestProperty("X-OVO-Client", CLIENT_KEY);
+                    if (!App.token.isEmpty()) conn.setRequestProperty("X-Token", App.token);
+                    int code = conn.getResponseCode();
+                    InputStream stream = code >= 400 ? conn.getErrorStream() : conn.getInputStream();
+                    StringBuilder sb = new StringBuilder();
+                    if (stream != null) {
+                        try (BufferedReader reader = new BufferedReader(new InputStreamReader(stream, StandardCharsets.UTF_8))) {
+                            String line;
+                            while ((line = reader.readLine()) != null) sb.append(line);
+                        }
+                    }
+                    String text = sb.toString();
+                    if (text.startsWith("{")) {
+                        JSONObject json = new JSONObject(text);
+                        JSONObject normalized = normalize(json);
+                        MAIN.post(() -> cb.onResult(normalized, null));
+                        return;
+                    }
+                    lastError = "服务器返回异常 (HTTP " + code + ")";
+                } catch (Exception e) {
+                    lastError = e.getMessage() == null ? "网络连接失败" : e.getMessage();
+                } finally {
+                    if (conn != null) conn.disconnect();
+                }
+            }
+            final String msg = lastError;
+            MAIN.post(() -> cb.onResult(null, msg));
+        });
+    }
+
     /** 需要带 Cookie/Referer 才能取到的媒体，先落到缓存再本地播放 */
     public static void download(final String absoluteUrl, final java.io.File out, final DownloadCallback cb) {
         POOL.execute(() -> {

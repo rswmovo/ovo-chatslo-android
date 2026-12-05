@@ -21,7 +21,7 @@ public class StickerStoreActivity extends PageBase {
     private void load() {
         Api.get("/sticker_list", (json, error) -> {
             grid.removeAllViews();
-            if (json == null) { grid.addView(hint("加载失败")); return; }
+            if (json == null) { grid.addView(hint(error == null ? "加载失败" : error)); return; }
             JSONArray packs = Api.arr(json, "packs");
             JSONArray singles = Api.arr(json, "stickers");
             if (packs.length() > 0) {

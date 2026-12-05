@@ -13,7 +13,7 @@ public class ContributorsActivity extends PageBase {
         box = Ui.column(this);
         body.addView(box);
         Api.get("/contributors", (json, error) -> {
-            if (json == null) { box.addView(hint("加载失败")); return; }
+            if (json == null) { box.addView(hint(error == null ? "加载失败" : error)); return; }
             JSONArray arr = Api.arr(json, "list");
             if (arr.length() == 0) { box.addView(hint("暂无贡献者")); return; }
             for (int i = 0; i < arr.length(); i++) {

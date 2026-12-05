@@ -83,7 +83,20 @@ public class VideoPlayerActivity extends Activity {
         controller = new MediaController(this);
         controller.setAnchorView(video);
         video.setMediaController(controller);
-        video.setVideoURI(Uri.parse(videoUrl));
+        if (videoUrl.startsWith("http")) {
+            java.io.File cached = new java.io.File(getCacheDir(), "v_" + Math.abs(videoUrl.hashCode()) + ".mp4");
+            if (cached.exists() && cached.length() > 0) {
+                video.setVideoPath(cached.getAbsolutePath());
+            } else {
+                ToastCompat.show(this, "正在加载视频…");
+                Api.download(videoUrl, cached, (ok, file) -> {
+                    if (ok && file != null && file.length() > 0) video.setVideoPath(file.getAbsolutePath());
+                    else ToastCompat.show(this, "视频下载失败，链接可能已失效");
+                });
+            }
+        } else {
+            video.setVideoURI(Uri.parse(videoUrl));
+        }
         video.setOnErrorListener((mp, what, extra) -> {
             if (!fellBack && videoUrl.startsWith("http")) {
                 fellBack = true;

@@ -17,7 +17,7 @@ public class AnnouncementActivity extends PageBase {
     private void load() {
         Api.get("/announcement", (json, error) -> {
             box.removeAllViews();
-            if (json == null) { box.addView(hint("加载失败")); return; }
+            if (json == null) { box.addView(hint(error == null ? "加载失败" : error)); return; }
             JSONObject n = Api.obj(json, "notice");
             String text = n == null ? "" : n.optString("text", "");
             if (text.isEmpty()) { box.addView(hint("暂无公告")); return; }

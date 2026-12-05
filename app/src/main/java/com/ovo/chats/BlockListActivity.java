@@ -17,7 +17,7 @@ public class BlockListActivity extends PageBase {
     private void load() {
         Api.get("/blocks", (json, error) -> {
             box.removeAllViews();
-            if (json == null) { box.addView(hint("加载失败")); return; }
+            if (json == null) { box.addView(hint(error == null ? "加载失败" : error)); return; }
             JSONArray arr = Api.arr(json, "blocks");
             if (arr.length() == 0) { box.addView(hint("黑名单为空")); return; }
             for (int i = 0; i < arr.length(); i++) {
