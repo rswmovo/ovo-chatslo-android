@@ -207,7 +207,7 @@ public class MePage extends FrameLayout {
         Api.get("/coin_my", (json, error) -> {
             if (json == null) return;
             if (coinBar != null) {
-                coinBar.setInfinite(json.optBoolean("infinite", false));
+                coinBar.setInfinite(json.optBoolean("infinite", false) || App.myId() == 1);
                 coinBar.setCoins(json.optInt("coins", 0));
             }
         });

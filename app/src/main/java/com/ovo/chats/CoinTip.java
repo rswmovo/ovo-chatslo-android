@@ -23,7 +23,7 @@ public class CoinTip {
         if (mid.isEmpty()) { ToastCompat.show(context, "这条视频信息缺失"); return; }
         Api.get("/coin_my", (json, error) -> {
             final int balance = json == null ? 0 : json.optInt("coins", 0);
-            final boolean infinite = json != null && json.optBoolean("infinite", false);
+            final boolean infinite = (json != null && json.optBoolean("infinite", false)) || App.myId() == 1;
             build(context, moment, mid, balance, infinite, done);
         });
     }

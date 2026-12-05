@@ -74,7 +74,8 @@ public class CheckinActivity extends PageBase {
             best.setText(String.valueOf(c.optInt("best", 0)));
             checkBtn.setText(c.optBoolean("today", false) ? "今天已签到" : "立即签到");
             int coins = c.has("coins") ? c.optInt("coins", 0) : json.optInt("coins", 0);
-            coinBalance.setText(json.optBoolean("infinite", false) ? "硬币 ∞" : ("硬币 " + coins));
+            boolean inf = json.optBoolean("infinite", false) || App.myId() == 1;
+            coinBalance.setText(inf ? "硬币 ∞" : ("硬币 " + coins));
             checkBtn.setText(c.optBoolean("today", false) ? "今天已签到 · 硬币 +1 已到账" : "立即签到 · 硬币 +1");
         });
         Api.get("/checkin_rank", (json, error) -> {
