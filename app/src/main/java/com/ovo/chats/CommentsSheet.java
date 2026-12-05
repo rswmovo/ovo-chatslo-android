@@ -84,7 +84,7 @@ public class CommentsSheet {
         bar.addView(input, ilp);
         TextView send = Ui.text(context, "发送", 12.5f, Color.WHITE, true);
         send.setGravity(Gravity.CENTER);
-        send.setBackground(Ui.ripple(Ui.GREEN, Ui.dp(context, 16)));
+        send.setBackground(Ui.ripple(Ui.GREEN, Ui.dp(context, 20)));
         send.setPadding(Ui.dp(context, 12), 0, Ui.dp(context, 12), 0);
         bar.addView(send, Ui.lp(ViewGroup.LayoutParams.WRAP_CONTENT, Ui.dp(context, 40)));
         send.setOnClickListener(v -> send());

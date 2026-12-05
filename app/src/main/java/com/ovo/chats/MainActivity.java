@@ -55,6 +55,7 @@ public class MainActivity extends Activity {
 
         setContentView(root);
         select(0);
+        App.maybeAutoUpdate(this);
     }
 
     private void select(int index) {

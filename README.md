@@ -21,6 +21,13 @@ Endpoint and client key live in `com/ovo/chats/Config.java`. The committed value
 are placeholders; fill in your own before shipping. Never commit real keys.
 
 
+## Releases
+
+| 版本 | 说明 |
+| --- | --- |
+| 2.0 | 视频评论发送按钮改为圆角；设置新增「自动更新」（启动时检查 GitHub Release，自动下载并调用系统安装器）；新增安装包下载通道 ApkProvider |
+| 1.0 | 首个公开发布 |
+
 ## License
 
 GNU General Public License v3.0 — see [LICENSE](LICENSE).

@@ -64,10 +64,18 @@ public class SettingsActivity extends Activity {
         body.addView(row("清除图片缓存", "", () -> {
             ToastCompat.show(this, "缓存已清理");
         }));
+        body.addView(row("检查更新", "当前 " + Config.VERSION, () -> startActivity(new android.content.Intent(this, CheckUpdateActivity.class))));
+        boolean auto = App.prefs().getBoolean("autoUpdate", true);
+        body.addView(row("自动更新", auto ? "开" : "关", () -> {
+            boolean on = App.prefs().getBoolean("autoUpdate", true);
+            App.prefs().edit().putBoolean("autoUpdate", !on).apply();
+            ToastCompat.show(this, on ? "已关闭自动更新" : "已开启自动更新，启动时自动检查");
+            recreate();
+        }));
         body.addView(row("用户守则与隐私政策", "", () -> startActivity(new android.content.Intent(this, LegalActivity.class))));
-        body.addView(row("关于 ovo-chatslo", "1.4", () -> new AlertDialog.Builder(this)
+        body.addView(row("关于 ovo-chatslo", Config.VERSION, () -> new AlertDialog.Builder(this)
                 .setTitle("ovo-chatslo")
-                .setMessage("原生客户端\n安卓版 1.4\n聊天 · 视频 · AI · 论坛")
+                .setMessage("原生客户端\n安卓版 " + Config.VERSION + "\n聊天 · 视频 · AI · 论坛")
                 .setPositiveButton("知道了", null).show()));
         body.addView(row("退出登录", "", () -> {
             App.logout();

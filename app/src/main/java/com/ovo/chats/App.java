@@ -1,5 +1,6 @@
 package com.ovo.chats;
 
+import android.app.Activity;
 import android.app.Application;
 import android.content.SharedPreferences;
 import org.json.JSONObject;
@@ -22,6 +23,11 @@ public class App extends Application {
             token = ""; user = new JSONObject();
             prefs.edit().remove("token").remove("user").apply();
         }
+    }
+
+    /** 启动后静默检查更新，由 MainActivity 调用 */
+    public static void maybeAutoUpdate(Activity act) {
+        try { Update.checkQuiet(act); } catch (Exception ignored) {}
     }
 
     public static App get() { return instance; }
