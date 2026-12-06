@@ -674,6 +674,22 @@ public class ChatActivity extends Activity {
 
     private boolean isMine(JSONObject m) { return m.optBoolean("mine", false); }
 
+    private int countLines(String s) {
+        if (s == null) return 0;
+        int n = 1;
+        for (int i = 0; i < s.length(); i++) if (s.charAt(i) == '\n') n++;
+        return n;
+    }
+
+    private String foldText(String s) {
+        if (s == null) return "";
+        int limit = Math.min(600, s.length());
+        int cut = s.lastIndexOf('\n', limit);
+        if (cut < 200) cut = limit;
+        String head = s.substring(0, cut).trim();
+        return head + "…";
+    }
+
     /** 引用字段兼容：对象、JSON 字符串、旧的“名字: 内容”纯文本 */
     private JSONObject quoteOf(JSONObject m) {
         Object raw = m.opt("quote");
@@ -902,13 +918,19 @@ public class ChatActivity extends Activity {
             body.setPadding(0, Ui.dp(this, 4), 0, 0);
             bubble.addView(body);
         } else {
-            TextView body = Ui.text(this, m.optString("content", ""), 15, Ui.INK, false);
-            String text = m.optString("content", "");
+            final String fullText = m.optString("content", "");
+            /* 超长文本先折叠，点开看全文；直接整段排版会把界面卡死 */
+            boolean longText = fullText.length() > 900 || countLines(fullText) > 24;
+            String text = longText ? foldText(fullText) : fullText;
+            TextView body = Ui.text(this, text, 15, Ui.INK, false);
             int cap = Math.min(Ui.dp(this, 280), getResources().getDisplayMetrics().widthPixels - Ui.dp(this, 112));
             if (cap < Ui.dp(this, 80)) cap = Ui.dp(this, 280);
             body.setMaxWidth(cap);
             body.setTextIsSelectable(true);
             applyMentionStyle(body, text);
+            if (longText) {
+                body.setTextIsSelectable(false);
+            }
             /* 自己算宽度：靠 wrap_content 测量时容易被挤成每行两三个字的窄条 */
             try {
                 if (!text.isEmpty()) {
@@ -927,6 +949,17 @@ public class ChatActivity extends Activity {
                 }
             } catch (Exception ignored) {}
             bubble.addView(body);
+            if (longText) {
+                TextView more = Ui.text(this, "查看全文 · 共 " + fullText.length() + " 字", 11.5f, Ui.GREEN_DARK, true);
+                more.setPadding(0, Ui.dp(this, 6), 0, 0);
+                more.setOnClickListener(v -> {
+                    Intent it = new Intent(this, LongTextActivity.class);
+                    it.putExtra(LongTextActivity.EXTRA_TITLE, "消息全文");
+                    it.putExtra(LongTextActivity.EXTRA_TEXT, fullText);
+                    startActivity(it);
+                });
+                bubble.addView(more);
+            }
         }
 
         if (m.optBoolean("edited", false)) {
