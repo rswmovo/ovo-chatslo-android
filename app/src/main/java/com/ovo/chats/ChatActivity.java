@@ -824,16 +824,39 @@ public class ChatActivity extends Activity {
         } else if (type.equals("audio")) {
             JSONObject a = m.optJSONObject("audio");
             int dur = a == null ? 0 : a.optInt("duration", m.optInt("duration", 0));
+            String transcript = a == null ? m.optString("voice_text", "") : a.optString("text", "");
+            int ink = mine ? Color.WHITE : Ui.INK;
+            int sub = mine ? 0xCCFFFFFF : Ui.MUTED;
             LinearLayout ab = Ui.row(this);
             ab.setGravity(Gravity.CENTER_VERTICAL);
-            TextView play = Ui.text(this, "▶", 13, mine ? Color.WHITE : Ui.GREEN_DARK, true);
-            ab.addView(play, Ui.lp(Ui.dp(this, 20), Ui.dp(this, 20)));
-            TextView label = Ui.text(this, (dur > 0 ? dur + "″" : "语音"), 13, mine ? Color.WHITE : Ui.INK, false);
-            ab.addView(label);
-            int width = Ui.dp(this, Math.min(200, 70 + dur * 4));
-            ab.setOnClickListener(v -> playAudio(m, play));
+            TextView play = Ui.text(this, "▶", 12, ink, true);
+            play.setGravity(Gravity.CENTER);
+            ab.addView(play, Ui.lp(Ui.dp(this, 16), Ui.dp(this, 16)));
+            VoiceWaveView wave = new VoiceWaveView(this, mine ? Color.WHITE : Ui.GREEN_DARK);
+            LinearLayout.LayoutParams wlp = new LinearLayout.LayoutParams(Ui.dp(this, 26), Ui.dp(this, 16));
+            wlp.leftMargin = Ui.dp(this, 6);
+            ab.addView(wave, wlp);
+            TextView label = Ui.text(this, (dur > 0 ? dur + "″" : "语音"), 12, ink, true);
+            LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            tlp.leftMargin = Ui.dp(this, 5);
+            ab.addView(label, tlp);
+            if (!transcript.isEmpty()) {
+                TextView tr = Ui.text(this, transcript, 12.5f, sub, false);
+                tr.setMaxLines(2);
+                tr.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                rlp.leftMargin = Ui.dp(this, 8);
+                tr.setMaxWidth(Ui.dp(this, 150));
+                ab.addView(tr, rlp);
+            }
+            ab.setOnClickListener(v -> {
+                playAudio(m, play);
+                wave.setPlaying(!wave.isSelected());
+                wave.setSelected(!wave.isSelected());
+            });
             bubble.removeAllViews();
-            bubble.addView(ab, Ui.lp(width, ViewGroup.LayoutParams.WRAP_CONTENT));
+            bubble.setPadding(Ui.dp(this, 13), Ui.dp(this, 9), Ui.dp(this, 13), Ui.dp(this, 9));
+            bubble.addView(ab, Ui.lp(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         } else if (type.equals("video")) {
             FrameLayout vid = new FrameLayout(this);
             vid.setBackground(Ui.shape(0xFF16241D, Ui.dp(this, 10)));
@@ -871,21 +894,30 @@ public class ChatActivity extends Activity {
                 cav.addView(cimg, new FrameLayout.LayoutParams(-1, -1));
                 ImageLoader.load(curl, cimg);
             }
-            cardRow.addView(cav, Ui.lp(Ui.dp(this, 42), Ui.dp(this, 42)));
+            cardRow.addView(cav, Ui.lp(Ui.dp(this, 40), Ui.dp(this, 40)));
             LinearLayout ccol = Ui.column(this);
             LinearLayout.LayoutParams cclp = new LinearLayout.LayoutParams(0, -2, 1f);
             cclp.leftMargin = Ui.dp(this, 10);
-            ccol.addView(Ui.text(this, cname, 14, Ui.INK, true));
+            TextView ctitle = Ui.text(this, cname, 14, Ui.INK, true);
+            ctitle.setSingleLine(true);
+            ctitle.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            ccol.addView(ctitle);
+            TextView ctype = Ui.text(this, cardData != null && "group".equals(cardData.optString("kind")) ? "群名片" : "个人名片",
+                    11, Ui.MUTED, false);
+            LinearLayout.LayoutParams ctp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            ctp.topMargin = Ui.dp(this, 3);
+            ccol.addView(ctype, ctp);
             String cdesc = cardData == null ? "" : cardData.optString("desc", "");
             if (!cdesc.isEmpty()) {
-                TextView d = Ui.text(this, cdesc, 11, Ui.MUTED, false);
+                TextView d = Ui.text(this, cdesc, 10.5f, Ui.MUTED, false);
                 d.setSingleLine(true);
-                ccol.addView(d);
+                d.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                dlp.topMargin = Ui.dp(this, 3);
+                ccol.addView(d, dlp);
             }
-            ccol.addView(Ui.text(this, cardData != null && "group".equals(cardData.optString("kind"))
-                    ? "群名片" : "个人名片", 10, Ui.GREEN_DARK, true));
             cardRow.addView(ccol, cclp);
-            bubble.addView(cardRow, Ui.lp(Ui.dp(this, 206), -2));
+            bubble.addView(cardRow, Ui.lp(Ui.dp(this, 232), -2));
             bubble.setOnClickListener(v -> { if (cardData != null) showCardDetail(cardData); });
         } else if (type.equals("dice")) {
             String face = "⚀⚁⚂⚃⚄⚅";
