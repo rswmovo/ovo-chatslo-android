@@ -40,10 +40,15 @@ public final class GroupCache {
         });
     }
 
+    /** 群资料拉回来后回调一次，方便界面重画群主标 */
+    public static volatile Runnable onLoaded;
+
     public static void put(int gid, JSONObject group) {
         if (gid <= 0 || group == null) return;
         DATA.put(gid, group);
         AT.put(gid, System.currentTimeMillis());
+        Runnable r = onLoaded;
+        if (r != null) r.run();
     }
 
     public static void clear(int gid) {

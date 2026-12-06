@@ -24,10 +24,23 @@ public class CoinTip {
     public static void show(final Context context, final JSONObject moment, final Done done) {
         final String mid = moment == null ? "" : moment.optString("id", "");
         if (mid.isEmpty()) { ToastCompat.show(context, "这条视频信息缺失"); return; }
+        /* 面板先出，余额随后补：避免点完要等网络才弹 */
+        final int[] balance = {App.coinsCache};
+        final boolean[] infinite = {App.coinsInfinite || App.myId() == 1};
+        final TextView[] balanceView = {null};
+        final int[] limitArr = {infinite[0] ? 10 : Math.min(10, Math.max(0, Math.max(balance[0], 0)))};
+        build(context, moment, mid, balance, infinite, balanceView, limitArr, done);
+        /* 主页已经拿过余额就直接用，不再走网络 */
+        if (App.coinsCache >= 0) return;
         Api.get("/coin_my", (json, error) -> {
-            final int balance = json == null ? 0 : json.optInt("coins", 0);
-            final boolean infinite = (json != null && json.optBoolean("infinite", false)) || App.myId() == 1;
-            build(context, moment, mid, balance, infinite, done);
+            if (json == null) return;
+            App.setCoins(json.optInt("coins", 0), json.optBoolean("infinite", false) || App.myId() == 1);
+            balance[0] = App.coinsCache;
+            infinite[0] = App.coinsInfinite;
+            limitArr[0] = infinite[0] ? 10 : Math.min(10, Math.max(0, balance[0]));
+            if (balanceView[0] != null) {
+                balanceView[0].setText(infinite[0] ? "硬币 ∞" : ("硬币 " + balance[0]));
+            }
         });
     }
 
@@ -41,7 +54,8 @@ public class CoinTip {
     }
 
     private static void build(final Context context, final JSONObject moment, final String mid,
-                              final int balance, final boolean infinite, final Done done) {
+                              final int[] balance, final boolean[] infinite, final TextView[] balanceView,
+                              final int[] limitArr, final Done done) {
         final Dialog dialog = new Dialog(context);
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
         final FrameLayout root = new FrameLayout(context);
@@ -63,7 +77,9 @@ public class CoinTip {
         LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
         tlp.leftMargin = Ui.dp(context, 8);
         head.addView(title, tlp);
-        head.addView(Ui.text(context, infinite ? "硬币 ∞" : ("硬币 " + balance), 12, Ui.MUTED, false));
+        TextView balLabel = Ui.text(context, "硬币 …", 12, Ui.MUTED, false);
+        balanceView[0] = balLabel;
+        head.addView(balLabel);
         card.addView(head);
 
         // 舞台：左金币，右箱子
@@ -104,7 +120,6 @@ public class CoinTip {
         card.addView(counted, nlp);
 
         final int[] picked = {0};
-        final int limit = infinite ? 10 : Math.min(10, Math.max(0, balance));
 
         // 按钮
         LinearLayout btns = Ui.row(context);
@@ -134,9 +149,10 @@ public class CoinTip {
         };
 
         View.OnClickListener drop = v -> {
-            if (limit <= 0) { ToastCompat.show(context, "还没有硬币，每天签到可以领 1 枚"); return; }
+            int limit = limitArr[0];
+            if (balance[0] == 0 && !infinite[0]) { ToastCompat.show(context, "还没有硬币，每天签到可以领 1 枚"); return; }
             if (picked[0] >= 10) { ToastCompat.show(context, "一次最多投 10 枚"); return; }
-            if (picked[0] >= limit) { ToastCompat.show(context, "硬币不够，明天签到再来"); return; }
+            if (!infinite[0] && balance[0] > 0 && picked[0] >= limit) { ToastCompat.show(context, "硬币不够，明天签到再来"); return; }
             picked[0]++;
             buzz(context);
             hint.setText(picked[0] >= 10 ? "已投满 10 枚" : "再来一枚");
@@ -148,31 +164,67 @@ public class CoinTip {
 
         final String upAvatar = avatarOf(moment);
         submit.setOnClickListener(v -> {
-            int n = picked[0];
+            final int n = picked[0];
             if (n <= 0) { ToastCompat.show(context, "先点金币投一枚"); return; }
             submit.setEnabled(false);
             submit.setText("投币中…");
-            playSuccess(dialog, card, coinStage, coin, box, context, upAvatar);
+            hint.setText("正在提交…");
+            hint.setTextColor(Ui.MUTED);
+
+            final boolean[] animDone = {false};
+            final boolean[] resultDone = {false};
+            final boolean[] success = {false};
+            final boolean[] settled = {false};
+            final int[] totalV = {0};
+            final int[] leftV = {0};
+            final String[] failMsg = {""};
+
+            final Runnable finish = new Runnable() {
+                @Override public void run() {
+                    if (settled[0] || !animDone[0] || !resultDone[0]) return;
+                    settled[0] = true;
+                    if (success[0]) {
+                        hint.setText("投币成功");
+                        hint.setTextColor(Ui.GREEN_DARK);
+                        ToastCompat.show(context, "投币成功，已投 " + n + " 枚");
+                        if (done != null) done.run(totalV[0], leftV[0]);
+                    } else {
+                        ToastCompat.show(context, failMsg[0].isEmpty() ? "投币失败，硬币没扣" : failMsg[0]);
+                    }
+                    if (dialog.isShowing()) dialog.dismiss();
+                }
+            };
+
+            playSuccess(dialog, card, coinStage, coin, box, context, upAvatar, () -> {
+                animDone[0] = true;
+                finish.run();
+            });
+
+            /* 4 秒拿不到结果也要给个说法，不能一直“投币中” */
+            hint.postDelayed(() -> {
+                if (resultDone[0]) return;
+                resultDone[0] = true;
+                failMsg[0] = "网络慢，结果未知，稍后看视频上的硬币数";
+                finish.run();
+            }, 4000);
+
             JSONObject body = new JSONObject();
             try { body.put("moment_id", mid); body.put("count", n); } catch (Exception ignored) {}
             Api.post("/coin_tip", body, (json, error) -> {
+                if (resultDone[0]) return;
+                resultDone[0] = true;
                 if (error != null) {
-                    ToastCompat.show(context, error);
-                    submit.setEnabled(true); refresh.run(); return;
+                    failMsg[0] = error;
+                } else if (json == null || !Api.ok(json)) {
+                    failMsg[0] = Api.error(json, "投币失败");
+                } else {
+                    success[0] = true;
+                    totalV[0] = json.optInt("total", 0);
+                    leftV[0] = json.optInt("coins", 0);
+                    try { moment.put("coins", totalV[0]); } catch (Exception ignored) {}
+                    App.setCoins(leftV[0], infinite[0]);
                 }
-                if (json == null || !Api.ok(json)) {
-                    ToastCompat.show(context, Api.error(json, "投币失败"));
-                    submit.setEnabled(true); refresh.run(); return;
-                }
-                int given = json.optInt("given", n);
-                int total = json.optInt("total", 0);
-                int left = json.optInt("coins", 0);
-                try { moment.put("coins", total); } catch (Exception ignored) {}
-                hint.postDelayed(() -> {
-                    hint.setText("投币成功");
-                    hint.setTextColor(Ui.GREEN_DARK);
-                }, 650);
-                if (done != null) done.run(total, left);
+                finish.run();
             });
         });
 
@@ -219,15 +271,28 @@ public class CoinTip {
         return box;
     }
 
-    /** UP 主头像：优先 moment 自带，其次 author */
+    private static String lastInitial = "OVO".substring(0, 1);
+
+    /**
+     * UP 主头像：视频号头像（vaccount）→ author 头像（排除官方号 id=1）→ 本地头像表。
+     * 都取不到就返回空，由调用方画名字首字，绝不回落到官方号（UID 1）头像。
+     */
     private static String avatarOf(JSONObject moment) {
         if (moment == null) return "";
-        String url = Api.str(moment, "avatar", "");
-        if (url.isEmpty()) {
-            JSONObject author = Api.obj(moment, "author");
-            if (author != null) url = Api.str(author, "avatar", "");
+        String name = Api.str(moment, "author_name", "");
+        JSONObject vaccount = Api.obj(moment, "vaccount");
+        String url = vaccount == null ? "" : Api.str(vaccount, "avatar", "");
+        JSONObject author = Api.obj(moment, "author");
+        if (author != null) {
+            if (name.isEmpty()) name = Api.str(author, "name", "");
+            if (url.isEmpty()) {
+                String avatar = Api.str(author, "avatar", "");
+                int authorId = author.optInt("id", 0);
+                if (!avatar.isEmpty() && authorId != 1) url = avatar;
+            }
         }
-        if (url.isEmpty()) url = Avatars.of(moment.optInt("uid", 0));
+        if (url.isEmpty()) url = Avatars.of(moment.optInt("user_id", moment.optInt("uid", 0)));
+        lastInitial = name.isEmpty() ? "OVO".substring(0, 1) : name.substring(0, 1);
         return url;
     }
 
@@ -236,7 +301,7 @@ public class CoinTip {
      * 箱子飞进头像，头像左上角冒出 😍，最后整块面板慢慢消散。
      */
     private static void playSuccess(final Dialog dialog, final LinearLayout card, final FrameLayout coinStage,
-                                    final View coin, final View box, Context c, String avatarUrl) {
+                                    final View coin, final View box, Context c, String avatarUrl, final Runnable onEnd) {
         final int size = coinStage.getWidth() > 0 ? coinStage.getWidth() : Ui.dp(c, 88);
 
         final CircleImageView avatar = new CircleImageView(c);
@@ -246,6 +311,11 @@ public class CoinTip {
         avatar.setScaleY(0.85f);
         coinStage.addView(avatar, new FrameLayout.LayoutParams(-1, -1));
         if (avatarUrl != null && !avatarUrl.isEmpty()) ImageLoader.load(avatarUrl, avatar);
+        else {
+            TextView initial = Ui.text(c, lastInitial, 20, Color.WHITE, true);
+            initial.setGravity(Gravity.CENTER);
+            coinStage.addView(initial, new FrameLayout.LayoutParams(-1, -1));
+        }
 
         coin.animate().alpha(0f).scaleX(0.7f).scaleY(0.7f).setDuration(220).start();
         avatar.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(260).setStartDelay(120).start();
@@ -273,8 +343,8 @@ public class CoinTip {
                     .withEndAction(() -> {
                         card.removeView(pack);
                         popLike(card, coinStage, c);
-                        card.animate().alpha(0.35f).setDuration(700).setStartDelay(500)
-                                .withEndAction(() -> { if (dialog.isShowing()) dialog.dismiss(); }).start();
+                        card.animate().alpha(0.45f).setDuration(600).setStartDelay(400)
+                                .withEndAction(() -> { if (onEnd != null) onEnd.run(); }).start();
                     }).start();
         } catch (Exception ignored) {}
     }

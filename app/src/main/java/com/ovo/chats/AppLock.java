@@ -26,7 +26,39 @@ public final class AppLock {
         return !unlocked;
     }
 
+    /** 先走系统生物识别（指纹/面容），失败再退回锁屏密码 */
     public static void request(Activity act, int code) {
+        if (android.os.Build.VERSION.SDK_INT >= 28) {
+            try {
+                java.util.concurrent.Executor ex = act.getMainExecutor();
+                android.hardware.biometrics.BiometricPrompt prompt =
+                        new android.hardware.biometrics.BiometricPrompt.Builder(act)
+                                .setTitle("解锁 OVO")
+                                .setSubtitle("用指纹或面容进入")
+                                .setNegativeButton("用密码", ex, (dialog, which) -> requestPassword(act, code))
+                                .build();
+                prompt.authenticate(new android.os.CancellationSignal(), ex,
+                        new android.hardware.biometrics.BiometricPrompt.AuthenticationCallback() {
+                            @Override public void onAuthenticationSucceeded(android.hardware.biometrics.BiometricPrompt.AuthenticationResult result) {
+                                markUnlocked();
+                                try { act.recreate(); } catch (Exception ignored) {}
+                            }
+                            @Override public void onAuthenticationError(int errorCode, CharSequence errString) {
+                                /* 用户点了“用密码”或识别不可用，退回密码 */
+                                /* 13 取消/负按钮，11 无生物特征，1 硬件不可用，7 多次失败锁定，9 永久锁定 */
+                                if (errorCode == 13 || errorCode == 11 || errorCode == 1
+                                        || errorCode == 7 || errorCode == 9) {
+                                    requestPassword(act, code);
+                                }
+                            }
+                        });
+                return;
+            } catch (Throwable ignored) { }
+        }
+        requestPassword(act, code);
+    }
+
+    private static void requestPassword(Activity act, int code) {
         KeyguardManager km = (KeyguardManager) act.getSystemService(Context.KEYGUARD_SERVICE);
         if (km == null || !km.isKeyguardSecure()) {
             ToastCompat.show(act, "手机还没设置锁屏密码，无法启用应用锁");

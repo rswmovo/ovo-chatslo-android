@@ -16,6 +16,7 @@ public class ProfileEditActivity extends PageBase {
     private EditText nameField, signField;
     private CircleImageView avatarView;
     private String avatarUrl = "";
+    private TextView avatarState;
 
     @Override protected void onBuild() {
         setTitle2("我的资料");
@@ -29,6 +30,9 @@ public class ProfileEditActivity extends PageBase {
         change.setPadding(0, Ui.dp(this, 10), 0, 0);
         box.addView(change);
         change.setOnClickListener(v -> pickImage());
+        avatarState = Ui.text(this, "", 11, Ui.MUTED, false);
+        avatarState.setPadding(0, Ui.dp(this, 4), 0, 0);
+        box.addView(avatarState);
         avatarView.setOnClickListener(v -> pickImage());
         body.addView(box);
 
@@ -91,12 +95,20 @@ public class ProfileEditActivity extends PageBase {
             while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
             out.close();
             in.close();
-            ToastCompat.show(this, "上传中…");
+            avatarState.setText("上传中…");
+            avatarState.setTextColor(Ui.GREEN_DARK);
             Api.upload(f, (json, error) -> {
-                if (error != null || !Api.ok(json)) { ToastCompat.show(this, "上传失败"); return; }
+                if (error != null || !Api.ok(json)) {
+                    avatarState.setText("上传失败，点头像重试");
+                    avatarState.setTextColor(Ui.DANGER);
+                    ToastCompat.show(this, "头像上传失败");
+                    return;
+                }
                 avatarUrl = json.optString("url", "");
                 ImageLoader.load(avatarUrl, avatarView);
-                ToastCompat.show(this, "头像已上传，记得保存");
+                avatarState.setText("头像已上传，点保存生效");
+                avatarState.setTextColor(Ui.GREEN_DARK);
+                ToastCompat.show(this, "头像上传成功，记得点保存");
             });
         } catch (Exception e) {
             ToastCompat.show(this, "头像处理失败");

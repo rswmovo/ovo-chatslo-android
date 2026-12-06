@@ -210,7 +210,19 @@ public class ChatPage extends FrameLayout {
         LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(0, -2, 1f);
         mlp.leftMargin = Ui.dp(c, 12);
         r.addView(mid, mlp);
-        mid.addView(Ui.text(c, name, 15, Ui.INK, true));
+        LinearLayout nameRow = Ui.row(c);
+        nameRow.addView(Ui.text(c, name, 15, Ui.INK, true));
+        String convKey = group ? ("g" + id) : ("u" + id);
+        if (Unread.has(convKey)) {
+            TextView dot = Ui.text(c, "未读", 10, Color.WHITE, true);
+            dot.setGravity(Gravity.CENTER);
+            dot.setBackground(Ui.shape(0xFFF0303D, Ui.dp(c, 8)));
+            dot.setPadding(Ui.dp(c, 6), Ui.dp(c, 1), Ui.dp(c, 6), Ui.dp(c, 1));
+            LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(-2, -2);
+            dlp.leftMargin = Ui.dp(c, 6);
+            nameRow.addView(dot, dlp);
+        }
+        mid.addView(nameRow);
         TextView sub = Ui.text(c, desc, 12, Ui.MUTED, false);
         sub.setSingleLine(true);
         sub.setEllipsize(android.text.TextUtils.TruncateAt.END);
@@ -219,14 +231,21 @@ public class ChatPage extends FrameLayout {
         mid.addView(sub, slp);
 
         r.setOnClickListener(v -> {
+            Unread.mark(convKey, false);
             Intent it = new Intent(c, ChatActivity.class);
             if (group) it.putExtra("gid", id); else it.putExtra("peer", id);
             it.putExtra("name", name);
             c.startActivity(it);
         });
-        if (!group) {
-            r.setOnLongClickListener(v -> { askRemark(id, original); return true; });
-        }
+        r.setOnLongClickListener(v -> {
+            if (group) return true;
+            new android.app.AlertDialog.Builder(c)
+                    .setItems(new String[]{"设置备注", "标记未读"}, (d, w) -> {
+                        if (w == 0) askRemark(id, original);
+                        else { Unread.mark(convKey, true); render(); ToastCompat.show(c, "已标记未读"); }
+                    }).show();
+            return true;
+        });
         return r;
     }
 }

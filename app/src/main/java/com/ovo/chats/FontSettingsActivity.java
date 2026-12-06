@@ -64,7 +64,7 @@ public class FontSettingsActivity extends PageBase {
                 String name = url.substring(url.lastIndexOf('/') + 1);
                 if (!name.contains(".")) name = name + ".ttf";
                 java.io.File out = new java.io.File(dir, name);
-                String full = url.startsWith("http") ? url : "https://chatluo.rf.gd" + url;
+                String full = url.startsWith("http") ? url : "https://lloo.xo.je" + url;
                 java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(full).openConnection();
                 java.io.InputStream in = c.getInputStream();
                 java.io.FileOutputStream fo = new java.io.FileOutputStream(out);

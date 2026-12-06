@@ -57,16 +57,21 @@ public class ForumPage extends FrameLayout {
         scroll.addView(listBox);
 
         LinearLayout fab = new LinearLayout(c);
-        fab.setOrientation(LinearLayout.VERTICAL);
-        fab.setGravity(Gravity.CENTER);
-        fab.setBackground(Ui.m3Fab(0xFF6A4CB5, Ui.dp(c, 16)));
-        fab.setElevation(Ui.dp(c, 6));
-        View plus = MIcon.make(c, "plus", 24, Color.WHITE);
-        fab.addView(plus, new LinearLayout.LayoutParams(Ui.dp(c, 24), Ui.dp(c, 24)));
-        LayoutParams flp = new LayoutParams(Ui.dp(c, 56), Ui.dp(c, 56));
+        fab.setOrientation(LinearLayout.HORIZONTAL);
+        fab.setGravity(Gravity.CENTER_VERTICAL);
+        fab.setBackground(Ui.ripple(0xFFE7DEFF, Ui.dp(c, 18)));
+        fab.setElevation(Ui.dp(c, 8));
+        fab.setPadding(Ui.dp(c, 20), 0, Ui.dp(c, 20), 0);
+        View plus = MIcon.make(c, "edit", 19, Ui.GREEN);
+        fab.addView(plus, new LinearLayout.LayoutParams(Ui.dp(c, 19), Ui.dp(c, 19)));
+        android.widget.TextView fabText = Ui.text(c, "发动态", 14.5f, Ui.GREEN, true);
+        LinearLayout.LayoutParams ftp = new LinearLayout.LayoutParams(-2, -2);
+        ftp.leftMargin = Ui.dp(c, 8);
+        fab.addView(fabText, ftp);
+        LayoutParams flp = new LayoutParams(-2, Ui.dp(c, 56));
         flp.gravity = Gravity.BOTTOM | Gravity.END;
-        flp.rightMargin = Ui.dp(c, 16);
-        flp.bottomMargin = Ui.dp(c, 96);
+        flp.rightMargin = Ui.dp(c, 20);
+        flp.bottomMargin = Ui.dp(c, 118);
         addView(fab, flp);
         fab.setOnClickListener(v -> compose());
     }
@@ -136,6 +141,7 @@ public class ForumPage extends FrameLayout {
                 }
             });
             av.addView(portrait, new LayoutParams(-1, -1));
+            letter.setVisibility(View.GONE);
             ImageLoader.load(avatarUrl, portrait);
         }
         head.addView(av, new LinearLayout.LayoutParams(Ui.dp(c, 40), Ui.dp(c, 40)));

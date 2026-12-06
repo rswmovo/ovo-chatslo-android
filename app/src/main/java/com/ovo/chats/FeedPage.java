@@ -152,6 +152,18 @@ public class FeedPage extends FrameLayout {
                 ((FeedItemView) child).setActive(visible && i == current);
             }
         }
+        /* 预加载后面两条视频，滑动时不用现下 */
+        if (visible) {
+            for (int i = current + 1; i <= current + 2 && i < pagesBox.getChildCount(); i++) {
+                View child = pagesBox.getChildAt(i);
+                if (child instanceof FeedItemView) {
+                    FeedItemView v = (FeedItemView) child;
+                    if (!v.url.isEmpty() && v.url.startsWith("http")) {
+                        VideoCache.ensure(getContext(), v.url, (file, err) -> { });
+                    }
+                }
+            }
+        }
     }
 
     @Override protected void onSizeChanged(int w, int h, int ow, int oh) {
@@ -184,6 +196,7 @@ public class FeedPage extends FrameLayout {
         private boolean cacheAttempted = false;
         private android.media.MediaPlayer player;
         private TextView soundBadge;
+        private android.widget.ProgressBar spinner;
 
         /* 全局声音状态：任何一个视频开了声音，后面的都开；一个静音，全部静音 */
         static final java.util.List<FeedItemView> LIVE = new java.util.ArrayList<>();
@@ -410,7 +423,12 @@ public class FeedPage extends FrameLayout {
                 prepared = true;
                 video = new VideoView(getContext());
                 addView(video, 1, new LayoutParams(-1, -1));
+                /* 视频没准备好前显示圆形加载圈，别让用户对着黑屏 */
+                spinner = new android.widget.ProgressBar(getContext());
+                spinner.setIndeterminate(true);
+                addView(spinner, new LayoutParams(Ui.dp(getContext(), 38), Ui.dp(getContext(), 38), Gravity.CENTER));
                 video.setOnPreparedListener(mp -> {
+                    if (spinner != null) spinner.setVisibility(GONE);
                     player = mp;
                     mp.setLooping(true);
                     float v = soundOn(getContext()) ? 1f : 0f;
@@ -420,6 +438,7 @@ public class FeedPage extends FrameLayout {
                 });
                 playBadge.setVisibility(VISIBLE);
                 VideoCache.play(video, url, () -> {
+                    if (spinner != null) spinner.setVisibility(GONE);
                     playBadge.setVisibility(VISIBLE);
                     ToastCompat.show(getContext(), "视频播放失败，链接可能已失效");
                 });

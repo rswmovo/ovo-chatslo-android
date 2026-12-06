@@ -20,6 +20,7 @@ import android.text.Editable;
 import android.text.InputType;
 import android.text.TextWatcher;
 import android.view.Gravity;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
@@ -50,10 +51,25 @@ public class ChatActivity extends Activity {
     private LinearLayout messageBox, root, inputBar, quoteBar, emojiPanel;
     private ScrollView scroll;
     private EditText input;
+    private LinearLayout typingBar;
+    private CircleImageView typingAvatar;
+    private TextView typingName;
+    private LinearLayout typingDots;
     private TextView subtitle, quoteText, noticeBanner;
     private boolean emojiOpen = false;
     private String quoteValue = "", quoteLabel = "";
     private final Handler handler = new Handler(Looper.getMainLooper());
+    private boolean isResumedFlag = false;
+
+    private String previewOf(JSONObject m) {
+        String type = m.optString("type", "text");
+        if (type.equals("image")) return "[图片]";
+        if (type.equals("video")) return "[视频]";
+        if (type.equals("audio")) return "[语音]";
+        if (type.equals("sticker")) return "[表情]";
+        String c = m.optString("content", "");
+        return c.isEmpty() ? "[消息]" : c;
+    }
     private static final int REQ_IMAGE = 11, REQ_VIDEO = 12;
     private Runnable typingRunnable;
 
@@ -103,7 +119,14 @@ public class ChatActivity extends Activity {
         subtitle = Ui.text(this, gid > 0 ? "群聊" : "在线", 10.5f, Ui.MUTED, false);
         titles.addView(subtitle);
         toolbar.addView(titles, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-        if (gid > 0) toolbar.addView(iconBox(LineIcon.MORE, v -> groupTools()), Ui.lp(Ui.dp(this, 40), Ui.dp(this, 44)));
+        if (gid > 0) {
+            toolbar.addView(iconBox(LineIcon.SEARCH, v -> openSearch()), Ui.lp(Ui.dp(this, 40), Ui.dp(this, 44)));
+            toolbar.addView(iconBox(LineIcon.MORE, v -> {
+                android.content.Intent gi = new android.content.Intent(this, GroupInfoActivity.class);
+                gi.putExtra("gid", gid);
+                startActivity(gi);
+            }), Ui.lp(Ui.dp(this, 40), Ui.dp(this, 44)));
+        }
         else if (peer > 0) toolbar.addView(iconBox(LineIcon.MORE, v -> peerTools()), Ui.lp(Ui.dp(this, 40), Ui.dp(this, 44)));
         root.addView(toolbar, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, 54)));
         root.addView(Ui.divider(this));
@@ -116,7 +139,42 @@ public class ChatActivity extends Activity {
         nlp.leftMargin = Ui.dp(this, 16); nlp.rightMargin = Ui.dp(this, 16); nlp.topMargin = Ui.dp(this, 6);
         root.addView(noticeBanner, nlp);
         refreshNotice();
-        if (gid > 0) { GroupCache.prefetch(gid); }
+        if (gid > 0) {
+            GroupCache.onLoaded = () -> handler.post(this::renderMessages);
+            GroupCache.prefetch(gid);
+        }
+
+        typingBar = Ui.row(this);
+        typingBar.setGravity(Gravity.CENTER_VERTICAL);
+        typingBar.setPadding(Ui.dp(this, 18), Ui.dp(this, 4), Ui.dp(this, 14), Ui.dp(this, 4));
+        typingAvatar = new CircleImageView(this);
+        typingAvatar.setBackground(Ui.shape(Ui.SOFT, Ui.dp(this, 11)));
+        typingBar.addView(typingAvatar, Ui.lp(Ui.dp(this, 22), Ui.dp(this, 22)));
+        typingName = Ui.text(this, "", 11.5f, Ui.MUTED, false);
+        LinearLayout.LayoutParams tnlp = Ui.lp(-2, -2);
+        tnlp.leftMargin = Ui.dp(this, 8);
+        typingBar.addView(typingName, tnlp);
+        typingDots = Ui.row(this);
+        typingDots.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams tdlp = Ui.lp(-2, -2);
+        tdlp.leftMargin = Ui.dp(this, 6);
+        typingBar.addView(typingDots, tdlp);
+        for (int i = 0; i < 3; i++) {
+            View dot = new View(this);
+            dot.setBackground(Ui.shape(0xFF4A7BF7, Ui.dp(this, 2)));
+            LinearLayout.LayoutParams dlp = Ui.lp(Ui.dp(this, 4), Ui.dp(this, 4));
+            dlp.rightMargin = Ui.dp(this, 3);
+            typingDots.addView(dot, dlp);
+            final View d = dot;
+            final int phase = i * 160;
+            dot.postDelayed(() -> animateDot(d, phase), 10);
+        }
+        TextView typingLabel = Ui.text(this, "正在输入", 11.5f, Ui.MUTED, false);
+        LinearLayout.LayoutParams tllp = Ui.lp(-2, -2);
+        tllp.leftMargin = Ui.dp(this, 2);
+        typingBar.addView(typingLabel, tllp);
+        typingBar.setVisibility(View.GONE);
+        root.addView(typingBar, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, 26)));
 
         scroll = new ScrollView(this);
         scroll.setVerticalScrollBarEnabled(false);
@@ -145,41 +203,72 @@ public class ChatActivity extends Activity {
         composerWrap.setPadding(Ui.dp(this, 12), Ui.dp(this, 6), Ui.dp(this, 12), Ui.dp(this, 8));
         inputBar = Ui.row(this);
         inputBar.setGravity(Gravity.CENTER_VERTICAL);
-        inputBar.setBackground(Ui.shape(Ui.SOFT, Ui.dp(this, 24)));
-        inputBar.setPadding(Ui.dp(this, 6), Ui.dp(this, 6), Ui.dp(this, 6), Ui.dp(this, 6));
+        inputBar.setBackground(null);
         composerWrap.addView(inputBar, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, 48)));
 
-        inputBar.addView(iconBox(LineIcon.EMOJI, v -> toggleEmoji()), Ui.lp(Ui.dp(this, 36), Ui.dp(this, 36)));
-        FrameLayout photoBtn = iconBox(LineIcon.CAMERA, v -> pickMedia("image/*", REQ_IMAGE));
-        LinearLayout.LayoutParams plp = Ui.lp(Ui.dp(this, 36), Ui.dp(this, 36));
-        plp.leftMargin = Ui.dp(this, 4);
-        inputBar.addView(photoBtn, plp);
-        FrameLayout plusBtn = iconBox(LineIcon.PLUS, v -> attachMenu());
-        LinearLayout.LayoutParams qlp = Ui.lp(Ui.dp(this, 36), Ui.dp(this, 36));
-        qlp.leftMargin = Ui.dp(this, 4);
-        inputBar.addView(plusBtn, qlp);
+        // 左侧圆形 + 按钮，打开附件菜单
+        FrameLayout plusCircle = iconBox(LineIcon.PLUS, v -> attachMenu());
+        plusCircle.setBackground(Ui.ripple(Ui.SOFT, Ui.dp(this, 21)));
+        inputBar.addView(plusCircle, Ui.lp(Ui.dp(this, 42), Ui.dp(this, 42)));
         if (input != null) input.setText(draftGet());
 
         input = Ui.field(this, "发消息…");
-        input.setBackground(null);
-        input.setPadding(Ui.dp(this, 8), 0, Ui.dp(this, 8), 0);
+        input.setBackground(Ui.shape(Ui.SOFT, Ui.dp(this, 21)));
+        input.setPadding(Ui.dp(this, 15), 0, Ui.dp(this, 15), 0);
         input.setMaxLines(4);
         input.setSingleLine(false);
         input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
-        LinearLayout.LayoutParams ilp = Ui.lp(0, Ui.dp(this, 36), 1);
-        ilp.leftMargin = Ui.dp(this, 4); ilp.rightMargin = Ui.dp(this, 4);
+        LinearLayout.LayoutParams ilp = Ui.lp(0, Ui.dp(this, 42), 1);
+        ilp.leftMargin = Ui.dp(this, 8); ilp.rightMargin = Ui.dp(this, 8);
         inputBar.addView(input, ilp);
-        TextView send = Ui.text(this, "发送", 13, Color.WHITE, true);
+
+        /* 键盘弹起时出现的收起按钮 */
+        final TextView keyboardDown = MIcon.make(this, "keyboard.chevron.compact.down", 18, Ui.INK);
+        keyboardDown.setGravity(Gravity.CENTER);
+        keyboardDown.setBackground(Ui.ripple(Ui.SOFT, Ui.dp(this, 21)));
+        keyboardDown.setVisibility(View.GONE);
+        LinearLayout.LayoutParams klp = Ui.lp(Ui.dp(this, 42), Ui.dp(this, 42));
+        klp.rightMargin = Ui.dp(this, 8);
+        inputBar.addView(keyboardDown, klp);
+        keyboardDown.setOnClickListener(v -> {
+            input.clearFocus();
+            android.view.inputmethod.InputMethodManager imm = (android.view.inputmethod.InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+            if (imm != null) imm.hideSoftInputFromWindow(input.getWindowToken(), 0);
+        });
+
+        TextView send = Ui.text(this, "↑", 18, Color.WHITE, true);
         send.setGravity(Gravity.CENTER);
-        send.setBackground(Ui.ripple(Ui.GREEN, Ui.dp(this, 18)));
+        send.setBackground(Ui.ripple(Ui.GREEN, Ui.dp(this, 21)));
         send.setPadding(0, 0, 0, 0);
-        inputBar.addView(send, Ui.lp(Ui.dp(this, 60), Ui.dp(this, 36)));
+        send.setAlpha(0.45f);
+        inputBar.addView(send, Ui.lp(Ui.dp(this, 42), Ui.dp(this, 42)));
         send.setOnClickListener(v -> sendText());
+
+        final TextView sendView = send;
+        final Runnable updateSend = () -> sendView.setAlpha(input.getText().toString().trim().isEmpty() ? 0.45f : 1f);
+        input.addTextChangedListener(new TextWatcher() {
+            public void beforeTextChanged(CharSequence s, int a, int b, int c) {}
+            public void onTextChanged(CharSequence s, int a, int b, int c) {}
+            public void afterTextChanged(Editable s) { updateSend.run(); }
+        });
+        updateSend.run();
+
+        root.getViewTreeObserver().addOnGlobalLayoutListener(() -> {
+            android.graphics.Rect r = new android.graphics.Rect();
+            root.getWindowVisibleDisplayFrame(r);
+            int screenH = getResources().getDisplayMetrics().heightPixels;
+            boolean open = screenH - r.height() > Ui.dp(this, 160);
+            keyboardDown.setVisibility(open ? View.VISIBLE : View.GONE);
+        });
         input.setOnFocusChangeListener((v, hasFocus) -> { if (hasFocus) hideEmoji(); });
         input.addTextChangedListener(new TextWatcher() {
             public void beforeTextChanged(CharSequence s, int a, int b, int c) {}
             public void onTextChanged(CharSequence s, int a, int b, int c) {}
-            public void afterTextChanged(Editable s) { if (s != null && s.length() > 0) reportTyping(); }
+            public void afterTextChanged(Editable s) {
+                if (s != null && s.length() > 0) reportTyping();
+                String now = s == null ? "" : s.toString();
+                if (gid > 0 && !mentionPicking && now.endsWith("@")) showMentionPicker();
+            }
         });
         root.addView(composerWrap, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
@@ -190,6 +279,15 @@ public class ChatActivity extends Activity {
         setContentView(root);
         renderMessages();
         markRead();
+        if (gid > 0) {
+            handler.post(this::pollTyping);
+            handler.postDelayed(new Runnable() {
+                @Override public void run() {
+                    pollTyping();
+                    handler.postDelayed(this, 3000);
+                }
+            }, 3000);
+        }
 
         if (pendingShare != null && !pendingShare.isEmpty()) {
             final String p = pendingShare;
@@ -287,17 +385,66 @@ public class ChatActivity extends Activity {
     // ---------- 消息长轮询 ----------
     private String cursor = "0";
     private boolean streaming = false, alive = true;
+    private boolean selfMuted = false;
+    private boolean stickBottom = true;
+    private boolean scrollTracked = false;
+    private final java.util.ArrayList<Integer> mentionIds = new java.util.ArrayList<>();
+    private boolean mentionPicking = false;
 
     @Override protected void onResume() {
         super.onResume();
         alive = true;
+        isResumedFlag = true;
+        MessageService.activeConv = gid > 0 ? ("g:" + gid) : ("u:" + peer);
+        if (scroll != null && !scrollTracked) {
+            scrollTracked = true;
+            scroll.getViewTreeObserver().addOnScrollChangedListener(() -> {
+                View child = scroll.getChildAt(0);
+                if (child == null) return;
+                int distance = child.getBottom() - (scroll.getScrollY() + scroll.getHeight());
+                stickBottom = distance < Ui.dp(this, 90);
+            });
+        }
+        Notify.clear(this, peer, gid);
         startStream();
+        refreshMuteState();
+    }
+
+    /** 全员禁言时，普通成员本地也拦住发送 */
+    private void refreshMuteState() {
+        if (gid <= 0) { selfMuted = false; return; }
+        Api.get("/group_info?gid=" + gid, (json, error) -> {
+            if (json == null) return;
+            JSONObject g = Api.obj(json, "group");
+            if (g == null) return;
+            GroupCache.put(gid, g);
+            boolean muted = g.optBoolean("mute_all", false);
+            boolean allowed = true;
+            if (muted) {
+                String me = String.valueOf(App.myId());
+                allowed = me.equals(Api.str(g, "owner", ""));
+                if (!allowed) {
+                    String role = Api.str(g, "my_role", "");
+                    if (role.isEmpty()) {
+                        JSONArray mem = Api.arr(g, "members");
+                        for (int i = 0; i < mem.length(); i++) {
+                            JSONObject u = mem.optJSONObject(i);
+                            if (u != null && me.equals(u.optString("id", ""))) { role = u.optString("role", "member"); break; }
+                        }
+                    }
+                    allowed = "admin".equals(role) || "owner".equals(role);
+                }
+            }
+            selfMuted = !allowed;
+        });
     }
 
     @Override protected void onPause() {
         draftSave();
         super.onPause();
-        alive = false;
+        /* 退到后台继续收消息，才有通知可弹；真正销毁时才停 */
+        isResumedFlag = false;
+        MessageService.activeConv = "";
     }
 
     private String draftKey() { return gid > 0 ? ("g" + gid) : ("u" + peer); }
@@ -383,6 +530,11 @@ public class ChatActivity extends Activity {
                         if (!alreadyStored(copy.optString("id", ""))) {
                             MessageStore.append(peer, gid, copy);
                             changed = true;
+                            /* 用户不在这个聊天页时发通知，支持通知栏直接回复 */
+                            if (!hasWindowFocus() || !isResumedFlag) {
+                                String preview = previewOf(copy);
+                                Notify.show(getApplicationContext(), peer, gid, titleName, preview);
+                            }
                         }
                     }
                 }
@@ -419,7 +571,8 @@ public class ChatActivity extends Activity {
                 messageBox.addView(day);
             }
             lastTs = ts;
-            messageBox.addView(messageRow(m, list.length()));
+            JSONObject prev = i > 0 ? list.optJSONObject(i - 1) : null;
+            messageBox.addView(messageRow(e2eView(m), list.length(), prev));
         }
         if (list.length() == 0) {
             TextView empty = Ui.text(this, "还没有消息，打个招呼吧", 12, Ui.MUTED, false);
@@ -433,41 +586,166 @@ public class ChatActivity extends Activity {
             last.setTranslationY(Ui.dp(this, 10));
             last.animate().alpha(1f).translationY(0f).setDuration(200).start();
         }
-        scroll.post(() -> scroll.fullScroll(View.FOCUS_DOWN));
+        if (stickBottom) { scroll.post(() -> scroll.fullScroll(View.FOCUS_DOWN)); }
+    }
+
+    private final java.util.Set<Integer> e2eAsked = new java.util.HashSet<>();
+
+    /** 密文消息解成明文副本再画，不动本地存储 */
+    private JSONObject e2eView(JSONObject m) {
+        String c = m.optString("content", "");
+        if (!c.startsWith("E1:")) return m;
+        int from = m.optInt("from", 0);
+        JSONObject box = E2E.open(c, from);
+        if (box == null) {
+            if (from > 0 && e2eAsked.add(from)) {
+                java.util.List<Integer> one = new java.util.ArrayList<>();
+                one.add(from);
+                E2E.ensure(one, this::renderMessages);
+            }
+            JSONObject w = copyOf(m);
+            try { w.put("content", "🔒 这条解不开，缺对方公钥"); } catch (Exception ignored) {}
+            return w;
+        }
+        JSONObject w = copyOf(m);
+        try {
+            w.put("content", box.optString("t", ""));
+            String qraw = m.optString("quote", "");
+            if (!qraw.isEmpty()) {
+                JSONObject q = new JSONObject(qraw);
+                String qt = box.optString("qt", "");
+                String qn = box.optString("qn", "");
+                if (!qt.isEmpty()) q.put("text", qt);
+                if (q.optString("name", "").isEmpty() && !qn.isEmpty()) q.put("name", qn);
+                w.put("quote", q.toString());
+            }
+        } catch (Exception ignored) {}
+        return w;
+    }
+
+    private JSONObject copyOf(JSONObject m) {
+        try { return new JSONObject(m.toString()); } catch (Exception e) { return m; }
     }
 
     private boolean isMine(JSONObject m) { return m.optBoolean("mine", false); }
 
-    private View messageRow(JSONObject m, int total) {
+    /** 引用字段兼容：对象、JSON 字符串、旧的“名字: 内容”纯文本 */
+    private JSONObject quoteOf(JSONObject m) {
+        Object raw = m.opt("quote");
+        if (raw instanceof JSONObject) return (JSONObject) raw;
+        if (raw instanceof String) {
+            String text = ((String) raw).trim();
+            if (text.isEmpty()) return null;
+            if (text.startsWith("{")) {
+                try { return new JSONObject(text); } catch (Exception ignored) {}
+            }
+            JSONObject fallback = new JSONObject();
+            try {
+                int cut = text.indexOf("：");
+                if (cut > 0 && cut < 24) {
+                    fallback.put("name", text.substring(0, cut));
+                    fallback.put("text", text.substring(cut + 1));
+                } else {
+                    fallback.put("text", text);
+                }
+            } catch (Exception ignored) {}
+            return fallback;
+        }
+        return null;
+    }
+
+    private void jumpToMessage(String id) {
+        if (id == null || id.isEmpty()) return;
+        if (messageBox == null) return;
+        for (int i = 0; i < messageBox.getChildCount(); i++) {
+            View child = messageBox.getChildAt(i);
+            if (child.getTag() != null && id.equals(child.getTag().toString())) {
+                final View target = child;
+                scroll.post(() -> scroll.smoothScrollTo(0, Math.max(0, target.getTop() - Ui.dp(this, 40))));
+                return;
+            }
+        }
+    }
+
+    /** 群主判定：读群资料里成员的 role，拿不到就当不是 */
+    private boolean isGroupOwner(int uid) {
+        if (gid <= 0 || uid <= 0) return false;
+        JSONObject g = GroupCache.get(gid);
+        if (g == null) { GroupCache.prefetch(gid); return false; }
+        JSONArray arr = g.optJSONArray("members");
+        if (arr != null) {
+            for (int i = 0; i < arr.length(); i++) {
+                JSONObject mem = arr.optJSONObject(i);
+                if (mem != null && mem.optInt("id", 0) == uid) {
+                    String role = mem.optString("role", "");
+                    if ("owner".equals(role)) return true;
+                }
+            }
+        }
+        return g.optInt("owner", 0) == uid;
+    }
+
+    private View messageRow(JSONObject m, int total, JSONObject prev) {
         boolean mine = isMine(m);
         String type = m.optString("type", "text");
+        int fromId = m.optInt("from", mine ? App.myId() : 0);
+        boolean ownerSender = gid > 0 && ("owner".equals(m.optString("from_role", "")) || isGroupOwner(fromId));
+        boolean showHeader = true;
+        if (prev != null) {
+            boolean sameFrom = prev.optInt("from", 0) == fromId && prev.optBoolean("mine", false) == mine;
+            long dt = m.optLong("ts", 0) - prev.optLong("ts", 0);
+            if (sameFrom && dt >= 0 && dt < 300) showHeader = false;
+        }
+        if (ownerSender) showHeader = true;
+        boolean showAvatar = showHeader;
+
         LinearLayout row = Ui.row(this);
         row.setGravity(mine ? Gravity.RIGHT : Gravity.LEFT);
-        row.setPadding(0, Ui.dp(this, 4), 0, Ui.dp(this, 4));
-        if (!mine) row.addView(avatar(m), Ui.lp(Ui.dp(this, 34), Ui.dp(this, 34)));
+        row.setPadding(0, Ui.dp(this, 6), 0, Ui.dp(this, 6));
+        if (!mine && showAvatar) row.addView(avatar(m), Ui.lp(Ui.dp(this, 34), Ui.dp(this, 34)));
 
         LinearLayout col = Ui.column(this);
         col.setPadding(mine ? 0 : Ui.dp(this, 8), 0, mine ? Ui.dp(this, 8) : 0, 0);
-        if (gid > 0 && !mine) {
-            TextView who = Ui.text(this, m.optString("from_name", titleName), 10, Ui.MUTED, false);
-            who.setPadding(0, 0, 0, Ui.dp(this, 2));
-            col.addView(who);
+        if (showHeader) {
+            /* 群主无论谁发的消息都亮名字 + 群主标；其他人只在别人发的消息上显示名字 */
+            {
+                LinearLayout nameRow = Ui.row(this);
+                nameRow.setGravity(mine ? Gravity.END : Gravity.START);
+                TextView who = Ui.text(this, m.optString("from_name", mine ? App.myName() : titleName), 10, Ui.MUTED, false);
+                nameRow.addView(who);
+                if (ownerSender) {
+                    TextView badge = Ui.text(this, "群主", 9, Color.WHITE, true);
+                    badge.setBackground(Ui.shape(Ui.GREEN, Ui.dp(this, 999)));
+                    badge.setPadding(Ui.dp(this, 5), Ui.dp(this, 1), Ui.dp(this, 5), Ui.dp(this, 1));
+                    LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                    blp.leftMargin = Ui.dp(this, 4);
+                    nameRow.addView(badge, blp);
+                }
+                LinearLayout.LayoutParams nlp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                nlp.bottomMargin = Ui.dp(this, 2);
+                col.addView(nameRow, nlp);
+            }
         }
 
         LinearLayout bubble = Ui.column(this);
-        bubble.setPadding(Ui.dp(this, 12), Ui.dp(this, 8), Ui.dp(this, 12), Ui.dp(this, 8));
-        int bg = mine ? Ui.BUBBLE_ME : Ui.WHITE;
-        bubble.setBackground(mine ? Ui.shape(bg, Ui.dp(this, 14)) : Ui.stroke(bg, Ui.dp(this, 14), Ui.LINE, 1));
+        bubble.setPadding(Ui.dp(this, 13), Ui.dp(this, 9), Ui.dp(this, 13), Ui.dp(this, 9));
+        int bg = mine ? Ui.BUBBLE_ME : Ui.SOFT;
+        bubble.setBackground(Ui.shape(bg, Ui.dp(this, 18)));
 
-        String quote = m.optString("quote", "");
-        if (!quote.isEmpty()) {
+        JSONObject quoteObj = quoteOf(m);
+        if (quoteObj != null) {
+            String qname = quoteObj.optString("name", quoteObj.optString("from_name", ""));
+            String qtext = quoteObj.optString("text", quoteObj.optString("content", ""));
+            if (qtext.isEmpty()) qtext = "[消息]";
+            final String qid = quoteObj.optString("id", "");
             LinearLayout q = Ui.column(this);
-            q.setPadding(Ui.dp(this, 8), Ui.dp(this, 4), Ui.dp(this, 8), Ui.dp(this, 4));
-            q.setBackground(Ui.shape(mine ? 0xFFC5EBD8 : Ui.SOFT, Ui.dp(this, 8)));
-            TextView qt = Ui.text(this, quote, 10.5f, Ui.MUTED, false);
+            q.setPadding(Ui.dp(this, 8), Ui.dp(this, 5), Ui.dp(this, 8), Ui.dp(this, 5));
+            q.setBackground(Ui.shape(mine ? 0x33FFFFFF : 0x33000000, Ui.dp(this, 8)));
+            TextView qt = Ui.text(this, qname.isEmpty() ? qtext : qname + "：" + qtext, 10.5f, Ui.MUTED, false);
             qt.setMaxLines(2);
             qt.setEllipsize(android.text.TextUtils.TruncateAt.END);
             q.addView(qt);
+            if (!qid.isEmpty()) q.setOnClickListener(v -> jumpToMessage(qid));
             LinearLayout.LayoutParams qlp = Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             qlp.bottomMargin = Ui.dp(this, 4);
             bubble.addView(q, qlp);
@@ -483,6 +761,19 @@ public class ChatActivity extends Activity {
             if (!local.isEmpty() && new File(local).exists()) img.setImageBitmap(BitmapFactory.decodeFile(local));
             else ImageLoader.load(url, img);
             bubble.addView(img, Ui.lp(Ui.dp(this, 210), Ui.dp(this, 170)));
+        } else if (type.equals("audio")) {
+            JSONObject a = m.optJSONObject("audio");
+            int dur = a == null ? 0 : a.optInt("duration", m.optInt("duration", 0));
+            LinearLayout ab = Ui.row(this);
+            ab.setGravity(Gravity.CENTER_VERTICAL);
+            TextView play = Ui.text(this, "▶", 13, mine ? Color.WHITE : Ui.GREEN_DARK, true);
+            ab.addView(play, Ui.lp(Ui.dp(this, 20), Ui.dp(this, 20)));
+            TextView label = Ui.text(this, (dur > 0 ? dur + "″" : "语音"), 13, mine ? Color.WHITE : Ui.INK, false);
+            ab.addView(label);
+            int width = Ui.dp(this, Math.min(200, 70 + dur * 4));
+            ab.setOnClickListener(v -> playAudio(m, play));
+            bubble.removeAllViews();
+            bubble.addView(ab, Ui.lp(width, ViewGroup.LayoutParams.WRAP_CONTENT));
         } else if (type.equals("video")) {
             FrameLayout vid = new FrameLayout(this);
             vid.setBackground(Ui.shape(0xFF16241D, Ui.dp(this, 10)));
@@ -498,6 +789,44 @@ public class ChatActivity extends Activity {
             dur.setPadding(Ui.dp(this, 8), Ui.dp(this, 4), Ui.dp(this, 8), Ui.dp(this, 4));
             vid.addView(dur, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM | Gravity.START));
             bubble.addView(vid, Ui.lp(Ui.dp(this, 210), Ui.dp(this, 132)));
+        } else if (type.equals("card")) {
+            final JSONObject cardData = m.optJSONObject("card");
+            bubble.removeAllViews();
+            bubble.setBackground(Ui.shape(mine ? Ui.BUBBLE_ME : Ui.WHITE, Ui.dp(this, 16)));
+            bubble.setPadding(Ui.dp(this, 12), Ui.dp(this, 10), Ui.dp(this, 12), Ui.dp(this, 10));
+            LinearLayout cardRow = Ui.row(this);
+            cardRow.setGravity(Gravity.CENTER_VERTICAL);
+            FrameLayout cav = new FrameLayout(this);
+            String cname = cardData == null ? "" : cardData.optString("name", "");
+            cav.setBackground(Ui.shape(palette(cardData == null ? 0 : cardData.optInt("id", 0)),
+                    Ui.dp(this, cardData != null && "group".equals(cardData.optString("kind")) ? 12 : 20)));
+            TextView cl = Ui.text(this, cname.isEmpty() ? "?" : cname.substring(0, 1), 15, Color.WHITE, true);
+            cl.setGravity(Gravity.CENTER);
+            cav.addView(cl, new FrameLayout.LayoutParams(-1, -1));
+            String curl = cardData == null ? "" : cardData.optString("avatar", "");
+            if (!curl.isEmpty()) {
+                ImageView cimg = new ImageView(this);
+                cimg.setScaleType(ImageView.ScaleType.CENTER_CROP);
+                cimg.setClipToOutline(true);
+                cav.addView(cimg, new FrameLayout.LayoutParams(-1, -1));
+                ImageLoader.load(curl, cimg);
+            }
+            cardRow.addView(cav, Ui.lp(Ui.dp(this, 42), Ui.dp(this, 42)));
+            LinearLayout ccol = Ui.column(this);
+            LinearLayout.LayoutParams cclp = new LinearLayout.LayoutParams(0, -2, 1f);
+            cclp.leftMargin = Ui.dp(this, 10);
+            ccol.addView(Ui.text(this, cname, 14, Ui.INK, true));
+            String cdesc = cardData == null ? "" : cardData.optString("desc", "");
+            if (!cdesc.isEmpty()) {
+                TextView d = Ui.text(this, cdesc, 11, Ui.MUTED, false);
+                d.setSingleLine(true);
+                ccol.addView(d);
+            }
+            ccol.addView(Ui.text(this, cardData != null && "group".equals(cardData.optString("kind"))
+                    ? "群名片" : "个人名片", 10, Ui.GREEN_DARK, true));
+            cardRow.addView(ccol, cclp);
+            bubble.addView(cardRow, Ui.lp(Ui.dp(this, 206), -2));
+            bubble.setOnClickListener(v -> { if (cardData != null) showCardDetail(cardData); });
         } else if (type.equals("dice")) {
             String face = "⚀⚁⚂⚃⚄⚅";
             int n = Math.max(1, Math.min(6, m.optInt("dice", m.optInt("content", 1))));
@@ -529,8 +858,9 @@ public class ChatActivity extends Activity {
             bubble.addView(body);
         } else {
             TextView body = Ui.text(this, m.optString("content", ""), 15, Ui.INK, false);
-            body.setMaxWidth((int)(getResources().getDisplayMetrics().widthPixels * 0.68f));
+            body.setMaxWidth(Math.min(Ui.dp(this, 280), getResources().getDisplayMetrics().widthPixels - Ui.dp(this, 112)));
             body.setTextIsSelectable(true);
+            applyMentionStyle(body, m.optString("content", ""));
             bubble.addView(body);
         }
 
@@ -564,21 +894,175 @@ public class ChatActivity extends Activity {
             col.addView(receipt);
         }
         row.addView(col, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        if (mine) row.addView(avatar(m), Ui.lp(Ui.dp(this, 34), Ui.dp(this, 34)));
+        if (mine && showAvatar) {
+            LinearLayout.LayoutParams alp = Ui.lp(Ui.dp(this, 34), Ui.dp(this, 34));
+            alp.leftMargin = Ui.dp(this, 6);
+            row.addView(avatar(m), alp);
+        }
 
+        /* 气泡左滑 = 引用（拖动跟随，超过 42dp 松手触发） */
+        final FrameLayout slideWrap = new FrameLayout(this);
+        slideWrap.setClipChildren(false);
+        final TextView quoteHint = Ui.text(this, "❝ 引用", 11, Ui.GREEN, true);
+        quoteHint.setAlpha(0f);
+        FrameLayout.LayoutParams hlp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        hlp.gravity = Gravity.RIGHT | Gravity.CENTER_VERTICAL;
+        hlp.rightMargin = Ui.dp(this, 18);
+        final float[] startX = new float[1];
+        final float[] startY = new float[1];
+        final boolean[] armed = new boolean[1];
+        bubble.setOnTouchListener((v, e) -> {
+            switch (e.getActionMasked()) {
+                case android.view.MotionEvent.ACTION_DOWN:
+                    startX[0] = e.getRawX();
+                    startY[0] = e.getRawY();
+                    armed[0] = false;
+                    return false;
+                case android.view.MotionEvent.ACTION_MOVE: {
+                    float dx = e.getRawX() - startX[0];
+                    float dy = e.getRawY() - startY[0];
+                    if (dx < 0 && Math.abs(dx) > Math.abs(dy) * 1.35f) {
+                        v.getParent().requestDisallowInterceptTouchEvent(true);
+                        float offset = Math.max(-Ui.dp(this, 82), dx);
+                        row.setTranslationX(offset);
+                        armed[0] = offset < -Ui.dp(this, 42);
+                        quoteHint.setText(armed[0] ? "❝ 松手引用" : "❝ 引用");
+                        quoteHint.setAlpha(Math.min(1f, -offset / (float) Ui.dp(this, 40)));
+                    }
+                    break;
+                }
+                case android.view.MotionEvent.ACTION_UP:
+                case android.view.MotionEvent.ACTION_CANCEL: {
+                    float dx = e.getRawX() - startX[0];
+                    float dy = e.getRawY() - startY[0];
+                    boolean fire = armed[0] && dx < 0 && Math.abs(dx) > Math.abs(dy);
+                    row.animate().translationX(0).setDuration(260).start();
+                    quoteHint.animate().alpha(0f).setDuration(200).start();
+                    if (fire) {
+                        v.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY);
+                        setQuote(m);
+                        input.requestFocus();
+                        android.view.inputmethod.InputMethodManager imm = (android.view.inputmethod.InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+                        if (imm != null) imm.showSoftInput(input, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT);
+                    }
+                    break;
+                }
+            }
+            return false;
+        });
         row.setOnLongClickListener(v -> { messageMenu(m); return true; });
         bubble.setOnLongClickListener(v -> { messageMenu(m); return true; });
         if (type.equals("video")) bubble.setOnClickListener(v -> openVideo(m));
-        return row;
+        slideWrap.addView(row, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        slideWrap.addView(quoteHint, hlp);
+        slideWrap.setTag(m.optString("id", ""));
+        return slideWrap;
+    }
+
+    /** 点头像弹资料卡：头像、名字、签名、UID、加好友 */
+    private void showUserCard(int uid, String name) {
+        if (uid <= 0 || uid == App.myId()) return;
+        final android.app.Dialog sheet = new android.app.Dialog(this);
+        sheet.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setBackground(Ui.topShape(Ui.WHITE, Ui.dp(this, 24)));
+        box.setPadding(Ui.dp(this, 20), Ui.dp(this, 22), Ui.dp(this, 20), Ui.dp(this, 20));
+
+        LinearLayout top = Ui.row(this);
+        top.setGravity(Gravity.CENTER_VERTICAL);
+        FrameLayout av = new FrameLayout(this);
+        av.setBackground(Ui.shape(palette(uid), Ui.dp(this, 30)));
+        TextView initial = Ui.text(this, name == null || name.isEmpty() ? "?" : name.substring(0, 1), 22, Color.WHITE, true);
+        initial.setGravity(Gravity.CENTER);
+        av.addView(initial, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        top.addView(av, Ui.lp(Ui.dp(this, 60), Ui.dp(this, 60)));
+
+        LinearLayout info = Ui.column(this);
+        final TextView nameView = Ui.text(this, name == null ? "" : name, 17, Ui.INK, true);
+        final TextView signView = Ui.text(this, "加载中…", 12, Ui.MUTED, false);
+        info.addView(nameView);
+        LinearLayout.LayoutParams slp = Ui.lp(-1, -2);
+        slp.topMargin = Ui.dp(this, 4);
+        info.addView(signView, slp);
+        LinearLayout.LayoutParams ulp = Ui.lp(-1, -2);
+        ulp.topMargin = Ui.dp(this, 2);
+        info.addView(Ui.text(this, "UID " + uid, 11, Ui.MUTED, false), ulp);
+        LinearLayout.LayoutParams ilp = Ui.lp(0, -2, 1f);
+        ilp.leftMargin = Ui.dp(this, 14);
+        top.addView(info, ilp);
+        box.addView(top);
+
+        LinearLayout actions = Ui.row(this);
+        LinearLayout.LayoutParams alp = Ui.lp(-1, -2);
+        alp.topMargin = Ui.dp(this, 18);
+        box.addView(actions, alp);
+        TextView open = Ui.text(this, "查看主页", 13, Ui.INK, true);
+        open.setGravity(Gravity.CENTER);
+        open.setBackground(Ui.ripple(Ui.SOFT, Ui.dp(this, 12)));
+        actions.addView(open, Ui.lp(0, Ui.dp(this, 44), 1f));
+        open.setOnClickListener(v -> {
+            sheet.dismiss();
+            startActivity(new Intent(this, ProfileActivity.class).putExtra("uid", uid));
+        });
+        TextView addFriend = Ui.text(this, "加好友", 13, Ui.GREEN, true);
+        addFriend.setGravity(Gravity.CENTER);
+        addFriend.setBackground(Ui.ripple(Ui.SOFT, Ui.dp(this, 12)));
+        LinearLayout.LayoutParams aflp = Ui.lp(0, Ui.dp(this, 44), 1f);
+        aflp.leftMargin = Ui.dp(this, 10);
+        actions.addView(addFriend, aflp);
+        addFriend.setOnClickListener(v -> {
+            JSONObject body = new JSONObject();
+            try { body.put("uid", uid); } catch (Exception ignored) {}
+            Api.post("/friend_req", body, (json, error) -> {
+                if (error != null || json == null || !Api.ok(json)) {
+                    ToastCompat.show(this, "好友请求发送失败");
+                    return;
+                }
+                ToastCompat.show(this, "好友请求已发送");
+                sheet.dismiss();
+            });
+        });
+
+        sheet.setContentView(box);
+        android.view.Window w = sheet.getWindow();
+        if (w != null) {
+            w.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT));
+            w.setGravity(Gravity.BOTTOM);
+            w.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            w.setDimAmount(0.3f);
+            w.addFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND);
+        }
+        sheet.show();
+
+        Api.get("/profile?id=" + uid, (json, error) -> {
+            if (json == null) return;
+            JSONObject u = Api.obj(json, "user");
+            if (u == null) return;
+            String realName = u.optString("name", name);
+            nameView.setText(realName);
+            String sign = u.optString("signature", "");
+            signView.setText(sign.isEmpty() ? "这个人很懒，什么都没写" : sign);
+            String url = u.optString("avatar", "");
+            if (!url.isEmpty()) {
+                ImageView iv = new ImageView(this);
+                iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
+                av.addView(iv, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+                ImageLoader.load(url, iv);
+                initial.setVisibility(View.GONE);
+            }
+        });
     }
 
     private View avatar(JSONObject m) {
-        String n = m.optString("from_name", titleName);
+        String n = m.optBoolean("mine") ? App.myName() : m.optString("from_name", titleName);
         FrameLayout f = new FrameLayout(this);
         f.setBackground(Ui.shape(palette(m.optInt("from", peer)), Ui.dp(this, 999)));
         TextView t = Ui.text(this, (n.isEmpty() ? "O" : n.substring(0, 1)), 14, Color.WHITE, true);
         t.setGravity(Gravity.CENTER);
         f.addView(t, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        final int uid = m.optBoolean("mine") ? App.myId() : m.optInt("from", 0);
+        f.setOnClickListener(v -> showUserCard(uid, n));
         return f;
     }
 
@@ -620,6 +1104,68 @@ public class ChatActivity extends Activity {
             Api.post("/react", body, (j, e) -> {});
         }
         renderMessages();
+    }
+
+    /** 多选删除：勾选多条，一次删掉（只删本机） */
+    private void multiSelectDelete() {
+        final Dialog d = new Dialog(this);
+        LinearLayout box = Ui.column(this);
+        box.setBackgroundColor(Ui.WHITE);
+        box.setPadding(0, Ui.dp(this, 10), 0, Ui.dp(this, 10));
+        TextView title = Ui.title(this, "多选删除", 15);
+        title.setGravity(Gravity.CENTER);
+        title.setPadding(0, 0, 0, Ui.dp(this, 6));
+        box.addView(title);
+
+        final android.widget.ScrollView sv = new android.widget.ScrollView(this);
+        LinearLayout list = Ui.column(this);
+        sv.addView(list);
+        box.addView(sv, Ui.lp(-1, Ui.dp(this, 320)));
+
+        JSONArray all = MessageStore.load(peer, gid);
+        final java.util.Set<String> picked = new java.util.HashSet<>();
+        for (int i = 0; i < all.length(); i++) {
+            JSONObject m = all.optJSONObject(i);
+            if (m == null) continue;
+            final String id = m.optString("id", "");
+            String text = m.optString("content", "");
+            if (text.isEmpty()) text = "[" + m.optString("type", "消息") + "]";
+            final android.widget.CheckBox cb = new android.widget.CheckBox(this);
+            cb.setText(text.length() > 24 ? text.substring(0, 24) + "…" : text);
+            cb.setTextSize(13);
+            cb.setPadding(Ui.dp(this, 14), Ui.dp(this, 6), Ui.dp(this, 14), Ui.dp(this, 6));
+            cb.setOnCheckedChangeListener((v, checked) -> {
+                if (checked) picked.add(id); else picked.remove(id);
+            });
+            list.addView(cb);
+        }
+        if (all.length() == 0) list.addView(Ui.text(this, "这里还没有消息", 13, Ui.MUTED, false));
+
+        TextView del = Ui.text(this, "删除所选", 14, Color.WHITE, true);
+        del.setGravity(Gravity.CENTER);
+        del.setBackground(Ui.ripple(0xFFD93A3A, Ui.dp(this, 18)));
+        LinearLayout.LayoutParams dlp = Ui.lp(-1, Ui.dp(this, 44));
+        dlp.leftMargin = Ui.dp(this, 16);
+        dlp.rightMargin = Ui.dp(this, 16);
+        dlp.topMargin = Ui.dp(this, 10);
+        box.addView(del, dlp);
+        del.setOnClickListener(v -> {
+            if (picked.isEmpty()) { ToastCompat.show(this, "先勾选要删的消息"); return; }
+            for (String id : picked) MessageStore.remove(peer, gid, id);
+            d.dismiss();
+            renderMessages();
+            ToastCompat.show(this, "已删除 " + picked.size() + " 条（仅本机）");
+        });
+
+        d.setContentView(box);
+        d.show();
+        android.view.Window w = d.getWindow();
+        if (w != null) {
+            w.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+            w.setLayout((int) (getResources().getDisplayMetrics().widthPixels * 0.9f),
+                    android.view.WindowManager.LayoutParams.WRAP_CONTENT);
+            w.setGravity(Gravity.CENTER);
+        }
     }
 
     /** 转发：选一位好友，直接把这条消息的文字发过去 */
@@ -683,8 +1229,12 @@ public class ChatActivity extends Activity {
             cm.setPrimaryClip(android.content.ClipData.newPlainText("OVO", m.optString("content", "")));
             Toast.makeText(this, "已复制", Toast.LENGTH_SHORT).show(); d.dismiss();
         });
+        if ("audio".equals(m.optString("type", ""))) {
+            addMenuItem(box, "播放语速", () -> { d.dismiss(); pickVoiceRate(); });
+        }
         addMenuItem(box, "加表情", () -> { toggleReaction(m); d.dismiss(); });
         addMenuItem(box, "转发", () -> { d.dismiss(); forwardMessage(m); });
+        addMenuItem(box, "多选删除", () -> { d.dismiss(); multiSelectDelete(); });
         addMenuItem(box, "删除本条", () -> {
             d.dismiss();
             new android.app.AlertDialog.Builder(this)
@@ -769,6 +1319,7 @@ public class ChatActivity extends Activity {
         String text = input.getText().toString().trim();
         if (text.isEmpty()) return;
         input.setText("");
+        stickBottom = true;
         draftClear();
         clearQuote();
         JSONObject m = MessageStore.make(text, "text", true);
@@ -780,39 +1331,93 @@ public class ChatActivity extends Activity {
     }
 
     private void sendToServer(JSONObject m, String type, String content, JSONObject extra) {
+        if (gid > 0 && selfMuted) {
+            MessageStore.remove(peer, gid, m.optString("id"));
+            renderMessages();
+            ToastCompat.show(this, "群已开启全员禁言，暂时不能发言");
+            return;
+        }
         if (App.guest) {
             JSONObject patch = new JSONObject();
             try { patch.put("status", "sent"); } catch (Exception ignored) {}
             MessageStore.update(peer, gid, m.optString("id"), patch);
             renderMessages(); return;
         }
-        JSONObject body = new JSONObject();
-        try {
-            body.put("type", type);
-            body.put("content", content);
-            if (gid > 0) body.put("gid", gid); else body.put("to", peer);
-            String q = m.optString("quote", ""); if (!q.isEmpty()) body.put("quote", q);
-            if (extra != null) {
-                java.util.Iterator<String> it = extra.keys();
-                while (it.hasNext()) { String k = it.next(); body.put(k, extra.opt(k)); }
-            }
-        } catch (Exception ignored) {}
-        Api.post("/send", body, (json, error) -> {
-            JSONObject patch = new JSONObject();
+        JSONObject quoteObj = null;
+        String qraw = m.optString("quote", "");
+        if (!qraw.isEmpty()) {
+            try { quoteObj = new JSONObject(qraw); } catch (Exception ignored) {}
+        }
+        String quoteText = quoteObj == null ? "" : quoteObj.optString("text", "");
+        String quoteName = quoteObj == null ? "" : quoteObj.optString("name", "");
+        final JSONObject fq = quoteObj;
+        java.util.List<Integer> targets = e2eTargets();
+        E2E.ensure(targets, () -> {
+            String sealed = targets.isEmpty() ? null
+                    : E2E.seal(content, quoteName, quoteText, targets);
+            JSONObject body = new JSONObject();
             try {
-                if (error != null) patch.put("status", "failed");
-                else if (!Api.ok(json)) patch.put("status", "failed");
-                else {
-                    patch.put("status", "sent");
-                    String id = Api.str(json, "id", "");
-                    if (!id.isEmpty()) patch.put("id", id);
-                    JSONObject msg = Api.obj(json, "message");
-                    if (msg != null && msg.optInt("dice", 0) > 0) patch.put("dice", msg.optInt("dice"));
+                body.put("type", type);
+                body.put("content", sealed != null ? sealed : content);
+                if (gid > 0) body.put("gid", gid); else body.put("to", peer);
+                if (gid > 0 && !mentionIds.isEmpty()) {
+                    JSONArray ms = new JSONArray();
+                    for (Integer id : mentionIds) {
+                        if (id != null && content.contains("@" + memberName(id))) ms.put(id);
+                    }
+                    if (ms.length() > 0) body.put("mentions", ms);
+                }
+                if (fq != null && sealed != null) {
+                    JSONObject q2 = new JSONObject(fq.toString());
+                    q2.remove("text");
+                    body.put("quote", q2.toString());
+                } else if (fq != null) {
+                    body.put("quote", fq.toString());
+                }
+                if (extra != null) {
+                    java.util.Iterator<String> it = extra.keys();
+                    while (it.hasNext()) { String k = it.next(); body.put(k, extra.opt(k)); }
                 }
             } catch (Exception ignored) {}
-            MessageStore.update(peer, gid, m.optString("id"), patch);
-            renderMessages();
+            Api.post("/send", body, (json, error) -> {
+                JSONObject patch = new JSONObject();
+                try {
+                    if (error != null) patch.put("status", "failed");
+                    else if (!Api.ok(json)) patch.put("status", "failed");
+                    else {
+                        patch.put("status", "sent");
+                        String id = Api.str(json, "id", "");
+                        if (!id.isEmpty()) patch.put("id", id);
+                        JSONObject msg = Api.obj(json, "message");
+                        if (msg != null && msg.optInt("dice", 0) > 0) patch.put("dice", msg.optInt("dice"));
+                    }
+                } catch (Exception ignored) {}
+                MessageStore.update(peer, gid, m.optString("id"), patch);
+                renderMessages();
+            });
         });
+    }
+
+    /** 这次要发给谁：群聊全体成员，私聊对方，外加自己（换机可解自己的历史） */
+    private java.util.List<Integer> e2eTargets() {
+        java.util.List<Integer> out = new java.util.ArrayList<>();
+        if (gid > 0) {
+            JSONObject g = GroupCache.get(gid);
+            JSONArray mems = g == null ? null : g.optJSONArray("members");
+            if (mems != null) {
+                for (int i = 0; i < mems.length(); i++) {
+                    JSONObject one = mems.optJSONObject(i);
+                    if (one == null) continue;
+                    int id = one.optInt("id", 0);
+                    if (id > 0 && !out.contains(id)) out.add(id);
+                }
+            }
+        } else if (peer > 0) {
+            out.add(peer);
+        }
+        int me = App.myId();
+        if (me > 0 && !out.contains(me)) out.add(me);
+        return out;
     }
 
     private void retry(JSONObject m) {
@@ -829,6 +1434,48 @@ public class ChatActivity extends Activity {
     }
 
     private long lastTypingSent = 0;
+
+    /** 三个小蓝点依次亮：错开相位 */
+    /** 参考 TypingDots：3 个点上下跳，0.48s 自动往返，逐个延迟 */
+    private void animateDot(final View dot, int delay) {
+        android.animation.ObjectAnimator up = android.animation.ObjectAnimator
+                .ofFloat(dot, "translationY", -Ui.dp(this, 2.5f), Ui.dp(this, 1));
+        up.setDuration(480);
+        up.setStartDelay(delay);
+        up.setRepeatMode(android.animation.ValueAnimator.REVERSE);
+        up.setRepeatCount(android.animation.ValueAnimator.INFINITE);
+        up.setInterpolator(new android.view.animation.AccelerateDecelerateInterpolator());
+        up.start();
+        android.animation.ObjectAnimator fade = android.animation.ObjectAnimator
+                .ofFloat(dot, "alpha", 1f, 0.4f);
+        fade.setDuration(480);
+        fade.setStartDelay(delay);
+        fade.setRepeatMode(android.animation.ValueAnimator.REVERSE);
+        fade.setRepeatCount(android.animation.ValueAnimator.INFINITE);
+        fade.setInterpolator(new android.view.animation.AccelerateDecelerateInterpolator());
+        fade.start();
+    }
+
+    private void pollTyping() {
+        if (gid <= 0 || App.guest) return;
+        Api.get("/typing?gid=" + gid, (json, error) -> {
+            if (json == null) return;
+            org.json.JSONArray list = Api.arr(json, "typing");
+            if (list.length() == 0) {
+                typingBar.setVisibility(View.GONE);
+                return;
+            }
+            org.json.JSONObject first = list.optJSONObject(0);
+            if (first == null) { typingBar.setVisibility(View.GONE); return; }
+            String who = first.optString("name", "有人");
+            if (list.length() > 1) who = who + " 等 " + list.length() + " 人";
+            typingName.setText(who + " ");
+            String av = first.optString("avatar", "");
+            typingAvatar.setTag(av);
+            if (!av.isEmpty()) ImageLoader.load(av, typingAvatar);
+            typingBar.setVisibility(View.VISIBLE);
+        });
+    }
 
     private void reportTyping() {
         if (App.guest) return;
@@ -877,8 +1524,8 @@ public class ChatActivity extends Activity {
         box.addView(title);
         LinearLayout grid = Ui.row(this);
         grid.setGravity(Gravity.CENTER);
-        String[] labels = {"图片", "视频", "骰子"};
-        int[] icons = {LineIcon.CAMERA, LineIcon.VIDEO, LineIcon.GRID};
+        String[] labels = {"图片", "视频", "名片", "骰子"};
+        int[] icons = {LineIcon.CAMERA, LineIcon.VIDEO, LineIcon.PERSON, LineIcon.GRID};
         for (int i = 0; i < labels.length; i++) {
             final int which = i;
             LinearLayout item = Ui.column(this); item.setGravity(Gravity.CENTER);
@@ -892,6 +1539,7 @@ public class ChatActivity extends Activity {
                 d.dismiss();
                 if (which == 0) pickMedia("image/*", REQ_IMAGE);
                 else if (which == 1) pickMedia("video/*", REQ_VIDEO);
+                else if (which == 2) pickCard();
                 else sendDice();
             });
             grid.addView(item, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
@@ -905,6 +1553,199 @@ public class ChatActivity extends Activity {
             w.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             w.setDimAmount(0.25f); w.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
         }
+        d.show();
+    }
+
+    /** 选一张名片发出去：好友或群 */
+    private void pickCard() {
+        Dialog d = new Dialog(this);
+        LinearLayout box = Ui.column(this);
+        box.setBackgroundColor(Ui.WHITE);
+        box.setPadding(0, Ui.dp(this, 10), 0, Ui.dp(this, 10));
+        TextView title = Ui.title(this, "分享名片", 15);
+        title.setGravity(Gravity.CENTER); title.setPadding(0, 0, 0, Ui.dp(this, 6));
+        box.addView(title);
+
+        final LinearLayout list = Ui.column(this);
+        list.setPadding(Ui.dp(this, 12), 0, Ui.dp(this, 12), Ui.dp(this, 6));
+        android.widget.ScrollView sv = new android.widget.ScrollView(this);
+        sv.addView(list);
+        box.addView(sv, Ui.lp(-1, Ui.dp(this, 360)));
+        d.setContentView(box);
+        Window w = d.getWindow();
+        if (w != null) {
+            w.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+            w.setGravity(Gravity.BOTTOM);
+            w.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        }
+        d.show();
+
+        Api.get("/friends", (json, error) -> {
+            if (json == null) return;
+            org.json.JSONArray arr = Api.arr(json, "friends");
+            for (int i = 0; i < arr.length(); i++) {
+                JSONObject u = arr.optJSONObject(i);
+                if (u == null) continue;
+                final JSONObject card = new JSONObject();
+                try {
+                    card.put("kind", "user");
+                    card.put("id", u.optInt("id", 0));
+                    card.put("name", Remarks.get(this, u.optInt("id", 0), u.optString("name", "用户")));
+                    card.put("avatar", u.optString("avatar", ""));
+                    card.put("desc", u.optString("signature", ""));
+                } catch (Exception ignored) {}
+                list.addView(cardPickRow(card, d));
+            }
+        });
+        Api.get("/group_list", (json, error) -> {
+            if (json == null) return;
+            org.json.JSONArray arr = Api.arr(json, "groups");
+            for (int i = 0; i < arr.length(); i++) {
+                JSONObject g = arr.optJSONObject(i);
+                if (g == null) continue;
+                final JSONObject card = new JSONObject();
+                try {
+                    card.put("kind", "group");
+                    card.put("id", g.optInt("id", 0));
+                    card.put("name", g.optString("name", "群聊"));
+                    card.put("avatar", g.optString("avatar", ""));
+                    card.put("desc", (g.optInt("members", g.optInt("member_count", 0))) + " 人");
+                } catch (Exception ignored) {}
+                list.addView(cardPickRow(card, d));
+            }
+        });
+    }
+
+    private View cardPickRow(final JSONObject card, final Dialog dialog) {
+        LinearLayout row = Ui.row(this);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(Ui.dp(this, 6), Ui.dp(this, 8), Ui.dp(this, 6), Ui.dp(this, 8));
+        row.setBackground(Ui.ripple(Ui.WHITE, Ui.dp(this, 12)));
+        boolean group = "group".equals(card.optString("kind"));
+        FrameLayout av = new FrameLayout(this);
+        av.setBackground(Ui.shape(palette(card.optInt("id", 0)), Ui.dp(this, group ? 12 : 20)));
+        String name = card.optString("name", "?");
+        TextView l = Ui.text(this, name.isEmpty() ? "?" : name.substring(0, 1), 14, Color.WHITE, true);
+        l.setGravity(Gravity.CENTER);
+        av.addView(l, new FrameLayout.LayoutParams(-1, -1));
+        row.addView(av, Ui.lp(Ui.dp(this, 40), Ui.dp(this, 40)));
+        LinearLayout mid = Ui.column(this);
+        LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(0, -2, 1f);
+        mlp.leftMargin = Ui.dp(this, 12);
+        mid.addView(Ui.text(this, name, 14, Ui.INK, true));
+        mid.addView(Ui.text(this, group ? "群聊" : "好友", 11, Ui.MUTED, false));
+        row.addView(mid, mlp);
+        row.setOnClickListener(v -> {
+            dialog.dismiss();
+            sendCard(card);
+        });
+        return row;
+    }
+
+    private void sendCard(JSONObject card) {
+        JSONObject body = new JSONObject();
+        try {
+            body.put("type", "card");
+            body.put("card", card);
+            body.put("content", "[名片] " + card.optString("name", ""));
+            if (gid > 0) body.put("gid", gid); else body.put("to", peer);
+        } catch (Exception ignored) {}
+        Api.post("/send", body, (json, error) -> {
+            if (error != null || json == null || !Api.ok(json)) {
+                ToastCompat.show(this, Api.error(json, error != null ? error : "名片发送失败"));
+                return;
+            }
+            ToastCompat.show(this, "名片已发送");
+            renderMessages();
+        });
+    }
+
+    private void showCardDetail(final JSONObject card) {
+        Dialog d = new Dialog(this);
+        FrameLayout root = new FrameLayout(this);
+        root.setBackgroundColor(0x66000000);
+        LinearLayout box = Ui.column(this);
+        box.setBackground(Ui.shape(Ui.WHITE, Ui.dp(this, 24)));
+        box.setPadding(Ui.dp(this, 20), Ui.dp(this, 20), Ui.dp(this, 20), Ui.dp(this, 16));
+        box.setGravity(Gravity.CENTER_HORIZONTAL);
+
+        boolean group = "group".equals(card.optString("kind"));
+        FrameLayout av = new FrameLayout(this);
+        av.setBackground(Ui.shape(palette(card.optInt("id", 0)), Ui.dp(this, group ? 18 : 30)));
+        String name = card.optString("name", "?");
+        TextView l = Ui.text(this, name.isEmpty() ? "?" : name.substring(0, 1), 22, Color.WHITE, true);
+        l.setGravity(Gravity.CENTER);
+        av.addView(l, new FrameLayout.LayoutParams(-1, -1));
+        String url = card.optString("avatar", "");
+        if (!url.isEmpty()) {
+            ImageView img = new ImageView(this);
+            img.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            img.setClipToOutline(true);
+            av.addView(img, new FrameLayout.LayoutParams(-1, -1));
+            ImageLoader.load(url, img);
+        }
+        box.addView(av, Ui.lp(Ui.dp(this, 64), Ui.dp(this, 64)));
+
+        TextView nm = Ui.title(this, name, 17);
+        nm.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams nlp = Ui.lp(-1, -2); nlp.topMargin = Ui.dp(this, 10);
+        box.addView(nm, nlp);
+
+        TextView desc = Ui.text(this, card.optString("desc", "").isEmpty()
+                ? (group ? "群聊" : "这个人还没有简介") : card.optString("desc", ""), 12, Ui.MUTED, false);
+        desc.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams dlp = Ui.lp(-1, -2); dlp.topMargin = Ui.dp(this, 4);
+        box.addView(desc, dlp);
+
+        TextView uidLine = Ui.text(this, (group ? "群号 " : "UID ") + card.optInt("id", 0), 11, Ui.MUTED, false);
+        uidLine.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams ulp = Ui.lp(-1, -2); ulp.topMargin = Ui.dp(this, 2);
+        box.addView(uidLine, ulp);
+
+        TextView action = Ui.pill(this, group ? "加入群聊" : "加好友", Ui.GREEN, Color.WHITE);
+        LinearLayout.LayoutParams alp = new LinearLayout.LayoutParams(-1, Ui.dp(this, 46));
+        alp.topMargin = Ui.dp(this, 14);
+        box.addView(action, alp);
+        action.setOnClickListener(v -> {
+            if (group) {
+                JSONObject b = new JSONObject();
+                try { b.put("gid", card.optInt("id", 0)); b.put("uid", App.myId()); } catch (Exception ignored) {}
+                Api.post("/group_add", b, (json, error) -> {
+                    if (error != null || json == null || !Api.ok(json)) {
+                        ToastCompat.show(this, Api.error(json, error != null ? error : "加入失败"));
+                        return;
+                    }
+                    ToastCompat.show(this, "已加入群聊");
+                    GroupCache.clear(card.optInt("id", 0));
+                    d.dismiss();
+                });
+            } else {
+                JSONObject b = new JSONObject();
+                try { b.put("to", card.optInt("id", 0)); b.put("msg", "通过名片加你"); } catch (Exception ignored) {}
+                Api.post("/friend_req", b, (json, error) -> {
+                    if (error != null || json == null || !Api.ok(json)) {
+                        ToastCompat.show(this, Api.error(json, error != null ? error : "请求失败"));
+                        return;
+                    }
+                    ToastCompat.show(this, "好友请求已发出");
+                    d.dismiss();
+                });
+            }
+        });
+
+        TextView close = Ui.text(this, "关闭", 13, Ui.MUTED, false);
+        close.setGravity(Gravity.CENTER);
+        close.setOnClickListener(v -> d.dismiss());
+        box.addView(close, Ui.lp(-1, Ui.dp(this, 40)));
+
+        FrameLayout.LayoutParams blp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER);
+        blp.leftMargin = Ui.dp(this, 34); blp.rightMargin = Ui.dp(this, 34);
+        root.addView(box, blp);
+        root.setOnClickListener(v -> d.dismiss());
+        box.setOnClickListener(v -> { });
+        d.setContentView(root);
+        Window w = d.getWindow();
+        if (w != null) { w.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT)); w.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT); }
         d.show();
     }
 
@@ -962,6 +1803,199 @@ public class ChatActivity extends Activity {
             in.close(); fos.close();
             return out;
         } catch (Exception e) { return null; }
+    }
+
+    /* ---------------- 语音消息 ---------------- */
+    private android.media.MediaPlayer voicePlayer;
+    private TextView voicePlaying;
+
+    private float voiceRate() {
+        return getSharedPreferences("ovo_voice", MODE_PRIVATE).getFloat("rate", 1f);
+    }
+
+    private void pickVoiceRate() {
+        float cur = voiceRate();
+        String[] items = {"1.0x（原速）", "1.5x", "2.0x"};
+        int checked = cur >= 2f ? 2 : (cur >= 1.5f ? 1 : 0);
+        new android.app.AlertDialog.Builder(this)
+                .setTitle("语音播放语速")
+                .setSingleChoiceItems(items, checked, (dl, which) -> {
+                    float r = which == 2 ? 2f : (which == 1 ? 1.5f : 1f);
+                    getSharedPreferences("ovo_voice", MODE_PRIVATE).edit().putFloat("rate", r).apply();
+                    if (voicePlayer != null) {
+                        try {
+                            voicePlayer.setPlaybackParams(new android.media.PlaybackParams().setSpeed(r));
+                        } catch (Exception ignored) {}
+                    }
+                    ToastCompat.show(this, "语音语速 " + items[which]);
+                    dl.dismiss();
+                })
+                .setNegativeButton("取消", null)
+                .show();
+    }
+
+    private void playAudio(JSONObject m, TextView icon) {
+        String url = "";
+        JSONObject a = m.optJSONObject("audio");
+        if (a != null) url = a.optString("url", "");
+        if (url.isEmpty()) url = m.optString("url", m.optString("content", ""));
+        String local = m.optString("local", "");
+        if (local.isEmpty() && a != null) local = a.optString("local_path", "");
+        if (voicePlayer != null) {
+            try { voicePlayer.stop(); voicePlayer.release(); } catch (Exception ignored) {}
+            voicePlayer = null;
+            if (voicePlaying != null) voicePlaying.setText("▶");
+            if (voicePlaying == icon) { voicePlaying = null; return; }
+        }
+        try {
+            voicePlayer = new android.media.MediaPlayer();
+            java.util.Map<String, String> headers = VideoCache.headers();
+            if (!local.isEmpty() && new File(local).exists()) {
+                voicePlayer.setDataSource(local);
+            } else if (!url.isEmpty()) {
+                voicePlayer.setDataSource(this, android.net.Uri.parse(Config.mediaUrl(url)), headers);
+            } else {
+                ToastCompat.show(this, "这条语音没有地址");
+                return;
+            }
+            voicePlayer.prepareAsync();
+            voicePlaying = icon;
+            voicePlayer.setOnPreparedListener(mp -> {
+                try { mp.setPlaybackParams(new android.media.PlaybackParams().setSpeed(voiceRate())); } catch (Exception ignored) {}
+                mp.start();
+                icon.setText("❚❚");
+            });
+            voicePlayer.setOnCompletionListener(mp -> {
+                icon.setText("▶");
+                voicePlaying = null;
+            });
+        } catch (Exception e) {
+            ToastCompat.show(this, "语音播放失败");
+        }
+    }
+
+    private void sendVoice() { pickVoiceRate(); }
+
+    private boolean recCancel = false;
+    private android.media.MediaRecorder recorder;
+    private File recordFile;
+    private long recordStartAt;
+
+    private void bindMic(TextView mic) {
+        mic.setOnTouchListener((v, e) -> {
+            if (e.getAction() == MotionEvent.ACTION_DOWN) {
+                if (androidxHasPermission()) { startRecord(mic); }
+                else { requestPermissions(new String[]{android.Manifest.permission.RECORD_AUDIO}, 991); }
+                return true;
+            }
+            if (e.getAction() == MotionEvent.ACTION_MOVE) {
+                if (recorder != null) {
+                    boolean up = e.getY() < -Ui.dp(this, 40);
+                    if (up != recCancel) {
+                        recCancel = up;
+                        mic.setText(up ? "✖" : "🔴");
+                        ToastCompat.show(this, up ? "松开取消" : "松开发送");
+                    }
+                }
+                return true;
+            }
+            if (e.getAction() == MotionEvent.ACTION_UP || e.getAction() == MotionEvent.ACTION_CANCEL) {
+                stopRecord(mic);
+                return true;
+            }
+            return false;
+        });
+    }
+
+    private boolean androidxHasPermission() {
+        return checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED;
+    }
+
+    private void startRecord(TextView mic) {
+        recCancel = false;
+        try {
+            File dir = new File(getCacheDir(), "voice");
+            if (!dir.exists()) dir.mkdirs();
+            recordFile = new File(dir, "v" + System.currentTimeMillis() + ".m4a");
+            recorder = new android.media.MediaRecorder();
+            recorder.setAudioSource(android.media.MediaRecorder.AudioSource.MIC);
+            recorder.setOutputFormat(android.media.MediaRecorder.OutputFormat.MPEG_4);
+            recorder.setAudioEncoder(android.media.MediaRecorder.AudioEncoder.AAC);
+            recorder.setAudioSamplingRate(44100);
+            recorder.setAudioEncodingBitRate(64000);
+            recorder.setOutputFile(recordFile.getAbsolutePath());
+            recorder.prepare();
+            recorder.start();
+            recordStartAt = System.currentTimeMillis();
+            mic.setText("🔴");
+            mic.setScaleX(1.25f); mic.setScaleY(1.25f);
+            ToastCompat.show(this, "松开发送，上滑取消");
+        } catch (Exception e) {
+            recorder = null;
+            mic.setText("🎤");
+            ToastCompat.show(this, "无法录音，检查麦克风权限");
+        }
+    }
+
+    private void stopRecord(TextView mic) {
+        mic.setText("🎤");
+        mic.setScaleX(1f); mic.setScaleY(1f);
+        if (recorder == null) return;
+        int seconds = (int) Math.round((System.currentTimeMillis() - recordStartAt) / 1000.0);
+        try { recorder.stop(); } catch (Exception ignored) {}
+        try { recorder.release(); } catch (Exception ignored) {}
+        recorder = null;
+        if (recCancel && recordFile != null) {
+            recordFile.delete();
+            ToastCompat.show(this, "已取消");
+            return;
+        }
+        if (seconds < 1 || recordFile == null || !recordFile.exists()) {
+            if (recordFile != null) recordFile.delete();
+            ToastCompat.show(this, "太短了，再说一句");
+            return;
+        }
+        sendVoiceFile(recordFile, Math.min(60, seconds));
+    }
+
+    private void sendVoiceFile(File file, int seconds) {
+        JSONObject m = MessageStore.make("[" + seconds + "″语音]", "audio", true);
+        JSONObject audioJson = new JSONObject();
+        try {
+            audioJson.put("duration", seconds);
+            audioJson.put("local_path", file.getAbsolutePath());
+            m.put("audio", audioJson);
+            m.put("local", file.getAbsolutePath());
+            m.put("from", App.myId());
+            m.put("from_name", App.myName());
+        } catch (Exception ignored) {}
+        MessageStore.append(peer, gid, m);
+        renderMessages();
+        if (App.guest) {
+            JSONObject patch = new JSONObject(); try { patch.put("status", "sent"); } catch (Exception ignored) {}
+            MessageStore.update(peer, gid, m.optString("id"), patch); renderMessages(); return;
+        }
+        Api.upload(file, (json, error) -> {
+            if (error != null || !Api.ok(json)) {
+                JSONObject patch = new JSONObject(); try { patch.put("status", "failed"); } catch (Exception ignored) {}
+                MessageStore.update(peer, gid, m.optString("id"), patch); renderMessages(); return;
+            }
+            String url = Api.str(json, "url", "");
+            JSONObject data = Api.obj(json, "data");
+            if (url.isEmpty() && data != null) url = Api.str(data, "url", Api.str(data, "path", ""));
+            if (url.isEmpty()) {
+                JSONObject patch = new JSONObject(); try { patch.put("status", "failed"); } catch (Exception ignored) {}
+                MessageStore.update(peer, gid, m.optString("id"), patch); renderMessages(); return;
+            }
+            JSONObject audioOut = new JSONObject();
+            try { audioOut.put("url", url); audioOut.put("duration", seconds); } catch (Exception ignored) {}
+            JSONObject patch = new JSONObject();
+            try { patch.put("audio", audioOut); patch.put("status", "sending"); } catch (Exception ignored) {}
+            MessageStore.update(peer, gid, m.optString("id"), patch);
+            JSONObject extra = new JSONObject(); try { extra.put("audio", audioOut); } catch (Exception ignored) {}
+            sendToServer(m, "audio", "", extra);
+            renderMessages();
+        });
     }
 
     private void sendDice() {
@@ -1058,6 +2092,463 @@ public class ChatActivity extends Activity {
         if (titleView != null) titleView.setText(titleName);
     }
 
+    /** 群成员：头像 + 名字 + 身份，点一下看能做什么 */
+    private void showMembers() {
+        Dialog d = new Dialog(this);
+        LinearLayout box = Ui.column(this);
+        box.setBackgroundColor(Ui.WHITE);
+        box.setPadding(0, Ui.dp(this, 10), 0, Ui.dp(this, 10));
+        TextView title = Ui.title(this, "群成员", 15);
+        title.setGravity(Gravity.CENTER); title.setPadding(0, 0, 0, Ui.dp(this, 8));
+        box.addView(title);
+        android.widget.ScrollView sv = new android.widget.ScrollView(this);
+        LinearLayout list = Ui.column(this);
+        list.setPadding(Ui.dp(this, 12), 0, Ui.dp(this, 12), Ui.dp(this, 8));
+        sv.addView(list);
+        box.addView(sv, Ui.lp(-1, Ui.dp(this, 380)));
+        d.setContentView(box);
+        Window w = d.getWindow();
+        if (w != null) {
+            w.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+            w.setGravity(Gravity.BOTTOM);
+            w.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        }
+        d.show();
+
+        GroupCache.prefetch(gid);
+        JSONObject g = GroupCache.getAny(gid);
+        fillMembers(list, g);
+        GroupCache.onLoaded = () -> {
+            list.removeAllViews();
+            fillMembers(list, GroupCache.getAny(gid));
+        };
+    }
+
+    private void fillMembers(LinearLayout list, JSONObject group) {
+        if (group == null) {
+            TextView t = Ui.text(this, "群资料加载中…", 13, Ui.MUTED, false);
+            t.setGravity(Gravity.CENTER); t.setPadding(0, Ui.dp(this, 20), 0, Ui.dp(this, 20));
+            list.addView(t);
+            return;
+        }
+        org.json.JSONArray arr = Api.arr(group, "members");
+        for (int i = 0; i < arr.length(); i++) {
+            JSONObject mem = arr.optJSONObject(i);
+            if (mem == null) continue;
+            int uid = mem.optInt("id", 0);
+            String role = mem.optString("role", "member");
+            LinearLayout row = Ui.row(this);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setPadding(Ui.dp(this, 4), Ui.dp(this, 8), Ui.dp(this, 4), Ui.dp(this, 8));
+            row.setBackground(Ui.ripple(Ui.WHITE, Ui.dp(this, 12)));
+            FrameLayout av = new FrameLayout(this);
+            av.setBackground(Ui.shape(palette(uid), Ui.dp(this, 20)));
+            TextView letter = Ui.text(this, mem.optString("name", "?").isEmpty() ? "?" : mem.optString("name", "?").substring(0, 1), 14, Color.WHITE, true);
+            letter.setGravity(Gravity.CENTER);
+            av.addView(letter, new FrameLayout.LayoutParams(-1, -1));
+            String url = mem.optString("avatar", "");
+            if (!url.isEmpty()) {
+                ImageView img = new ImageView(this);
+                img.setScaleType(ImageView.ScaleType.CENTER_CROP);
+                img.setClipToOutline(true);
+                img.setOutlineProvider(new android.view.ViewOutlineProvider() {
+                    @Override public void getOutline(View v, android.graphics.Outline o) { o.setOval(0, 0, v.getWidth(), v.getHeight()); }
+                });
+                av.addView(img, new FrameLayout.LayoutParams(-1, -1));
+                ImageLoader.load(url, img);
+            }
+            row.addView(av, Ui.lp(Ui.dp(this, 40), Ui.dp(this, 40)));
+            LinearLayout mid = Ui.column(this);
+            LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(0, -2, 1f);
+            mlp.leftMargin = Ui.dp(this, 12);
+            mid.addView(Ui.text(this, Remarks.get(this, uid, mem.optString("name", "用户")), 14, Ui.INK, true));
+            mid.addView(Ui.text(this, "UID " + uid, 11, Ui.MUTED, false));
+            row.addView(mid, mlp);
+            if (!"member".equals(role)) {
+                TextView badge = Ui.text(this, "owner".equals(role) ? "群主" : "管理员", 10, Color.WHITE, true);
+                badge.setBackground(Ui.shape("owner".equals(role) ? Ui.GREEN : 0xFF7A8AA8, Ui.dp(this, 7)));
+                badge.setPadding(Ui.dp(this, 6), Ui.dp(this, 2), Ui.dp(this, 6), Ui.dp(this, 2));
+                row.addView(badge);
+            }
+            list.addView(row, Ui.lp(-1, -2));
+            list.addView(Ui.divider(this));
+        }
+    }
+
+    private void renameGroup() {
+        final android.widget.EditText input = Ui.field(this, "新的群名称");
+        JSONObject g = GroupCache.getAny(gid);
+        if (g != null) input.setText(g.optString("name", ""));
+        int pad = Ui.dp(this, 20);
+        FrameLayout wrap = new FrameLayout(this);
+        wrap.setPadding(pad, Ui.dp(this, 8), pad, 0);
+        wrap.addView(input, new FrameLayout.LayoutParams(-1, Ui.dp(this, 48)));
+        new android.app.AlertDialog.Builder(this)
+                .setTitle("修改群名称")
+                .setView(wrap)
+                .setNegativeButton("取消", null)
+                .setPositiveButton("保存", (d, w) -> {
+                    String name = input.getText().toString().trim();
+                    if (name.isEmpty()) return;
+                    JSONObject body = new JSONObject();
+                    try { body.put("gid", gid); body.put("name", name); } catch (Exception ignored) {}
+                    Api.post("/group_rename", body, (json, error) -> {
+                        if (error != null || json == null || !Api.ok(json)) {
+                            ToastCompat.show(ChatActivity.this, Api.error(json, error != null ? error : "改名失败"));
+                            return;
+                        }
+                        ToastCompat.show(ChatActivity.this, "群名称已更新");
+                        GroupCache.clear(gid);
+                        GroupCache.prefetch(gid);
+                    });
+                })
+                .show();
+    }
+
+    /** 邀请好友进群：点了立刻给反馈，别让人干等 */
+
+    /** @名字 上主色；@我 加粗 */
+    private void applyMentionStyle(TextView view, String text) {
+        if (text == null || !text.contains("@")) return;
+        android.text.SpannableString span = new android.text.SpannableString(text);
+        java.util.regex.Matcher matcher = java.util.regex.Pattern.compile("@[^\\s@]+").matcher(text);
+        String me = App.myName();
+        while (matcher.find()) {
+            boolean atMe = me != null && !me.isEmpty() && matcher.group().equals("@" + me);
+            span.setSpan(new android.text.style.ForegroundColorSpan(Ui.GREEN), matcher.start(), matcher.end(),
+                    android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            span.setSpan(new android.text.style.StyleSpan(atMe ? android.graphics.Typeface.BOLD : android.graphics.Typeface.BOLD),
+                    matcher.start(), matcher.end(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        }
+        view.setText(span);
+    }
+
+    private String memberName(int uid) {
+        JSONObject g = GroupCache.get(gid);
+        if (g == null) return "";
+        JSONArray arr = Api.arr(g, "members");
+        for (int i = 0; i < arr.length(); i++) {
+            JSONObject u = arr.optJSONObject(i);
+            if (u != null && u.optInt("id", 0) == uid) return u.optString("name", "");
+        }
+        return "";
+    }
+
+    private void showMentionPicker() {
+        mentionPicking = true;
+        JSONObject g = GroupCache.get(gid);
+        if (g == null) { GroupCache.prefetch(gid); mentionPicking = false; return; }
+        JSONArray arr = Api.arr(g, "members");
+        final java.util.ArrayList<JSONObject> all = new java.util.ArrayList<>();
+        for (int i = 0; i < arr.length(); i++) {
+            JSONObject u = arr.optJSONObject(i);
+            if (u == null || u.optInt("id", 0) <= 0) continue;
+            all.add(u);
+        }
+        if (all.isEmpty()) { mentionPicking = false; return; }
+
+        final android.app.Dialog dlg = new android.app.Dialog(this);
+        dlg.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setBackground(Ui.topShape(Ui.WHITE, Ui.dp(this, 20)));
+        root.setPadding(0, Ui.dp(this, 10), 0, Ui.dp(this, 8));
+
+        View handle = new View(this);
+        handle.setBackground(Ui.shape(0x59A9A2B8, Ui.dp(this, 2)));
+        LinearLayout.LayoutParams hp = Ui.lp(Ui.dp(this, 36), Ui.dp(this, 4));
+        hp.gravity = Gravity.CENTER_HORIZONTAL;
+        root.addView(handle, hp);
+
+        LinearLayout head = new LinearLayout(this);
+        head.setOrientation(LinearLayout.HORIZONTAL);
+        head.setGravity(Gravity.CENTER_VERTICAL);
+        head.setPadding(Ui.dp(this, 20), Ui.dp(this, 16), Ui.dp(this, 20), Ui.dp(this, 10));
+        head.addView(Ui.text(this, "提醒谁看", 16, Ui.INK, true), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        final TextView count = Ui.text(this, String.valueOf(all.size()), 11.5f, Ui.MUTED, false);
+        head.addView(count);
+        root.addView(head);
+
+        LinearLayout searchBox = new LinearLayout(this);
+        searchBox.setOrientation(LinearLayout.HORIZONTAL);
+        searchBox.setGravity(Gravity.CENTER_VERTICAL);
+        searchBox.setBackground(Ui.shape(Ui.SOFT, Ui.dp(this, 19)));
+        searchBox.setPadding(Ui.dp(this, 14), 0, Ui.dp(this, 14), 0);
+        TextView glass = Ui.text(this, "🔍", 12, Ui.MUTED, false);
+        searchBox.addView(glass);
+        final EditText search = new EditText(this);
+        search.setHint("搜索成员");
+        search.setHintTextColor(Ui.MUTED);
+        search.setTextSize(14);
+        search.setTextColor(Ui.INK);
+        search.setSingleLine(true);
+        search.setBackground(null);
+        search.setPadding(Ui.dp(this, 8), 0, 0, 0);
+        searchBox.addView(search, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f));
+        LinearLayout.LayoutParams sp2 = Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, 38));
+        sp2.leftMargin = Ui.dp(this, 16);
+        sp2.rightMargin = Ui.dp(this, 16);
+        sp2.bottomMargin = Ui.dp(this, 8);
+        root.addView(searchBox, sp2);
+
+        final LinearLayout list = new LinearLayout(this);
+        list.setOrientation(LinearLayout.VERTICAL);
+        final Runnable[] rebuild = new Runnable[1];
+        rebuild[0] = () -> {
+            list.removeAllViews();
+            String kw = search.getText().toString().trim().toLowerCase();
+            int hit = 0;
+            for (JSONObject u : all) {
+                String name = u.optString("name", "");
+                if (!kw.isEmpty() && !name.toLowerCase().contains(kw)) continue;
+                if (hit > 0) {
+                    View line = new View(this);
+                    line.setBackgroundColor(0x33A9A2B8);
+                    LinearLayout.LayoutParams lp = Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, Ui.dp(this, 0.5f)));
+                    lp.leftMargin = Ui.dp(this, 62);
+                    list.addView(line, lp);
+                }
+                list.addView(mentionRow(u, dlg), new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+                hit++;
+            }
+            if (hit == 0) {
+                TextView empty = Ui.text(this, "没有匹配的成员", 12.5f, Ui.MUTED, false);
+                empty.setGravity(Gravity.CENTER);
+                empty.setPadding(0, Ui.dp(this, 36), 0, Ui.dp(this, 36));
+                list.addView(empty);
+            }
+            count.setText(String.valueOf(hit));
+        };
+        search.addTextChangedListener(new android.text.TextWatcher() {
+            public void beforeTextChanged(CharSequence s, int a, int b, int c) {}
+            public void onTextChanged(CharSequence s, int a, int b, int c) {}
+            public void afterTextChanged(android.text.Editable e) { rebuild[0].run(); }
+        });
+        rebuild[0].run();
+
+        android.widget.ScrollView scroll = new android.widget.ScrollView(this);
+        scroll.setFillViewport(true);
+        scroll.addView(list);
+        root.addView(scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (int) (getResources().getDisplayMetrics().heightPixels * 0.5f)));
+
+        dlg.setContentView(root);
+        dlg.setOnDismissListener(d -> mentionPicking = false);
+        android.view.Window w = dlg.getWindow();
+        if (w != null) {
+            w.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT));
+            w.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            w.setGravity(Gravity.BOTTOM);
+            w.setDimAmount(0.35f);
+            w.addFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND);
+        }
+        dlg.show();
+    }
+
+    private View mentionRow(JSONObject u, android.app.Dialog dlg) {
+        final int uid = u.optInt("id", 0);
+        final String name = u.optString("name", "");
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(Ui.dp(this, 16), Ui.dp(this, 9), Ui.dp(this, 16), Ui.dp(this, 9));
+
+        FrameLayout av = new FrameLayout(this);
+        av.setBackground(Ui.shape(palette(uid), Ui.dp(this, 19)));
+        TextView initial = Ui.text(this, name.isEmpty() ? "?" : name.substring(0, 1), 15, Color.WHITE, true);
+        initial.setGravity(Gravity.CENTER);
+        av.addView(initial, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        String avatarUrl = u.optString("avatar", "");
+        if (!avatarUrl.isEmpty()) {
+            ImageView iv = new ImageView(this);
+            iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            av.addView(iv, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            iv.setVisibility(View.GONE);
+            ImageLoader.load(avatarUrl, iv);
+            iv.setVisibility(View.VISIBLE);
+            initial.setVisibility(View.GONE);
+        }
+        LinearLayout.LayoutParams alp = Ui.lp(Ui.dp(this, 38), Ui.dp(this, 38));
+        alp.rightMargin = Ui.dp(this, 11);
+        row.addView(av, alp);
+
+        LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout nameRow = new LinearLayout(this);
+        nameRow.setOrientation(LinearLayout.HORIZONTAL);
+        nameRow.setGravity(Gravity.CENTER_VERTICAL);
+        nameRow.addView(Ui.text(this, name, 14.5f, Ui.INK, false));
+        String role = u.optString("role", "member");
+        String badge = "owner".equals(role) ? "群主" : ("admin".equals(role) ? "管理员" : "");
+        if (!badge.isEmpty()) {
+            TextView tag = Ui.text(this, badge, 9, Ui.GREEN, true);
+            tag.setPadding(Ui.dp(this, 5), Ui.dp(this, 1.5f), Ui.dp(this, 5), Ui.dp(this, 1.5f));
+            tag.setBackground(Ui.shape(Ui.BUBBLE_ME, Ui.dp(this, 8)));
+            LinearLayout.LayoutParams tlp = Ui.lp(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            tlp.leftMargin = Ui.dp(this, 5);
+            nameRow.addView(tag, tlp);
+        }
+        if (uid == App.myId()) {
+            TextView me = Ui.text(this, "我", 9, Ui.MUTED, true);
+            me.setPadding(Ui.dp(this, 5), Ui.dp(this, 1.5f), Ui.dp(this, 5), Ui.dp(this, 1.5f));
+            me.setBackground(Ui.shape(Ui.SOFT, Ui.dp(this, 8)));
+            LinearLayout.LayoutParams tlp = Ui.lp(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            tlp.leftMargin = Ui.dp(this, 5);
+            nameRow.addView(me, tlp);
+        }
+        col.addView(nameRow);
+        row.addView(col, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        TextView at = Ui.text(this, "@", 13, Ui.GREEN, true);
+        row.addView(at);
+
+        row.setOnClickListener(v -> {
+            if (dlg.isShowing()) dlg.dismiss();
+            insertMention(name, uid);
+        });
+        return row;
+    }
+
+    private void insertMention(String name, int uid) {
+        mentionPicking = false;
+        String text = input.getText().toString();
+        if (text.endsWith("@")) text = text.substring(0, text.length() - 1);
+        if (!text.isEmpty() && !text.endsWith(" ")) text = text + " ";
+        input.setText(text + "@" + name + " ");
+        input.setSelection(input.getText().length());
+        if (!mentionIds.contains(uid)) mentionIds.add(uid);
+        input.requestFocus();
+    }
+
+    private String groupName() {
+        JSONObject g = GroupCache.get(gid);
+        if (g != null) return Api.str(g, "name", "群聊");
+        return "群聊";
+    }
+
+    /** 群分享：把群名片发给某个好友 */
+    private void shareGroup() {
+        Api.get("/friends", (json, error) -> {
+            if (json == null) { ToastCompat.show(this, "好友列表加载失败"); return; }
+            JSONArray arr = Api.arr(json, "friends");
+            if (arr.length() == 0) { ToastCompat.show(this, "还没有好友"); return; }
+            final java.util.ArrayList<String> names = new java.util.ArrayList<>();
+            final java.util.ArrayList<Integer> ids = new java.util.ArrayList<>();
+            for (int i = 0; i < arr.length(); i++) {
+                JSONObject u = arr.optJSONObject(i);
+                if (u == null) continue;
+                ids.add(u.optInt("id", 0));
+                names.add(u.optString("name", "好友"));
+            }
+            new android.app.AlertDialog.Builder(this)
+                    .setTitle("选择好友分享")
+                    .setItems(names.toArray(new String[0]), (d, which) -> {
+                        JSONObject card = new JSONObject();
+                        JSONObject body = new JSONObject();
+                        try {
+                            card.put("kind", "group");
+                            card.put("id", gid);
+                            card.put("name", groupName());
+                            card.put("avatar", "");
+                            card.put("desc", "");
+                            body.put("type", "card");
+                            body.put("to", ids.get(which));
+                            body.put("content", "[名片] " + groupName());
+                            body.put("card", card);
+                        } catch (Exception ignored) {}
+                        Api.post("/send", body, (j2, e2) -> {
+                            if (e2 != null || j2 == null || !Api.ok(j2)) {
+                                ToastCompat.show(this, "分享失败");
+                                return;
+                            }
+                            ToastCompat.show(this, "已分享给 " + names.get(which));
+                        });
+                    })
+                    .setNegativeButton("取消", null)
+                    .show();
+        });
+    }
+
+    private void clearHistory() {
+        new android.app.AlertDialog.Builder(this)
+                .setTitle("清除全部聊天记录")
+                .setMessage("只清空本机记录，对方那边不受影响")
+                .setNegativeButton("取消", null)
+                .setPositiveButton("清除", (d, w) -> {
+                    MessageStore.save(peer, gid, new JSONArray());
+                    renderMessages();
+                    ToastCompat.show(this, "聊天记录已清除");
+                })
+                .show();
+    }
+
+    private void inviteFriend() {
+        Dialog d = new Dialog(this);
+        LinearLayout box = Ui.column(this);
+        box.setBackgroundColor(Ui.WHITE);
+        box.setPadding(0, Ui.dp(this, 10), 0, Ui.dp(this, 10));
+        TextView title = Ui.title(this, "邀请好友", 15);
+        title.setGravity(Gravity.CENTER); title.setPadding(0, 0, 0, Ui.dp(this, 8)); box.addView(title);
+        TextView tip = Ui.text(this, "加载好友…", 12, Ui.MUTED, false);
+        tip.setGravity(Gravity.CENTER); tip.setPadding(0, Ui.dp(this, 10), 0, Ui.dp(this, 10));
+        box.addView(tip);
+        d.setContentView(box);
+        Window w = d.getWindow();
+        if (w != null) {
+            w.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+            w.setGravity(Gravity.BOTTOM);
+            w.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        }
+        d.show();
+        Api.get("/friends", (json, error) -> {
+            box.removeView(tip);
+            if (json == null) {
+                box.addView(Ui.text(this, "好友列表加载失败", 13, Ui.MUTED, false));
+                return;
+            }
+            org.json.JSONArray arr = Api.arr(json, "friends");
+            if (arr.length() == 0) {
+                TextView empty = Ui.text(this, "还没有好友，先去加好友", 13, Ui.MUTED, false);
+                empty.setGravity(Gravity.CENTER); empty.setPadding(0, Ui.dp(this, 14), 0, Ui.dp(this, 14));
+                box.addView(empty);
+                return;
+            }
+            for (int i = 0; i < arr.length(); i++) {
+                final JSONObject u = arr.optJSONObject(i);
+                if (u == null) continue;
+                final int uid = u.optInt("id", 0);
+                final String uname = Remarks.get(this, uid, u.optString("name", "用户"));
+                TextView row = Ui.text(this, uname, 14, Ui.INK, false);
+                row.setGravity(Gravity.CENTER);
+                row.setPadding(0, Ui.dp(this, 13), 0, Ui.dp(this, 13));
+                row.setBackground(Ui.ripple(Ui.WHITE, 0));
+                row.setOnClickListener(v -> {
+                    d.dismiss();
+                    ToastCompat.show(this, "正在邀请 " + uname + "…");
+                    JSONObject body = new JSONObject();
+                    try { body.put("gid", gid); body.put("uid", uid); } catch (Exception ignored) {}
+                    Api.post("/group_add", body, (j2, e2) -> {
+                        if (e2 != null || j2 == null || !Api.ok(j2)) {
+                            ToastCompat.show(ChatActivity.this, Api.error(j2, e2 != null ? e2 : "邀请失败"));
+                            return;
+                        }
+                        ToastCompat.show(ChatActivity.this, uname + " 已进群");
+                        GroupCache.clear(gid);
+                        GroupCache.prefetch(gid);
+                    });
+                });
+                box.addView(row, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+                box.addView(Ui.divider(this));
+            }
+        });
+    }
+
+    /** 顶栏放大镜：只搜本群聊天记录 */
+    private void openSearch() {
+        Intent it = new Intent(this, MsgSearchActivity.class);
+        it.putExtra("gid", gid);
+        startActivity(it);
+    }
+
     private void groupTools() {
         Dialog d = new Dialog(this);
         LinearLayout box = Ui.column(this);
@@ -1076,7 +2567,7 @@ public class ChatActivity extends Activity {
             String notice = Api.str(cached, "notice", "");
             if (!notice.isEmpty()) { App.prefs().edit().putString("notice_" + gid, notice).apply(); refreshNotice(); }
         }
-        String[] items = {"群公告置顶", "群投票", "群待办", "@接龙"};
+        String[] items = {"群资料", "修改群名称", "邀请好友进群", "群公告置顶", "群分享", "清空聊天记录"};
         for (String it : items) {
             TextView t = Ui.text(this, it, 14, Ui.INK, false);
             t.setGravity(Gravity.CENTER);
@@ -1084,11 +2575,16 @@ public class ChatActivity extends Activity {
             t.setBackground(Ui.ripple(Ui.WHITE, 0));
             t.setOnClickListener(v -> {
                 d.dismiss();
-                if (it.equals("群公告置顶")) editNotice();
-                else if (it.equals("群投票")) createPoll();
-                else if (it.equals("群待办")) createTodo();
-                else if (it.equals("@接龙")) createChain();
-                else sendPat();
+                if (it.equals("群成员") || it.equals("群资料")) {
+                    android.content.Intent gi = new android.content.Intent(this, GroupInfoActivity.class);
+                    gi.putExtra("gid", gid);
+                    startActivity(gi);
+                }
+                else if (it.equals("修改群名称")) renameGroup();
+                else if (it.equals("邀请好友进群")) inviteFriend();
+                else if (it.equals("群公告置顶")) editNotice();
+                else if (it.equals("群分享")) shareGroup();
+                else if (it.equals("清空聊天记录")) clearHistory();
             });
             box.addView(t, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
             box.addView(Ui.divider(this));

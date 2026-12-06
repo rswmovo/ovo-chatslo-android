@@ -5,6 +5,7 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.text.SimpleDateFormat;
+import java.util.Calendar;
 import java.util.Date;
 import java.util.Locale;
 
@@ -78,7 +79,19 @@ public final class MessageStore {
 
     public static String dayLabel(long ts) {
         if (ts <= 0) return "";
-        return new SimpleDateFormat("M月d日 HH:mm", Locale.getDefault()).format(new Date(ts * 1000));
+        Calendar now = Calendar.getInstance();
+        Calendar t = Calendar.getInstance();
+        t.setTimeInMillis(ts * 1000);
+        String hm = new SimpleDateFormat("HH:mm", Locale.getDefault()).format(t.getTime());
+        int a = now.get(Calendar.YEAR) * 1000 + now.get(Calendar.DAY_OF_YEAR);
+        int b = t.get(Calendar.YEAR) * 1000 + t.get(Calendar.DAY_OF_YEAR);
+        if (a == b) return hm;
+        if (a - b == 1) return "昨天 " + hm;
+        if (a - b > 1 && a - b < 7) {
+            String[] w = {"周日", "周一", "周二", "周三", "周四", "周五", "周六"};
+            return w[t.get(Calendar.DAY_OF_WEEK) - 1] + " " + hm;
+        }
+        return new SimpleDateFormat("M月d日 HH:mm", Locale.getDefault()).format(t.getTime());
     }
 
     public static void seedIfNeeded() {

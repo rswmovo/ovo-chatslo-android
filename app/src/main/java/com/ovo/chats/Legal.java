@@ -122,10 +122,17 @@ public final class Legal {
         FrameLayout root = new FrameLayout(host);
         root.setBackgroundColor(Ui.CREAM);
 
-        LinearLayout col = new LinearLayout(host);
+        final LinearLayout col = new LinearLayout(host);
         col.setOrientation(LinearLayout.VERTICAL);
         col.setPadding(Ui.dp(host, 20), Ui.dp(host, 44), Ui.dp(host, 20), Ui.dp(host, 20));
         root.addView(col, new FrameLayout.LayoutParams(-1, -1));
+        /* 状态栏和导航栏都要让位，否则底部按钮点不到、列表也滑不动 */
+        col.setOnApplyWindowInsetsListener((v, insets) -> {
+            int top = insets.getSystemWindowInsetTop();
+            int bottom = insets.getSystemWindowInsetBottom();
+            v.setPadding(Ui.dp(host, 20), Ui.dp(host, 24) + top, Ui.dp(host, 20), Ui.dp(host, 16) + bottom);
+            return insets;
+        });
 
         col.addView(Ui.title(host, "用户守则与隐私政策", 20));
         TextView sub = Ui.text(host, "请完整阅读以下条款", 12, Ui.MUTED, false);
@@ -141,7 +148,9 @@ public final class Legal {
         body.setLineSpacing(Ui.dp(host, 3.5f), 1f);
         body.setBackground(Ui.shape(Ui.SOFT, Ui.dp(host, 16)));
         body.setPadding(Ui.dp(host, 14), Ui.dp(host, 14), Ui.dp(host, 14), Ui.dp(host, 18));
-        scroll.addView(body);
+        scroll.setFillViewport(true);
+        scroll.setClipToPadding(false);
+        scroll.addView(body, new android.widget.FrameLayout.LayoutParams(-1, -2));
 
         TextView back = Ui.pill(host, "返回", Ui.GREEN, Color.WHITE);
         LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(-1, Ui.dp(host, 48));

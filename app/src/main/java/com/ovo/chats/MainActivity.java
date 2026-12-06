@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.content.Intent;
 import android.graphics.Color;
 import android.os.Bundle;
+import android.view.WindowManager;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
@@ -116,11 +117,23 @@ public class MainActivity extends Activity {
 
     @Override protected void onResume() {
         super.onResume();
+        MessageService.appForeground = true;
+        MessageService.start(this);
+        getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE);
+        Notify.ensureChannel(this);
+        if (android.os.Build.VERSION.SDK_INT >= 33
+                && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 788);
+        }
         if (pages[1] instanceof FeedPage) ((FeedPage) pages[1]).onShow();
     }
 
     @Override protected void onPause() {
         super.onPause();
+        MessageService.appForeground = false;
+        if (App.prefs().getBoolean("ovo_privacy_blur", true)) {
+            getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+        }
         if (pages[1] instanceof FeedPage) ((FeedPage) pages[1]).onHide();
     }
 

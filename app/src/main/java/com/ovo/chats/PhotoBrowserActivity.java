@@ -33,7 +33,7 @@ public class PhotoBrowserActivity extends Activity {
         new Thread(() -> {
             Bitmap bmp = null;
             try {
-                String full = url.startsWith("http") ? url : "https://chatluo.rf.gd" + url;
+                String full = url.startsWith("http") ? url : "https://lloo.xo.je" + url;
                 HttpURLConnection c = (HttpURLConnection) new URL(full).openConnection();
                 c.setConnectTimeout(8000);
                 InputStream in = c.getInputStream();

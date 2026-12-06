@@ -53,10 +53,20 @@ public class LoginActivity extends Activity {
         gate.setBackgroundColor(Ui.CREAM);
         gate.setClickable(true);
 
-        LinearLayout col = new LinearLayout(this);
+        android.widget.ScrollView gateScroll = new android.widget.ScrollView(this);
+        gateScroll.setFillViewport(true);
+        gateScroll.setVerticalScrollBarEnabled(false);
+        gate.addView(gateScroll, new FrameLayout.LayoutParams(-1, -1));
+
+        final LinearLayout col = new LinearLayout(this);
         col.setOrientation(LinearLayout.VERTICAL);
-        col.setPadding(Ui.dp(this, 20), Ui.dp(this, 52), Ui.dp(this, 20), Ui.dp(this, 24));
-        gate.addView(col, new FrameLayout.LayoutParams(-1, -1));
+        col.setPadding(Ui.dp(this, 20), Ui.dp(this, 30), Ui.dp(this, 20), Ui.dp(this, 20));
+        gateScroll.addView(col, new android.widget.ScrollView.LayoutParams(-1, -2));
+        col.setOnApplyWindowInsetsListener((v, insets) -> {
+            v.setPadding(Ui.dp(LoginActivity.this, 20), Ui.dp(LoginActivity.this, 24) + insets.getSystemWindowInsetTop(),
+                    Ui.dp(LoginActivity.this, 20), Ui.dp(LoginActivity.this, 16) + insets.getSystemWindowInsetBottom());
+            return insets;
+        });
 
         col.addView(Ui.title(this, "用户守则与隐私政策", 20));
         TextView sub = Ui.text(this, "请阅读并同意以下条款后继续使用", 12, Ui.MUTED, false);
@@ -65,7 +75,7 @@ public class LoginActivity extends Activity {
         col.addView(sub, slp);
 
         android.widget.ScrollView scroll = new android.widget.ScrollView(this);
-        LinearLayout.LayoutParams scp = new LinearLayout.LayoutParams(-1, 0, 1f);
+        LinearLayout.LayoutParams scp = new LinearLayout.LayoutParams(-1, Ui.dp(this, 300));
         scp.topMargin = Ui.dp(this, 12);
         col.addView(scroll, scp);
         TextView body = Ui.text(this, Legal.fullText(), 12.5f, Ui.INK, false);
@@ -126,114 +136,159 @@ public class LoginActivity extends Activity {
         host.addView(gate, new FrameLayout.LayoutParams(-1, -1));
     }
 
-    /* ---------- 登录页 ---------- */
+    /* ---------- 登录页（深色版，参考图风格） ---------- */
+    private static final int D_BG = 0xFF0E0E11;
+    private static final int D_CARD = 0xFF17171B;
+    private static final int D_FIELD = 0xFF232329;
+    private static final int D_TEXT = 0xFFFFFFFF;
+    private static final int D_SUB = 0xFF9A9AA2;
+    private static final int D_BLUE = 0xFF2F6BFF;
+    private static final int D_ON_BLUE = 0xFF0B0B0F;
+
+    private TextView segLogin, segRegister;
+    private View segIndicator;
+    private TextView primary;
+
     private void buildLogin(FrameLayout host) {
         Window w = getWindow();
-        w.setStatusBarColor(Color.TRANSPARENT);
-        w.setNavigationBarColor(Color.TRANSPARENT);
-        w.getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
+        w.setStatusBarColor(D_BG);
+        w.setNavigationBarColor(D_BG);
+        w.getDecorView().setSystemUiVisibility(0);
 
         if (!App.token.isEmpty() || App.guest) { openMain(); return; }
 
+        host.setBackgroundColor(D_BG);
+
+        android.widget.ScrollView scroll = new android.widget.ScrollView(this);
+        scroll.setFillViewport(true);
+        scroll.setVerticalScrollBarEnabled(false);
+        host.addView(scroll, new FrameLayout.LayoutParams(-1, -1));
+
         LinearLayout col = new LinearLayout(this);
         col.setOrientation(LinearLayout.VERTICAL);
-        final int baseTop = Ui.dp(this, 96);
-        col.setPadding(Ui.dp(this, 20), baseTop, Ui.dp(this, 20), Ui.dp(this, 20));
-        col.setOnApplyWindowInsetsListener((v, insets) -> {
-            int top = insets.getSystemWindowInsetTop();
-            v.setPadding(Ui.dp(this, 20), baseTop + top, Ui.dp(this, 20), Ui.dp(this, 20));
-            return insets;
-        });
-        host.addView(col, new FrameLayout.LayoutParams(-1, -1));
+        col.setPadding(Ui.dp(this, 22), Ui.dp(this, 56), Ui.dp(this, 22), Ui.dp(this, 28));
+        scroll.addView(col, new android.widget.ScrollView.LayoutParams(-1, -2));
 
-        LinearLayout head = Ui.row(this);
+        /* 应用图标：圆角方块 + 底部名字条 */
+        FrameLayout logoBox = new FrameLayout(this);
         ImageView logo = new ImageView(this);
         logo.setImageResource(R.drawable.logo);
-        logo.setBackground(Ui.shape(Ui.BUBBLE_ME, Ui.dp(this, 14)));
-        logo.setClipToOutline(true);
-        head.addView(logo, new LinearLayout.LayoutParams(Ui.dp(this, 56), Ui.dp(this, 56)));
-        LinearLayout nameBox = Ui.column(this);
-        LinearLayout.LayoutParams nlp = new LinearLayout.LayoutParams(-2, -2);
-        nlp.leftMargin = Ui.dp(this, 10);
-        head.addView(nameBox, nlp);
-        nameBox.addView(Ui.title(this, "ovo-chatslo", 22));
-        col.addView(head);
+        logo.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        logoBox.setBackground(Ui.shape(0xFF9FC2DE, Ui.dp(this, 30)));
+        logoBox.setClipToOutline(true);
+        logoBox.addView(logo, new FrameLayout.LayoutParams(-1, -1));
+        LinearLayout.LayoutParams logoLp = new LinearLayout.LayoutParams(Ui.dp(this, 104), Ui.dp(this, 104));
+        logoLp.gravity = Gravity.CENTER_HORIZONTAL;
+        col.addView(logoBox, logoLp);
 
-        TextView sub = Ui.text(this, "更方便、更安全的聊天", 13, Ui.MUTED, false);
+        TextView title = Ui.text(this, "ovo-chatslo", 32, D_TEXT, true);
+        title.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(-1, -2);
+        tlp.topMargin = Ui.dp(this, 18);
+        col.addView(title, tlp);
+
+        TextView sub = Ui.text(this, "原生客户端 · 端到端加密", 14, D_SUB, false);
+        sub.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(-1, -2);
-        slp.topMargin = Ui.dp(this, 14);
+        slp.topMargin = Ui.dp(this, 8);
         col.addView(sub, slp);
 
-        nameField = field("账号");
-        LinearLayout.LayoutParams flp = new LinearLayout.LayoutParams(-1, Ui.dp(this, 52));
-        flp.topMargin = Ui.dp(this, 28);
-        col.addView(nameField, flp);
+        /* 表单卡片 */
+        LinearLayout card = Ui.column(this);
+        card.setBackground(Ui.shape(D_CARD, Ui.dp(this, 28)));
+        card.setPadding(Ui.dp(this, 16), Ui.dp(this, 16), Ui.dp(this, 16), Ui.dp(this, 18));
+        LinearLayout.LayoutParams cardLp = new LinearLayout.LayoutParams(-1, -2);
+        cardLp.topMargin = Ui.dp(this, 22);
+        col.addView(card, cardLp);
 
-        passField = field("密码");
-        passField.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
-        LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(-1, Ui.dp(this, 52));
-        plp.topMargin = Ui.dp(this, 12);
-        col.addView(passField, plp);
+        card.addView(fieldLabel("账号"));
+        nameField = field("账号 ID 或邮箱", false);
+        FrameLayout nBox = inputBox(true, nameField);
+        LinearLayout.LayoutParams nfp = new LinearLayout.LayoutParams(-1, Ui.dp(this, 56));
+        nfp.topMargin = Ui.dp(this, 8);
+        card.addView(nBox, nfp);
 
-        final TextView primary = Ui.pill(this, "登录", Ui.BUBBLE_ME, Ui.GREEN_DARK);
-        LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(-1, Ui.dp(this, 52));
-        blp.topMargin = Ui.dp(this, 20);
-        col.addView(primary, blp);
-        primary.setOnClickListener(v -> submit());
+        TextView passLabel = fieldLabel("密码");
+        LinearLayout.LayoutParams plp0 = new LinearLayout.LayoutParams(-2, -2);
+        plp0.topMargin = Ui.dp(this, 14);
+        card.addView(passLabel, plp0);
+        passField = field("密码", true);
+        FrameLayout pBox = inputBox(false, passField);
+        LinearLayout.LayoutParams pfp = new LinearLayout.LayoutParams(-1, Ui.dp(this, 56));
+        pfp.topMargin = Ui.dp(this, 8);
+        card.addView(pBox, pfp);
 
+        /* 协议 */
         LinearLayout legalRow = Ui.row(this);
+        legalRow.setGravity(Gravity.CENTER_VERTICAL);
         LinearLayout.LayoutParams lrl = new LinearLayout.LayoutParams(-1, -2);
         lrl.topMargin = Ui.dp(this, 16);
         col.addView(legalRow, lrl);
 
-        checkBox = Ui.text(this, "", 13, Color.WHITE, true);
+        checkBox = Ui.text(this, "", 11, Color.WHITE, true);
         checkBox.setGravity(Gravity.CENTER);
-        checkBox.setBackground(Ui.shape(Ui.SOFT, Ui.dp(this, 6)));
-        legalRow.addView(checkBox, new LinearLayout.LayoutParams(Ui.dp(this, 24), Ui.dp(this, 24)));
+        checkBox.setBackground(Ui.shape(0xFF232329, Ui.dp(this, 6)));
+        legalRow.addView(checkBox, new LinearLayout.LayoutParams(Ui.dp(this, 22), Ui.dp(this, 22)));
 
-        TextView lbl = Ui.text(this, " 我已阅读并同意《用户守则》和《隐私政策》", 11.5f, Ui.INK, false);
+        TextView lbl = Ui.text(this, " 我已阅读并同意《用户守则》和《隐私政策》", 11.5f, D_SUB, false);
         legalRow.addView(lbl, new LinearLayout.LayoutParams(0, -2, 1f));
 
-        TextView look = Ui.text(this, "查看", 11.5f, Ui.GREEN, true);
+        TextView look = Ui.text(this, "查看", 11.5f, D_BLUE, true);
         look.setPadding(Ui.dp(this, 10), 0, 0, 0);
         legalRow.addView(look);
 
         View.OnClickListener toggle = v -> {
             checked = !checked;
-            checkBox.setText(checked ? MIcon.glyph("checkmark") : "");checkBox.setTypeface(MIcon.typeface(this));
-            checkBox.setBackground(Ui.shape(checked ? Ui.GREEN : Ui.SOFT, Ui.dp(LoginActivity.this, 6)));
+            checkBox.setText(checked ? MIcon.glyph("checkmark") : "");
+            checkBox.setTypeface(MIcon.typeface(this));
+            checkBox.setBackground(Ui.shape(checked ? D_BLUE : 0xFF232329, Ui.dp(LoginActivity.this, 6)));
         };
         checkBox.setOnClickListener(toggle);
         lbl.setOnClickListener(toggle);
         look.setOnClickListener(v -> startActivity(new Intent(this, LegalActivity.class)));
 
-        switchMode = Ui.text(this, "还没有账号？去注册", 14, Ui.MUTED, false);
-        switchMode.setGravity(Gravity.CENTER);
-        switchMode.setBackground(Ui.ripple(Ui.SOFT, Ui.dp(this, 22)));
-        LinearLayout.LayoutParams smp = new LinearLayout.LayoutParams(-1, Ui.dp(this, 44));
-        smp.topMargin = Ui.dp(this, 12);
-        col.addView(switchMode, smp);
-        switchMode.setOnClickListener(v -> {
-            register = !register;
-            primary.setText(register ? "注册并登录" : "登录");
-            switchMode.setText(register ? "已有账号？去登录" : "还没有账号？去注册");
-            status.setText("");
-        });
+        /* 主按钮 */
+        primary = Ui.text(this, "→  登录", 17, D_ON_BLUE, true);
+        primary.setGravity(Gravity.CENTER);
+        primary.setBackground(Ui.ripple(D_BLUE, Ui.dp(this, 30)));
+        LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(-1, Ui.dp(this, 60));
+        blp.topMargin = Ui.dp(this, 22);
+        col.addView(primary, blp);
+        primary.setOnClickListener(v -> submit());
 
-        status = Ui.text(this, "", 12, Ui.MUTED, false);
+        LinearLayout links = Ui.row(this);
+        links.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams lklp = new LinearLayout.LayoutParams(-1, -2);
+        lklp.topMargin = Ui.dp(this, 14);
+        col.addView(links, lklp);
+
+        TextView reg = Ui.text(this, "注册新账号", 13, D_BLUE, true);
+        reg.setGravity(Gravity.CENTER);
+        reg.setPadding(Ui.dp(this, 10), Ui.dp(this, 8), Ui.dp(this, 10), Ui.dp(this, 8));
+        reg.setOnClickListener(v -> startActivity(new Intent(this, RegisterActivity.class)));
+        links.addView(reg);
+
+        TextView dotSep = Ui.text(this, "·", 13, D_SUB, false);
+        links.addView(dotSep);
+
+        TextView lost = Ui.text(this, "账号丢失？重置密码", 13, D_SUB, false);
+        lost.setGravity(Gravity.CENTER);
+        lost.setPadding(Ui.dp(this, 10), Ui.dp(this, 8), Ui.dp(this, 10), Ui.dp(this, 8));
+        lost.setOnClickListener(v -> startActivity(new Intent(this, ForgotActivity.class)));
+        links.addView(lost);
+
+        status = Ui.text(this, "", 12, D_SUB, false);
         status.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams stp = new LinearLayout.LayoutParams(-1, -2);
-        stp.topMargin = Ui.dp(this, 14);
+        stp.topMargin = Ui.dp(this, 12);
         col.addView(status, stp);
 
-        TextView guest = Ui.text(this, "游客模式", 14, Ui.INK, true);
+        TextView guest = Ui.text(this, "游客模式", 13, D_SUB, false);
         guest.setGravity(Gravity.CENTER);
-        guest.setBackground(Ui.ripple(Ui.SOFT, Ui.dp(this, 16)));
-        FrameLayout.LayoutParams glp = new FrameLayout.LayoutParams(Ui.dp(this, 96), Ui.dp(this, 34));
-        glp.gravity = Gravity.TOP | Gravity.RIGHT;
-        glp.topMargin = Ui.dp(this, 48);
-        glp.rightMargin = Ui.dp(this, 20);
-        host.addView(guest, glp);
+        guest.setBackground(Ui.ripple(0xFF1B1B21, Ui.dp(this, 18)));
+        LinearLayout.LayoutParams glp = new LinearLayout.LayoutParams(-1, Ui.dp(this, 42));
+        glp.topMargin = Ui.dp(this, 6);
+        col.addView(guest, glp);
         guest.setOnClickListener(v -> {
             if (!checked) { warn(); return; }
             App.enterGuest();
@@ -241,23 +296,71 @@ public class LoginActivity extends Activity {
         });
     }
 
-    private EditText field(String hint) {
+    private TextView segText(String label) {
+        TextView t = Ui.text(this, label, 15, D_SUB, true);
+        t.setGravity(Gravity.CENTER);
+        return t;
+    }
+
+    private TextView fieldLabel(String label) {
+        TextView t = Ui.text(this, label, 13.5f, D_TEXT, false);
+        return t;
+    }
+
+    private EditText field(String hint, boolean password) {
         EditText e = new EditText(this);
         e.setHint(hint);
-        e.setHintTextColor(Ui.MUTED);
-        e.setTextColor(Ui.INK);
-        e.setTextSize(16);
+        e.setHintTextColor(0xFF6E6E78);
+        e.setTextColor(D_TEXT);
+        e.setTextSize(15);
         e.setSingleLine(true);
         e.setTypeface(Typeface.create("sans-serif", Typeface.NORMAL));
-        e.setBackground(Ui.shape(0xFFE8E4F3, Ui.dp(this, 14)));
-        e.setPadding(Ui.dp(this, 14), 0, Ui.dp(this, 14), 0);
+        e.setBackground(null);
+        e.setPadding(0, 0, Ui.dp(this, 14), 0);
+        if (password) e.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
         return e;
+    }
+
+    /** 输入框外壳：深色圆角框 + 左侧线条图标 + 输入框 */
+    private FrameLayout inputBox(boolean atIcon, EditText field) {
+        FrameLayout box = new FrameLayout(this);
+        box.setBackground(Ui.shape(D_FIELD, Ui.dp(this, 20)));
+        LineBadge iconView = new LineBadge(this, atIcon);
+        FrameLayout.LayoutParams ilp = new FrameLayout.LayoutParams(Ui.dp(this, 46), -1, Gravity.START);
+        box.addView(iconView, ilp);
+        FrameLayout.LayoutParams flp = new FrameLayout.LayoutParams(-1, -1);
+        flp.leftMargin = Ui.dp(this, 46);
+        box.addView(field, flp);
+        return box;
+    }
+
+    private void setMode(boolean reg) {
+        register = reg;
+        try {
+            if (primary != null) primary.setText(reg ? "→  注册" : "→  登录");
+            if (segLogin != null) segLogin.setTextColor(reg ? D_SUB : D_TEXT);
+            if (segRegister != null) segRegister.setTextColor(reg ? D_TEXT : D_SUB);
+            moveIndicator(reg);
+            if (status != null) status.setText("");
+        } catch (Throwable ignored) {}
+    }
+
+    private void moveIndicator(boolean right) {
+        if (segIndicator == null || segIndicator.getParent() == null) return;
+        View parent = (View) segIndicator.getParent();
+        int wSeg = parent.getWidth();
+        if (wSeg <= 0) return;
+        int half = (wSeg - Ui.dp(this, 8)) / 2;
+        FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) segIndicator.getLayoutParams();
+        lp.width = half;
+        lp.leftMargin = Ui.dp(this, 4) + (right ? half : 0);
+        segIndicator.setLayoutParams(lp);
     }
 
     private void warn() {
         checked = false;
         checkBox.setText("");
-        checkBox.setBackground(Ui.shape(Ui.SOFT, Ui.dp(this, 6)));
+        checkBox.setBackground(Ui.shape(0xFF232329, Ui.dp(this, 6)));
         status.setText("请先勾选并同意《用户守则》和《隐私政策》");
         checkBox.animate().translationX(8).setDuration(60).withEndAction(() ->
                 checkBox.animate().translationX(-8).setDuration(60).withEndAction(() ->
@@ -265,18 +368,22 @@ public class LoginActivity extends Activity {
     }
 
     private void submit() {
+        try { submitInner(); } catch (Throwable t) { busy = false; if (status != null) status.setText("出错了，请重试"); }
+    }
+
+    private void submitInner() {
         if (busy) return;
         if (!checked) { warn(); return; }
         String name = nameField.getText().toString().trim();
         String pass = passField.getText().toString();
-        if (name.length() < 2) { status.setText("账号至少 2 个字"); return; }
+        if (name.length() < 2) { status.setText("请输入账号 ID 或邮箱"); return; }
         if (pass.length() < 3) { status.setText("密码至少 3 位"); return; }
         busy = true;
-        status.setText(register ? "正在注册…" : "正在登录…");
+        status.setText("正在登录…");
         try {
             JSONObject body = new JSONObject();
-            body.put("name", name).put("password", pass);
-            Api.post(register ? "/register" : "/login", body, (json, error) -> {
+            body.put("account", name).put("password", pass);
+            Api.post("/login", body, (json, error) -> {
                 busy = false;
                 if (error != null) { status.setText("网络错误：" + error); return; }
                 if (!Api.ok(json)) {
@@ -301,5 +408,35 @@ public class LoginActivity extends Activity {
     private void openMain() {
         startActivity(new Intent(this, MainActivity.class));
         finish();
+    }
+
+    /** 线条风 @ 与锁，跟参考图一致，不用系统字符凑 */
+    static class LineBadge extends View {
+        private final android.graphics.Paint paint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        private final boolean atIcon;
+        LineBadge(android.content.Context c, boolean at) {
+            super(c);
+            atIcon = at;
+            paint.setStyle(android.graphics.Paint.Style.STROKE);
+            paint.setStrokeWidth(Ui.dp(c, 1.6f));
+            paint.setStrokeCap(android.graphics.Paint.Cap.ROUND);
+            paint.setColor(0xFF9A9AA2);
+        }
+        @Override protected void onDraw(android.graphics.Canvas canvas) {
+            super.onDraw(canvas);
+            float cx = getWidth() / 2f, cy = getHeight() / 2f;
+            float r = Ui.dp(getContext(), 7);
+            if (atIcon) {
+                android.graphics.RectF oval = new android.graphics.RectF(cx - r, cy - r, cx + r, cy + r);
+                canvas.drawArc(oval, -50, 330, false, paint);
+                canvas.drawCircle(cx, cy, r * 0.34f, paint);
+                canvas.drawLine(cx + r * 0.05f, cy + r * 0.34f, cx + r * 0.05f, cy + r, paint);
+            } else {
+                android.graphics.RectF body = new android.graphics.RectF(cx - r, cy - r * 0.15f, cx + r, cy + r);
+                canvas.drawRoundRect(body, Ui.dp(getContext(), 2.4f), Ui.dp(getContext(), 2.4f), paint);
+                android.graphics.RectF arc = new android.graphics.RectF(cx - r * 0.62f, cy - r, cx + r * 0.62f, cy + r * 0.55f);
+                canvas.drawArc(arc, 180, 180, false, paint);
+            }
+        }
     }
 }

@@ -22,7 +22,9 @@ import java.util.concurrent.Executors;
 public final class Api {
     public interface Callback { void onResult(JSONObject json, String error); }
     private static final String[] BASES = {Config.API_BASE, Config.ORIGIN + "/0.php"};
-    private static final ExecutorService POOL = Executors.newFixedThreadPool(4);
+    /* 发送要抢线程：池子放大，长轮询单独一组，别把发消息堵在排队里 */
+    private static final ExecutorService POOL = Executors.newFixedThreadPool(8);
+    private static final ExecutorService STREAM_POOL = Executors.newFixedThreadPool(2);
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
     public static final String CLIENT_KEY = Config.CLIENT_KEY;
 
@@ -45,7 +47,7 @@ public final class Api {
                     conn = (HttpURLConnection) url.openConnection();
                     conn.setRequestMethod(method);
                     conn.setConnectTimeout(12000);
-                    conn.setReadTimeout(path.contains("/vacc") ? 30000 : 15000);
+                    conn.setReadTimeout(40000);
                     conn.setRequestProperty("Accept", "application/json");
                     conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Mobile Safari/537.36");
                     conn.setRequestProperty("Referer", Config.ORIGIN + "/");
@@ -188,7 +190,7 @@ public final class Api {
     /** 消息长轮询：/stream?mode=poll&fast=1&cursor=N，读超时压到 12 秒 */
     public static void stream(final String cursor, final Callback cb) {
         if (App.guest) { MAIN.post(() -> cb.onResult(null, "guest")); return; }
-        POOL.execute(() -> {
+        STREAM_POOL.execute(() -> {
             String lastError = "网络连接失败";
             for (String base : BASES) {
                 HttpURLConnection conn = null;

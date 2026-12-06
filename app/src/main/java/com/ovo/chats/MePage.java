@@ -58,6 +58,15 @@ public class MePage extends FrameLayout {
         col.addView(coinRow);
         coinBar = new CoinBarView(c);
         coinBar.setOnClickListener(v -> c.startActivity(new Intent(c, CheckinActivity.class)));
+        if (App.coinsCache >= 0) {
+            coinBar.setInfinite(App.coinsInfinite || App.myId() == 1);
+            coinBar.setCoins(App.coinsCache);
+        }
+        App.coinListener = () -> {
+            if (coinBar == null) return;
+            coinBar.setInfinite(App.coinsInfinite || App.myId() == 1);
+            coinBar.setCoins(App.coinsCache);
+        };
         coinRow.addView(coinBar, new LinearLayout.LayoutParams(-1, Ui.dp(c, 34)));
 
         ScrollView scroll = new ScrollView(c);
@@ -115,7 +124,6 @@ public class MePage extends FrameLayout {
         menuBox.addView(row("play", "我的视频号", "主页、作品、关注", VaccHomeActivity.class));
         menuBox.addView(row("share", "发布动态 / 视频", "发一条动态或视频", PostActivity.class));
         menuBox.addView(row("person", "好友", "好友与新的好友请求", FriendsActivity.class));
-        menuBox.addView(row("emoji", "表情商店", "浏览、下载表情", StickerStoreActivity.class));
 
         menuBox.addView(section("互动"));
         menuBox.addView(row("bell", "消息", "点赞与评论提醒", NotifActivity.class));
@@ -132,6 +140,7 @@ public class MePage extends FrameLayout {
 
         menuBox.addView(section("安全与关于"));
         menuBox.addView(row("lock", "修改密码", "账号安全", ChangePasswordActivity.class));
+        menuBox.addView(emailRow(c));
         menuBox.addView(row("search", "搜索", "找人、找帖子", SearchActivity.class));
         menuBox.addView(row("info", "关于", "版本信息与官方群", AboutActivity.class));
         menuBox.addView(row("heart", "贡献者", "项目贡献名单", ContributorsActivity.class));
@@ -160,6 +169,37 @@ public class MePage extends FrameLayout {
         TextView t = Ui.text(getContext(), s, 12, Ui.MUTED, false);
         t.setPadding(Ui.dp(getContext(), 6), Ui.dp(getContext(), 14), 0, Ui.dp(getContext(), 6));
         return t;
+    }
+
+    /** 绑定邮箱：老用户补绑，之后能收验证码找回账号 */
+    private View emailRow(Context c) {
+        LinearLayout r = Ui.row(c);
+        r.setBackground(Ui.shape(Ui.SOFT, Ui.dp(c, 16)));
+        r.setPadding(Ui.dp(c, 14), Ui.dp(c, 12), Ui.dp(c, 14), Ui.dp(c, 12));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+        lp.bottomMargin = Ui.dp(c, 8);
+        r.setLayoutParams(lp);
+        LinearLayout iconBox = Ui.row(c);
+        iconBox.setGravity(Gravity.CENTER);
+        iconBox.setBackground(Ui.shape(0xFFFFFFFF, Ui.dp(c, 10)));
+        LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(Ui.dp(c, 30), Ui.dp(c, 30));
+        LinearLayout.LayoutParams mlp0 = new LinearLayout.LayoutParams(Ui.dp(c, 11), Ui.dp(c, 4));
+        iconBox.addView(MIcon.make(c, "info.circle", 18, Ui.GREEN_DARK), ilp);
+        r.addView(iconBox);
+        LinearLayout mid = Ui.column(c);
+        LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(0, -2, 1f);
+        mlp.leftMargin = Ui.dp(c, 11);
+        mid.addView(Ui.text(c, "绑定邮箱", 14, Ui.INK, true));
+        final TextView sub = Ui.text(c, "未绑定 · 用于找回账号", 11.5f, Ui.MUTED, false);
+        mid.addView(sub);
+        r.addView(mid, mlp);
+        r.setOnClickListener(v -> c.startActivity(new android.content.Intent(c, BindEmailActivity.class)));
+        Api.get("/email_my", (json, error) -> {
+            if (json == null) return;
+            String mail = json.optString("email", "");
+            sub.setText(mail.isEmpty() ? "未绑定 · 用于找回账号" : "已绑定 " + mail);
+        });
+        return r;
     }
 
     private View row(String icon, String title, String sub, Class<?> cls) {
@@ -206,10 +246,7 @@ public class MePage extends FrameLayout {
         if (App.myId() <= 0) return;
         Api.get("/coin_my", (json, error) -> {
             if (json == null) return;
-            if (coinBar != null) {
-                coinBar.setInfinite(json.optBoolean("infinite", false) || App.myId() == 1);
-                coinBar.setCoins(json.optInt("coins", 0));
-            }
+            App.setCoins(json.optInt("coins", 0), json.optBoolean("infinite", false) || App.myId() == 1);
         });
         Api.get("/videos_of?id=" + App.myId(), (json, error) -> {
             if (json == null) return;

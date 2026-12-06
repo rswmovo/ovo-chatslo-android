@@ -1,15 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.ovo.chats"
-    android:versionCode="45"
-    android:versionName="2.4.22">
+    android:versionCode="68"
+    android:versionName="2.4.45">
 
     <uses-sdk android:minSdkVersion="23" android:targetSdkVersion="34" />
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.USE_BIOMETRIC" />
+    <uses-permission android:name="android.permission.USE_FINGERPRINT" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.VIBRATE" />
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
     <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
@@ -52,6 +58,13 @@
         <activity android:name=".MomentsActivity" android:exported="false"
             android:windowSoftInputMode="adjustResize" />
         <activity android:name=".LegalActivity" android:exported="false" />
+        <activity android:name=".RegisterActivity" android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+        <activity android:name=".ForgotActivity" android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+        <activity android:name=".BindEmailActivity" android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+        <activity android:name=".GroupInfoActivity" android:exported="false" />
         <activity android:name=".PostActivity" android:exported="false"
             android:windowSoftInputMode="adjustResize" />
         <activity android:name=".ProfileActivity" android:exported="false" />
@@ -97,5 +110,13 @@
         <activity android:name=".VideoPlayerActivity" android:exported="false"
             android:configChanges="orientation|screenSize|keyboardHidden"
             android:screenOrientation="unspecified" />
+        <service android:name=".MessageService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+        <receiver android:name=".ReplyReceiver" android:exported="false">
+            <intent-filter>
+                <action android:name="com.ovo.chats.REPLY" />
+            </intent-filter>
+        </receiver>
     </application>
 </manifest>

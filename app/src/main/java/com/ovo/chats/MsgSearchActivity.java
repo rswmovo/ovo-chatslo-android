@@ -24,6 +24,7 @@ public class MsgSearchActivity extends Activity {
     private LinearLayout results;
     private EditText input;
     private final HashMap<Integer, String> names = new HashMap<>();
+    private int onlyGid = 0;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -42,7 +43,9 @@ public class MsgSearchActivity extends Activity {
         back.setGravity(Gravity.CENTER);
         head.addView(back, new LinearLayout.LayoutParams(Ui.dp(this, 36), Ui.dp(this, 36)));
         back.setOnClickListener(v -> finish());
-        head.addView(Ui.title(this, "搜索聊天记录", 18), new LinearLayout.LayoutParams(0, -2, 1f));
+        onlyGid = getIntent().getIntExtra("gid", 0);
+        head.addView(Ui.title(this, onlyGid > 0 ? "搜索群聊天记录" : "搜索聊天记录", 18),
+                new LinearLayout.LayoutParams(0, -2, 1f));
 
         input = Ui.field(this, "输入关键词");
         LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(-1, Ui.dp(this, 44));
@@ -85,6 +88,7 @@ public class MsgSearchActivity extends Activity {
         for (String key : App.prefs().getAll().keySet()) {
             if (!key.startsWith("msgs_")) continue;
             String conv = key.substring(5);
+            if (onlyGid > 0 && !conv.equals("g" + onlyGid)) continue;
             JSONArray list;
             try { list = new JSONArray(App.prefs().getString(key, "[]")); } catch (Exception e) { continue; }
             for (int i = list.length() - 1; i >= 0 && shown < 200; i--) {

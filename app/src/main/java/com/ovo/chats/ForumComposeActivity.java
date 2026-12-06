@@ -63,6 +63,8 @@ public class ForumComposeActivity extends Activity {
         head.addView(submit, new LinearLayout.LayoutParams(0, Ui.dp(this, 34), 1f));
         submit.setOnClickListener(v -> publish());
 
+
+
         ScrollView scroll = new ScrollView(this);
         col.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1f));
         LinearLayout box = Ui.column(this);
@@ -79,6 +81,9 @@ public class ForumComposeActivity extends Activity {
         body.setBackground(Ui.shape(Ui.SOFT, Ui.dp(this, 16)));
         body.setPadding(Ui.dp(this, 14), Ui.dp(this, 14), Ui.dp(this, 14), Ui.dp(this, 14));
         box.addView(body, new LinearLayout.LayoutParams(-1, -2));
+        String savedDraft = getSharedPreferences("ovo_drafts", MODE_PRIVATE).getString("forum_draft", "");
+        if (!savedDraft.isEmpty()) { body.setText(savedDraft); body.setSelection(savedDraft.length()); ToastCompat.show(this, "已恢复上次的草稿"); }
+        /* 草稿：恢复上次没发完的内容 */
 
         grid = Ui.row(this);
         grid.setOrientation(LinearLayout.HORIZONTAL);
@@ -152,6 +157,16 @@ public class ForumComposeActivity extends Activity {
             if (picks.size() < MAX_IMAGES) picks.add(data.getData());
         }
         refreshGrid();
+    }
+
+    @Override protected void onPause() {
+        if (body != null) {
+            String text = body.getText() == null ? "" : body.getText().toString();
+            android.content.SharedPreferences sp = getSharedPreferences("ovo_drafts", MODE_PRIVATE);
+            if (text.trim().isEmpty()) sp.edit().remove("forum_draft").apply();
+            else sp.edit().putString("forum_draft", text).apply();
+        }
+        super.onPause();
     }
 
     private void publish() {

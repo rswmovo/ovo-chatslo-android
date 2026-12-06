@@ -11,6 +11,10 @@ public class App extends Application {
     public static String token = "";
     public static JSONObject user = new JSONObject();
     public static boolean guest = false;
+    /** 硬币余额缓存：-1 表示还没拿到，避免每次开投币面板都等网络 */
+    public static int coinsCache = -1;
+    public static boolean coinsInfinite = false;
+    public static Runnable coinListener = null;
 
     @Override public void onCreate() {
         super.onCreate();
@@ -29,6 +33,13 @@ public class App extends Application {
     /** 启动后静默检查更新，由 MainActivity 调用 */
     public static void maybeAutoUpdate(Activity act) {
         try { Update.checkQuiet(act); } catch (Exception ignored) {}
+    }
+
+    public static void setCoins(int coins, boolean infinite) {
+        coinsCache = coins;
+        coinsInfinite = infinite;
+        Runnable r = coinListener;
+        if (r != null) r.run();
     }
 
     public static App get() { return instance; }
