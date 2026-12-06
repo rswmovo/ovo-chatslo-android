@@ -17,6 +17,9 @@ import android.os.Handler;
 import android.os.Looper;
 import android.provider.OpenableColumns;
 import android.text.Editable;
+import android.text.Layout;
+import android.text.StaticLayout;
+import android.text.TextPaint;
 import android.text.InputType;
 import android.text.TextWatcher;
 import android.view.Gravity;
@@ -860,9 +863,29 @@ public class ChatActivity extends Activity {
             bubble.addView(body);
         } else {
             TextView body = Ui.text(this, m.optString("content", ""), 15, Ui.INK, false);
-            body.setMaxWidth(Math.min(Ui.dp(this, 280), getResources().getDisplayMetrics().widthPixels - Ui.dp(this, 112)));
+            String text = m.optString("content", "");
+            int cap = Math.min(Ui.dp(this, 280), getResources().getDisplayMetrics().widthPixels - Ui.dp(this, 112));
+            if (cap < Ui.dp(this, 80)) cap = Ui.dp(this, 280);
+            body.setMaxWidth(cap);
             body.setTextIsSelectable(true);
-            applyMentionStyle(body, m.optString("content", ""));
+            applyMentionStyle(body, text);
+            /* 自己算宽度：靠 wrap_content 测量时容易被挤成每行两三个字的窄条 */
+            try {
+                if (!text.isEmpty()) {
+                    TextPaint tp = body.getPaint();
+                    StaticLayout sl = StaticLayout.Builder
+                            .obtain(text, 0, text.length(), tp, cap)
+                            .setAlignment(Layout.Alignment.ALIGN_NORMAL)
+                            .setLineSpacing(0f, 1f)
+                            .build();
+                    int need = 0;
+                    for (int i = 0; i < sl.getLineCount(); i++) {
+                        need = Math.max(need, (int) Math.ceil(sl.getLineWidth(i)));
+                    }
+                    need = Math.min(need, cap);
+                    body.setWidth(Math.max(need, Ui.dp(this, 24)));
+                }
+            } catch (Exception ignored) {}
             bubble.addView(body);
         }
 
@@ -895,7 +918,9 @@ public class ChatActivity extends Activity {
             receipt.setPadding(0, Ui.dp(this, 2), Ui.dp(this, 2), 0);
             col.addView(receipt);
         }
-        row.addView(col, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        /* col 要给足宽度，否则气泡内文本没有可换行的空间 */
+        col.setGravity(mine ? Gravity.END : Gravity.START);
+        row.addView(col, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         if (mine && showAvatar) {
             LinearLayout.LayoutParams alp = Ui.lp(Ui.dp(this, 34), Ui.dp(this, 34));
             alp.leftMargin = Ui.dp(this, 6);
