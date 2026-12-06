@@ -1047,19 +1047,36 @@ public class ChatActivity extends Activity {
         final float[] startX = new float[1];
         final float[] startY = new float[1];
         final boolean[] armed = new boolean[1];
+        final boolean[] sliding = new boolean[1];
+        /* 手势统一由 GestureDetector 接管：长按出菜单、点击播视频、横拖引用 */
+        final android.view.GestureDetector detector = new android.view.GestureDetector(this,
+                new android.view.GestureDetector.SimpleOnGestureListener() {
+            @Override public boolean onDown(android.view.MotionEvent e) { return true; }
+            @Override public void onLongPress(android.view.MotionEvent e) { messageMenu(m); }
+            @Override public boolean onSingleTapUp(android.view.MotionEvent e) {
+                if (type.equals("video")) { openVideo(m); return true; }
+                return false;
+            }
+        });
         bubble.setOnTouchListener((v, e) -> {
+            detector.onTouchEvent(e);
             switch (e.getActionMasked()) {
                 case android.view.MotionEvent.ACTION_DOWN:
                     startX[0] = e.getRawX();
                     startY[0] = e.getRawY();
                     armed[0] = false;
-                    return false;
+                    sliding[0] = false;
+                    return true;
                 case android.view.MotionEvent.ACTION_MOVE: {
                     float dx = e.getRawX() - startX[0];
                     float dy = e.getRawY() - startY[0];
-                    if (dx < 0 && Math.abs(dx) > Math.abs(dy) * 1.35f) {
+                    if (!sliding[0] && Math.abs(dx) > Ui.dp(this, 8) && Math.abs(dx) > Math.abs(dy) * 1.2f) {
+                        sliding[0] = true;
+                        /* 确认是横拖才拦住父级，否则竖向滚动照常 */
                         v.getParent().requestDisallowInterceptTouchEvent(true);
-                        float offset = Math.max(-Ui.dp(this, 82), dx);
+                    }
+                    if (sliding[0]) {
+                        float offset = Math.max(-Ui.dp(this, 82), Math.min(0, dx));
                         row.setTranslationX(offset);
                         armed[0] = offset < -Ui.dp(this, 42);
                         quoteHint.setText(armed[0] ? "❝ 松手引用" : "❝ 引用");
@@ -1069,22 +1086,24 @@ public class ChatActivity extends Activity {
                 }
                 case android.view.MotionEvent.ACTION_UP:
                 case android.view.MotionEvent.ACTION_CANCEL: {
-                    float dx = e.getRawX() - startX[0];
-                    float dy = e.getRawY() - startY[0];
-                    boolean fire = armed[0] && dx < 0 && Math.abs(dx) > Math.abs(dy);
-                    row.animate().translationX(0).setDuration(260).start();
-                    quoteHint.animate().alpha(0f).setDuration(200).start();
-                    if (fire) {
-                        v.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY);
-                        setQuote(m);
-                        input.requestFocus();
-                        android.view.inputmethod.InputMethodManager imm = (android.view.inputmethod.InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
-                        if (imm != null) imm.showSoftInput(input, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT);
+                    row.animate().translationX(0).setDuration(240).start();
+                    quoteHint.animate().alpha(0f).setDuration(180).start();
+                    if (sliding[0]) {
+                        boolean fire = armed[0] && e.getActionMasked() == android.view.MotionEvent.ACTION_UP;
+                        sliding[0] = false;
+                        if (fire) {
+                            v.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY);
+                            setQuote(m);
+                            input.requestFocus();
+                            android.view.inputmethod.InputMethodManager imm = (android.view.inputmethod.InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+                            if (imm != null) imm.showSoftInput(input, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT);
+                        }
+                        return true;
                     }
                     break;
                 }
             }
-            return false;
+            return true;
         });
         row.setOnLongClickListener(v -> { messageMenu(m); return true; });
         bubble.setOnLongClickListener(v -> { messageMenu(m); return true; });
