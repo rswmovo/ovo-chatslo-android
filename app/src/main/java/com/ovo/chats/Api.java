@@ -30,6 +30,12 @@ public final class Api {
 
     private Api() {}
 
+    /** 平台分享码：首次请求靠它换 cookie，之后一并带上最稳 */
+    public static String withShare(String url) {
+        if (url == null || url.isEmpty() || url.contains("sharecode=")) return url;
+        return url + (url.contains("?") ? "&" : "?") + "sharecode=" + Config.SHARE_CODE;
+    }
+
     public static void get(String path, Callback cb) { request("GET", path, null, cb); }
     public static void post(String path, JSONObject body, Callback cb) { request("POST", path, body == null ? new JSONObject() : body, cb); }
 
@@ -43,7 +49,7 @@ public final class Api {
             for (String base : BASES) {
                 HttpURLConnection conn = null;
                 try {
-                    URL url = new URL(base + path);
+                    URL url = new URL(withShare(base + path));
                     conn = (HttpURLConnection) url.openConnection();
                     conn.setRequestMethod(method);
                     conn.setConnectTimeout(12000);
@@ -148,7 +154,7 @@ public final class Api {
             String boundary = "OVO" + System.currentTimeMillis();
             HttpURLConnection conn = null;
             try {
-                URL url = new URL(BASES[0] + "/upload");
+                URL url = new URL(withShare(BASES[0] + "/upload"));
                 conn = (HttpURLConnection) url.openConnection();
                 conn.setRequestMethod("POST");
                 conn.setDoOutput(true);
@@ -195,7 +201,7 @@ public final class Api {
             for (String base : BASES) {
                 HttpURLConnection conn = null;
                 try {
-                    URL url = new URL(base + "/stream?mode=poll&fast=1&cursor=" + cursor);
+                    URL url = new URL(withShare(base + "/stream?mode=poll&fast=1&cursor=" + cursor));
                     conn = (HttpURLConnection) url.openConnection();
                     conn.setRequestMethod("GET");
                     conn.setConnectTimeout(8000);
@@ -244,7 +250,7 @@ public final class Api {
             boolean ok = false;
             HttpURLConnection conn = null;
             try {
-                conn = (HttpURLConnection) new URL(absoluteUrl).openConnection();
+                conn = (HttpURLConnection) new URL(withShare(absoluteUrl)).openConnection();
                 conn.setConnectTimeout(15000);
                 conn.setReadTimeout(60000);
                 conn.setRequestProperty("User-Agent", "Mozilla/5.0 (iPhone; CPU iPhone OS 16_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/16.0 Mobile/15E148 Safari/604.1");

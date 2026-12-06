@@ -1,8 +1,9 @@
 package com.ovo.chats;
 
 public final class Config {
-    public static final String API_BASE = "https://lloo.xo.je/0.php/api";
-    public static final String ORIGIN = "https://lloo.xo.je";
+    public static final String API_BASE = "https://a9dff57310a1c009a.app.workbuddy.host/api";
+    public static final String ORIGIN = "https://a9dff57310a1c009a.app.workbuddy.host";
+    public static final String SHARE_CODE = "2AADU6GCOD";
 
     /** 服务端返回的多半是相对路径，统一补成绝对地址 */
     public static String mediaUrl(String url) {
@@ -16,8 +17,8 @@ public final class Config {
         if (u.startsWith("/")) return ORIGIN + u;
         return ORIGIN + "/" + u;
     }
-    public static final String VERSION = "2.4.45";
-    public static final int VERSION_CODE = 68;
+    public static final String VERSION = "2.4.46";
+    public static final int VERSION_CODE = 69;
 
     public static final String CLIENT_KEY = "OVO-CLIENT-9f3a7c1e5b284d06a7c3e1f0b95d4821";
 

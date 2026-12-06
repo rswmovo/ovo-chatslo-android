@@ -69,7 +69,7 @@ public class SpeedTestActivity extends PageBase {
         new Thread(() -> {
             try {
                 java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(
-                        "https://lloo.xo.je/0.php/api/health").openConnection();
+                        Config.API_BASE + "/health").openConnection();
                 c.setConnectTimeout(8000);
                 java.io.InputStream in = c.getInputStream();
                 byte[] buf = new byte[4096];

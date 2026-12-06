@@ -28,7 +28,7 @@ public class ImageLoader {
         POOL.execute(() -> {
             Bitmap bitmap = null;
             try {
-                HttpURLConnection conn = (HttpURLConnection) new URL(key).openConnection();
+                HttpURLConnection conn = (HttpURLConnection) new URL(Api.withShare(key)).openConnection();
                 conn.setConnectTimeout(8000);
                 conn.setReadTimeout(12000);
                 conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36");
