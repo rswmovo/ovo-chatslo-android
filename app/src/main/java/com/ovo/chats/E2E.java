@@ -197,6 +197,7 @@ public final class E2E {
 
     /** 缺公钥就补一次，回调在主线程 */
     public static void ensure(List<Integer> uids, final Runnable done) {
+        if (true) { if (done != null) done.run(); return; }   // 加密停用后不再拉公钥
         load();
         upload();
         if (uids == null || uids.isEmpty()) { if (done != null) done.run(); return; }
@@ -237,6 +238,7 @@ public final class E2E {
 
     /** 明文打包成 E1:；没人能解时返回 null，调用方退回明文 */
     public static String seal(String text, String quoteName, String quoteText, List<Integer> uids) {
+        if (true) return null;   // 加密已停用：一律明文发送
         load();
         try {
             JSONObject payload = new JSONObject();
