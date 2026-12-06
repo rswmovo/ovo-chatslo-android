@@ -631,10 +631,12 @@ public class ChatActivity extends Activity {
             last.setTranslationY(Ui.dp(this, 10));
             last.animate().alpha(1f).translationY(0f).setDuration(200).start();
         }
-        if (stickBottom) { scroll.post(() -> scroll.fullScroll(View.FOCUS_DOWN)); }
+        if (stickBottom && !suppressScroll) { scroll.post(() -> scroll.fullScroll(View.FOCUS_DOWN)); }
     }
 
     private final java.util.Set<Integer> e2eAsked = new java.util.HashSet<>();
+    private final java.util.Set<String> expandedIds = new java.util.HashSet<>();
+    private boolean suppressScroll = false;
 
     /** 密文消息解成明文副本再画，不动本地存储 */
     private JSONObject e2eView(JSONObject m) {
@@ -683,11 +685,8 @@ public class ChatActivity extends Activity {
 
     private String foldText(String s) {
         if (s == null) return "";
-        int limit = Math.min(600, s.length());
-        int cut = s.lastIndexOf('\n', limit);
-        if (cut < 200) cut = limit;
-        String head = s.substring(0, cut).trim();
-        return head + "…";
+        int limit = Math.min(100, s.length());
+        return s.substring(0, limit).trim() + "…";
     }
 
     /** 引用字段兼容：对象、JSON 字符串、旧的“名字: 内容”纯文本 */
@@ -919,16 +918,19 @@ public class ChatActivity extends Activity {
             bubble.addView(body);
         } else {
             final String fullText = m.optString("content", "");
-            /* 超长文本先折叠，点开看全文；直接整段排版会把界面卡死 */
-            boolean longText = fullText.length() > 900 || countLines(fullText) > 24;
-            String text = longText ? foldText(fullText) : fullText;
+            String idRaw = m.optString("id", "");
+            final String mid = idRaw.isEmpty() ? ("h" + fullText.hashCode()) : idRaw;
+            /* 超过 100 字自动收起，点“展开”看全文；几千字的消息直接排版会把界面卡死 */
+            boolean longText = fullText.length() > 100;
+            boolean expanded = longText && expandedIds.contains(mid);
+            String text = (longText && !expanded) ? foldText(fullText) : fullText;
             TextView body = Ui.text(this, text, 15, Ui.INK, false);
             int cap = Math.min(Ui.dp(this, 280), getResources().getDisplayMetrics().widthPixels - Ui.dp(this, 112));
             if (cap < Ui.dp(this, 80)) cap = Ui.dp(this, 280);
             body.setMaxWidth(cap);
             body.setTextIsSelectable(true);
             applyMentionStyle(body, text);
-            if (longText) {
+            if (longText && !expanded) {
                 body.setTextIsSelectable(false);
             }
             /* 自己算宽度：靠 wrap_content 测量时容易被挤成每行两三个字的窄条 */
@@ -950,13 +952,15 @@ public class ChatActivity extends Activity {
             } catch (Exception ignored) {}
             bubble.addView(body);
             if (longText) {
-                TextView more = Ui.text(this, "查看全文 · 共 " + fullText.length() + " 字", 11.5f, Ui.GREEN_DARK, true);
+                TextView more = Ui.text(this, expanded ? "收起" : "展开", 11.5f, Ui.GREEN_DARK, true);
                 more.setPadding(0, Ui.dp(this, 6), 0, 0);
                 more.setOnClickListener(v -> {
-                    Intent it = new Intent(this, LongTextActivity.class);
-                    it.putExtra(LongTextActivity.EXTRA_TITLE, "消息全文");
-                    it.putExtra(LongTextActivity.EXTRA_TEXT, fullText);
-                    startActivity(it);
+                    if (expandedIds.contains(mid)) expandedIds.remove(mid); else expandedIds.add(mid);
+                    int keepY = scroll == null ? 0 : scroll.getScrollY();
+                    suppressScroll = true;
+                    renderMessages();
+                    if (scroll != null) scroll.post(() -> { scroll.scrollTo(0, keepY); suppressScroll = false; });
+                    else suppressScroll = false;
                 });
                 bubble.addView(more);
             }
