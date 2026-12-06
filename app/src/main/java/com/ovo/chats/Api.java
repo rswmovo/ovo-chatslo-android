@@ -33,6 +33,7 @@ public final class Api {
     /** 平台分享码：首次请求靠它换 cookie，之后一并带上最稳 */
     public static String withShare(String url) {
         if (url == null || url.isEmpty() || url.contains("sharecode=")) return url;
+        if (!url.startsWith(Config.ORIGIN)) return url;
         return url + (url.contains("?") ? "&" : "?") + "sharecode=" + Config.SHARE_CODE;
     }
 

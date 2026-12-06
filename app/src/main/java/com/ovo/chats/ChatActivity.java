@@ -181,7 +181,7 @@ public class ChatActivity extends Activity {
         scroll.setFillViewport(true);
         messageBox = Ui.column(this);
         messageBox.setPadding(Ui.dp(this, 14), Ui.dp(this, 12), Ui.dp(this, 14), Ui.dp(this, 12));
-        scroll.addView(messageBox);
+        scroll.addView(messageBox, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         root.addView(scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
 
         quoteBar = Ui.row(this);
@@ -572,7 +572,9 @@ public class ChatActivity extends Activity {
             }
             lastTs = ts;
             JSONObject prev = i > 0 ? list.optJSONObject(i - 1) : null;
-            messageBox.addView(messageRow(e2eView(m), list.length(), prev));
+            /* 不给 MATCH_PARENT 的话，wrap_content 的 row 会把长文本压成窄条 */
+            messageBox.addView(messageRow(e2eView(m), list.length(), prev),
+                    new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         }
         if (list.length() == 0) {
             TextView empty = Ui.text(this, "还没有消息，打个招呼吧", 12, Ui.MUTED, false);
@@ -1062,6 +1064,20 @@ public class ChatActivity extends Activity {
         t.setGravity(Gravity.CENTER);
         f.addView(t, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         final int uid = m.optBoolean("mine") ? App.myId() : m.optInt("from", 0);
+        String raw = m.optString("avatar", "");
+        if (raw.trim().isEmpty()) raw = Avatars.of(uid);
+        if (!raw.trim().isEmpty()) {
+            ImageView pic = new ImageView(this);
+            pic.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            pic.setOutlineProvider(new android.view.ViewOutlineProvider() {
+                @Override public void getOutline(android.view.View v, android.graphics.Outline o) {
+                    o.setOval(0, 0, v.getWidth(), v.getHeight());
+                }
+            });
+            pic.setClipToOutline(true);
+            f.addView(pic, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            ImageLoader.load(raw, pic);
+        }
         f.setOnClickListener(v -> showUserCard(uid, n));
         return f;
     }

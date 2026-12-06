@@ -10,6 +10,7 @@ public final class Config {
         if (url == null) return "";
         String u = url.trim();
         if (u.isEmpty()) return "";
+        if (u.contains("lloo.xo.je")) u = u.replace("lloo.xo.je", "a9dff57310a1c009a.app.workbuddy.host");
         if (u.startsWith("http://") || u.startsWith("https://")
                 || u.startsWith("content://") || u.startsWith("file:")
                 || u.startsWith("android.resource")) return u;
@@ -17,8 +18,8 @@ public final class Config {
         if (u.startsWith("/")) return ORIGIN + u;
         return ORIGIN + "/" + u;
     }
-    public static final String VERSION = "2.4.47";
-    public static final int VERSION_CODE = 70;
+    public static final String VERSION = "2.4.48";
+    public static final int VERSION_CODE = 71;
 
     public static final String CLIENT_KEY = "OVO-CLIENT-9f3a7c1e5b284d06a7c3e1f0b95d4821";
 
