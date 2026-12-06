@@ -281,6 +281,7 @@ public class ChatActivity extends Activity {
 
         setContentView(root);
         renderMessages();
+        syncHistory();
         markRead();
         if (gid > 0) {
             handler.post(this::pollTyping);
@@ -560,6 +561,45 @@ public class ChatActivity extends Activity {
     }
 
     // ---------- Messages ----------
+    /** 打开会话先问服务器要一份完整记录，和本地合并 */
+    private void syncHistory() {
+        if (App.guest || App.token.isEmpty()) return;
+        String q = gid > 0 ? ("/history?gid=" + gid + "&limit=400") : ("/history?to=" + peer + "&limit=400");
+        Api.get(q, (json, error) -> {
+            if (json == null) return;
+            JSONArray remote = json.optJSONArray("messages");
+            if (remote == null || remote.length() == 0) return;
+            JSONArray local = MessageStore.load(peer, gid);
+            java.util.LinkedHashMap<String, JSONObject> byId = new java.util.LinkedHashMap<>();
+            for (int i = 0; i < local.length(); i++) {
+                JSONObject m = local.optJSONObject(i);
+                if (m == null) continue;
+                byId.put(m.optString("id"), m);
+            }
+            boolean added = false;
+            for (int i = 0; i < remote.length(); i++) {
+                JSONObject m = remote.optJSONObject(i);
+                if (m == null) continue;
+                String id = m.optString("id");
+                if (id.isEmpty() || byId.containsKey(id)) continue;
+                try {
+                    m.put("mine", m.optInt("from", 0) == App.myId());
+                    String av = m.optString("from_avatar", "");
+                    if (!av.isEmpty()) m.put("avatar", av);
+                } catch (Exception ignored) {}
+                byId.put(id, m);
+                added = true;
+            }
+            if (!added) return;
+            java.util.List<JSONObject> all = new java.util.ArrayList<>(byId.values());
+            all.sort((a, b) -> Long.compare(a.optLong("ts", 0), b.optLong("ts", 0)));
+            JSONArray merged = new JSONArray();
+            for (JSONObject m : all) merged.put(m);
+            MessageStore.save(peer, gid, merged);
+            renderMessages();
+        });
+    }
+
     private void renderMessages() {
         messageBox.removeAllViews();
         JSONArray list = MessageStore.load(peer, gid);
