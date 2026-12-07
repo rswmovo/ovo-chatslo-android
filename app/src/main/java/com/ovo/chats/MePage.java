@@ -121,8 +121,7 @@ public class MePage extends FrameLayout {
 
         menuBox.addView(section("账号"));
         menuBox.addView(row("account", "我的资料", "昵称、头像、签名", ProfileEditActivity.class));
-        menuBox.addView(row("play", "我的视频号", "主页、作品、关注", VaccHomeActivity.class));
-        menuBox.addView(row("share", "发布动态 / 视频", "发一条动态或视频", PostActivity.class));
+        menuBox.addView(row("share", "发布动态", "发一条动态", PostActivity.class));
         menuBox.addView(row("person", "好友", "好友与新的好友请求", FriendsActivity.class));
 
         menuBox.addView(section("互动"));
@@ -130,7 +129,6 @@ public class MePage extends FrameLayout {
         menuBox.addView(row("check", "每日签到", "签到与排行榜", CheckinActivity.class));
         menuBox.addView(row("megaphone", "公告", "查看系统公告", AnnouncementActivity.class));
         menuBox.addView(row("block", "黑名单", "屏蔽与解除", BlockListActivity.class));
-        menuBox.addView(row("heart", "收藏的视频", "我收藏的作品", VaccFavActivity.class));
 
         menuBox.addView(section("外观与数据"));
         menuBox.addView(row("bottom", "界面美化", "底栏样式、主题、强调色", AppearanceActivity.class));

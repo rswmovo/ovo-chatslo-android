@@ -17,10 +17,10 @@ public class TabBarView extends View {
 
     public interface OnSelect { void onSelect(int index); }
 
-    private final String[] titles = {"聊天", "视频", "AI", "论坛", "我的"};
+    private final String[] titles = {"好友", "通讯录", "我的"};
     private final String[] ICONS = {
-            MIcon.glyph("bubble.left.and.bubble.right.fill"), MIcon.glyph("play.rectangle.fill"),
-            MIcon.glyph("sparkles"), MIcon.glyph("text.bubble.fill"),
+            MIcon.glyph("bubble.left.and.bubble.right.fill"),
+            MIcon.glyph("person.2.fill"),
             MIcon.glyph("person.crop.circle.fill")
     };
     private final Paint bgPaint = new Paint(Paint.ANTI_ALIAS_FLAG);

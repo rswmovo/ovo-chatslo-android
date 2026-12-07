@@ -16,7 +16,7 @@ public class MainActivity extends Activity {
     private FrameLayout content;
     private TabBarView bar;
     private FrameLayout loader;
-    private final View[] pages = new View[5];
+    private final View[] pages = new View[3];
 
     private static final int REQ_UNLOCK = 77;
 
@@ -88,16 +88,12 @@ public class MainActivity extends Activity {
         View page = pages[index];
         if (page.getParent() == null) content.addView(page, new FrameLayout.LayoutParams(-1, -1));
         page.bringToFront();
-        if (page instanceof FeedPage) ((FeedPage) page).onShow();
-        if (page instanceof ForumPage) ((ForumPage) page).onShow();
     }
 
     private View buildPage(int index) {
         switch (index) {
             case 0: return new ChatPage(this);
-            case 1: return pages[1] != null ? pages[1] : new FeedPage(this);
-            case 2: return new AiPage(this);
-            case 3: return new ForumPage(this);
+            case 1: return new ContactsPage(this);
             default: return new MePage(this);
         }
     }

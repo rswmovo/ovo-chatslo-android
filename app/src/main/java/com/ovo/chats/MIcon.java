@@ -31,6 +31,7 @@ public final class MIcon {
         MAP.put("person.fill", 0x0e7fd);
         MAP.put("person.badge.plus", 0x0e7fe);
         MAP.put("person.3.fill", 0x0e7ef);
+        MAP.put("person.2.fill", 0x0e7ef);
         MAP.put("face.smiling.fill", 0x0e813);
         MAP.put("face.smiling", 0x0e87c);
         MAP.put("photo.fill", 0x0e410);

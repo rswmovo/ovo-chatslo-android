@@ -1,34 +1,43 @@
 # ovo-chatslo Android
 
-Native Android client in Java, platform views only, no WebView wrapper and no
-third-party UI library.
+Android 客户端，Java 编写，纯系统控件，没有 WebView 套壳，不依赖第三方 UI 库。
 
-## Layout
+## 结构
 
-    app/src/main/java/com/ovo/chats/    activities, pages, networking, design tokens
-    app/src/main/res/                   icons, strings, themes
+    app/src/main/java/com/ovo/chats/    页面、网络、设计 token
+    app/src/main/res/                   资源
     app/src/main/AndroidManifest.xml
+    build.sh                            构建脚本（aapt2 / javac / d8 / apksigner）
 
-## Build
+## 构建
 
-    ./gradlew assembleRelease
+    bash build.sh
 
-Requires JDK 11 and Android SDK 34. Minimum supported version is API 23.
+需要 JDK 11 与 Android SDK 34（build-tools android-14、platform-34）。最低支持 API 23。
+版本号三处要同步：`build.sh`、`AndroidManifest.xml`、`Config.java`。
 
-## Configuration
+## 配置
 
-Endpoint and client key live in `com/ovo/chats/Config.java`. The committed values
-are placeholders; fill in your own before shipping. Never commit real keys.
+接口地址与分享码在 `com/ovo/chats/Config.java`，仓库里提交的是占位值，发版前自行填。
 
+## 界面
+
+底部三个入口：好友、通讯录、我的。论坛与消息都在通讯录里打开。
 
 ## Releases
 
 | 版本 | 说明 |
 | --- | --- |
-| 2.3.3 | 「我的」统计行收进卡片，修文字左偏；菜单图标全部换成 Material 字形，返回箭头、行尾箭头、点赞心形同步替换；聊天列表新增「群聊」「好友」分组标题并按 20dp 对齐；论坛帖子加载真实头像 |
-| 2.3.2 | 图标统一改用 Material Icons 字体（与 iOS 同一字形，不再用表情符号充当图标）；底栏图标与文字改为垂直居中排布；AI 页、聊天页点空白处收起键盘，切页自动收起；主题与强调色切换即时生效（不再是重启才生效的空操作）；清除缓存真正删除 cacheDir 内容 |
-| 2.3.1 | 群资料进群即预取，打开群资料秒开（本地缓存 5 分钟，后台静默刷新）；修复评论发送按钮空内容仍可点、安卓设置自动更新开关触发整页重建的控件问题 |
-| 2.0 | 视频评论发送按钮改为圆角；设置新增「自动更新」（启动时检查 GitHub Release，自动下载并调用系统安装器）；新增安装包下载通道 ApkProvider |
+| 2.4.57 | 底栏改好友/通讯录/我的；论坛与消息移入通讯录；下线视频与 AI 入口；附件菜单去掉视频；我的页去掉视频号入口 |
+| 2.4.56 | 修复聊天气泡被拉满整行，按内容宽度自适应 |
+| 2.4.55 | 修复消息左滑不出引用，手势统一接管 |
+| 2.4.54 | 语音波形气泡与名片气泡 |
+| 2.4.53 | 超过 100 字自动折叠，点开可展开 |
+| 2.4.51 | 新图标 |
+| 2.4.50 | 公告编辑按钮、历史消息同步 |
+| 2.4.49 | 修复消息文本被压成窄条 |
+| 2.3.1 | 群资料进群即预取，打开群资料秒开 |
+| 2.0 | 设置新增自动更新 |
 | 1.0 | 首个公开发布 |
 
 ## License
