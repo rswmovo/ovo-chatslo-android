@@ -49,7 +49,8 @@ public final class Ui {
         SOFT = dark ? 0xFF232029 : 0xFFF1EEF9;
         GREEN = accent;
         GREEN_DARK = shade(accent, dark ? 1.25f : 0.82f);
-        BUBBLE_ME = mix(accent, dark ? 0xFF171419 : 0xFFFFFFFF, dark ? 0.72f : 0.84f);
+        /* 气泡固定走主色容器色，不跟强调色走，避免换主题后气泡变绿 */
+        BUBBLE_ME = dark ? 0xFF3B3155 : 0xFFE7DEFF;
     }
 
     private static int mix(int a, int b, float wa) {
