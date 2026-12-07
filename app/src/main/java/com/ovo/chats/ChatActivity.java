@@ -806,7 +806,7 @@ public class ChatActivity extends Activity {
             qt.setEllipsize(android.text.TextUtils.TruncateAt.END);
             q.addView(qt);
             if (!qid.isEmpty()) q.setOnClickListener(v -> jumpToMessage(qid));
-            LinearLayout.LayoutParams qlp = Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            LinearLayout.LayoutParams qlp = Ui.lp(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             qlp.bottomMargin = Ui.dp(this, 4);
             bubble.addView(q, qlp);
         }
@@ -925,29 +925,29 @@ public class ChatActivity extends Activity {
             TextView die = Ui.text(this, String.valueOf(face.charAt(n - 1)), 46, Ui.INK, false);
             die.setGravity(Gravity.CENTER);
             die.setPadding(Ui.dp(this, 6), 0, Ui.dp(this, 6), 0);
-            bubble.addView(die);
+            bubble.addView(die, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
             TextView info = Ui.text(this, "掷出了 " + n + " 点", 10, Ui.MUTED, false);
             info.setGravity(Gravity.CENTER);
-            bubble.addView(info);
+            bubble.addView(info, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         } else if (type.equals("poll")) {
             bubble.removeAllViews();
             bubble.setBackground(Ui.shape(0xFFFFFFFF, Ui.dp(this, 14)));
             TextView head = Ui.title(this, "群投票 · " + m.optString("content", ""), 13);
-            bubble.addView(head);
+            bubble.addView(head, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
             JSONArray opts = m.optJSONArray("options");
             if (opts != null) for (int i = 0; i < opts.length(); i++) {
                 TextView o = Ui.text(this, "○  " + opts.optString(i), 12, Ui.INK, false);
                 o.setPadding(0, Ui.dp(this, 6), 0, 0);
-                bubble.addView(o);
+                bubble.addView(o, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
             }
         } else if (type.equals("todo") || type.equals("chain") || type.equals("system")) {
             bubble.removeAllViews();
             bubble.setBackground(Ui.shape(0xFFFFFFFF, Ui.dp(this, 14)));
             String tag = type.equals("todo") ? "群待办" : type.equals("chain") ? "@接龙" : "系统消息";
-            bubble.addView(Ui.text(this, tag, 10, Ui.GREEN_DARK, true));
+            bubble.addView(Ui.text(this, tag, 10, Ui.GREEN_DARK, true), new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
             TextView body = Ui.text(this, m.optString("content", ""), 13, Ui.INK, false);
             body.setPadding(0, Ui.dp(this, 4), 0, 0);
-            bubble.addView(body);
+            bubble.addView(body, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         } else {
             final String fullText = m.optString("content", "");
             String idRaw = m.optString("id", "");
@@ -982,7 +982,7 @@ public class ChatActivity extends Activity {
                     body.setWidth(Math.max(need, Ui.dp(this, 24)));
                 }
             } catch (Exception ignored) {}
-            bubble.addView(body);
+            bubble.addView(body, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
             if (longText) {
                 TextView more = Ui.text(this, expanded ? "收起" : "展开", 11.5f, Ui.GREEN_DARK, true);
                 more.setPadding(0, Ui.dp(this, 6), 0, 0);
@@ -994,14 +994,14 @@ public class ChatActivity extends Activity {
                     if (scroll != null) scroll.post(() -> { scroll.scrollTo(0, keepY); suppressScroll = false; });
                     else suppressScroll = false;
                 });
-                bubble.addView(more);
+                bubble.addView(more, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
             }
         }
 
         if (m.optBoolean("edited", false)) {
             TextView edited = Ui.text(this, "已修改", 9.5f, Ui.MUTED, false);
             edited.setPadding(0, Ui.dp(this, 2), 0, 0);
-            bubble.addView(edited);
+            bubble.addView(edited, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         }
 
         JSONArray reactions = m.optJSONArray("reactions");
@@ -1015,7 +1015,8 @@ public class ChatActivity extends Activity {
             react.setOnClickListener(v -> toggleReaction(m));
         }
 
-        col.addView(bubble);
+        /* col 是竖向 LinearLayout，默认子宽是 MATCH_PARENT，必须显式给 WRAP_CONTENT，否则气泡被拉满整行 */
+        col.addView(bubble, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         String status = m.optString("status", "");
         if (mine) {
