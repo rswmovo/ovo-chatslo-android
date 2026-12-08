@@ -26,7 +26,6 @@ public class App extends Application {
         try { user = new JSONObject(prefs.getString("user", "{}")); } catch (Exception ignored) { user = new JSONObject(); }
         coinsCache = prefs.getInt("coins", -1);
         coinsInfinite = prefs.getBoolean("coins_infinite", false);
-        Avatars.preload();
         if (!token.isEmpty() && user.optInt("id", 0) <= 0 && user.optString("name", "").trim().isEmpty()) {
             token = ""; user = new JSONObject();
             prefs.edit().remove("token").remove("user").apply();

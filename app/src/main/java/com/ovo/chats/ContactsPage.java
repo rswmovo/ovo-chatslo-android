@@ -48,7 +48,6 @@ public class ContactsPage extends FrameLayout {
 
         entry(c, "论坛", "text.bubble.fill", () -> c.startActivity(new Intent(c, ForumActivity.class)));
         entry(c, "消息", "bell.fill", () -> c.startActivity(new Intent(c, NotifActivity.class)));
-        loadCachedFriends(c);
         loadFriends(c);
     }
 
@@ -100,7 +99,6 @@ public class ContactsPage extends FrameLayout {
                 if (!renderedCache) listBox.addView(hint(c, "还没有好友"));
                 return;
             }
-            App.prefs().edit().putString("friends_cache", arr.toString()).apply();
             clearFriends();
             renderFriends(c, arr, true);
         });

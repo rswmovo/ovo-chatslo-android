@@ -600,11 +600,22 @@ public class ChatActivity extends Activity {
         });
     }
 
+    private int windowSize = 80;
+
     private void renderMessages() {
         messageBox.removeAllViews();
         JSONArray list = MessageStore.load(peer, gid);
         long lastTs = 0;
-        for (int i = 0; i < list.length(); i++) {
+        /* 服务器升级后单个群可能几千条，一次全铺会直接卡死：只渲染最近 80 条 */
+        int start = Math.max(0, list.length() - windowSize);
+        if (start > 0) {
+            TextView more = Ui.text(this, "查看更早消息（还有 " + start + " 条）", 12.5f, Ui.MUTED, false);
+            more.setGravity(Gravity.CENTER);
+            more.setPadding(0, Ui.dp(this, 10), 0, Ui.dp(this, 10));
+            more.setOnClickListener(v -> { windowSize += 80; renderMessages(); });
+            messageBox.addView(more, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        }
+        for (int i = start; i < list.length(); i++) {
             JSONObject m = list.optJSONObject(i); if (m == null) continue;
             long ts = m.optLong("ts", 0);
             if (lastTs > 0 && Math.abs(ts - lastTs) > 300) {
