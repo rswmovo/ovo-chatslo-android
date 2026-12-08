@@ -28,7 +28,11 @@ public final class Ui {
     public static int LINE = 0xFFE7E0F2;
     public static int WHITE = 0xFFFFFFFF;
     public static int SOFT = 0xFFF1EEF9;
-    public static int BUBBLE_ME = 0xFFE7DEFF;
+    /* 气泡配色：取自参考实现的主色容器 / 高层面，不跟强调色走 */
+    public static int BUBBLE_ME = 0xFF81A0EB;
+    public static int BUBBLE_OTHER = 0xFFDBDFE9;
+    public static int BUBBLE_INK_ME = 0xFF091533;
+    public static int BUBBLE_INK_OTHER = 0xFF1C1C1F;
     public static int DANGER = 0xFFE24C4C;
     public static boolean DARK = false;
 
@@ -49,8 +53,10 @@ public final class Ui {
         SOFT = dark ? 0xFF232029 : 0xFFF1EEF9;
         GREEN = accent;
         GREEN_DARK = shade(accent, dark ? 1.25f : 0.82f);
-        /* 气泡固定走主色容器色，不跟强调色走，避免换主题后气泡变绿 */
-        BUBBLE_ME = dark ? 0xFF3B3155 : 0xFFE7DEFF;
+        BUBBLE_ME = dark ? 0xFF394257 : 0xFF81A0EB;
+        BUBBLE_OTHER = dark ? 0xFF252628 : 0xFFDBDFE9;
+        BUBBLE_INK_ME = dark ? 0xFF8BA8F0 : 0xFF091533;
+        BUBBLE_INK_OTHER = dark ? 0xFFE6E9F0 : 0xFF1C1C1F;
     }
 
     private static int mix(int a, int b, float wa) {

@@ -33,8 +33,7 @@ public class AboutActivity extends PageBase {
 
         body.addView(card(row("用户守则", "社区规范", () -> startActivity(new Intent(this, LegalActivity.class)))));
         body.addView(card(row("隐私政策", "我们如何处理你的数据", () -> startActivity(new Intent(this, LegalActivity.class)))));
-        body.addView(card(row("网络诊断", "服务器连通性与网速", () -> startActivity(new Intent(this, SpeedTestActivity.class)))));
-        body.addView(card(row("检查更新", "当前已是最新版本", () -> ToastCompat.show(this, "已是最新版本 " + Config.VERSION))));
+        body.addView(card(row("检查更新", "从 GitHub 检查新版本", () -> startActivity(new Intent(this, CheckUpdateActivity.class)))));
 
         TextView foot = Ui.text(this, "© 2026 ovo-chatslo", 11, Ui.MUTED, false);
         foot.setGravity(Gravity.CENTER);

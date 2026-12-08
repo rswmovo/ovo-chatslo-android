@@ -24,6 +24,9 @@ public class App extends Application {
         token = prefs.getString("token", "");
         guest = prefs.getBoolean("guest", false);
         try { user = new JSONObject(prefs.getString("user", "{}")); } catch (Exception ignored) { user = new JSONObject(); }
+        coinsCache = prefs.getInt("coins", -1);
+        coinsInfinite = prefs.getBoolean("coins_infinite", false);
+        Avatars.preload();
         if (!token.isEmpty() && user.optInt("id", 0) <= 0 && user.optString("name", "").trim().isEmpty()) {
             token = ""; user = new JSONObject();
             prefs.edit().remove("token").remove("user").apply();
@@ -38,6 +41,7 @@ public class App extends Application {
     public static void setCoins(int coins, boolean infinite) {
         coinsCache = coins;
         coinsInfinite = infinite;
+        prefs().edit().putInt("coins", coins).putBoolean("coins_infinite", infinite).apply();
         Runnable r = coinListener;
         if (r != null) r.run();
     }
@@ -50,6 +54,7 @@ public class App extends Application {
         user = u == null ? new JSONObject() : u;
         guest = false;
         prefs().edit().putString("token", token).putString("user", user.toString()).putBoolean("guest", false).apply();
+        Preload.start();
     }
 
     public static void enterGuest() {

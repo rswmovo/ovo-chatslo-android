@@ -134,15 +134,12 @@ public class MePage extends FrameLayout {
         menuBox.addView(row("bottom", "界面美化", "底栏样式、主题、强调色", AppearanceActivity.class));
         menuBox.addView(row("font", "更换字体", "选择并应用字体", FontSettingsActivity.class));
         menuBox.addView(row("storage", "相册与存储空间", "查看占用、清理缓存", StorageActivity.class));
-        menuBox.addView(row("wifi", "网络诊断", "服务器连通性与网速", SpeedTestActivity.class));
 
         menuBox.addView(section("安全与关于"));
         menuBox.addView(row("lock", "修改密码", "账号安全", ChangePasswordActivity.class));
         menuBox.addView(emailRow(c));
         menuBox.addView(row("search", "搜索", "找人、找帖子", SearchActivity.class));
         menuBox.addView(row("info", "关于", "版本信息与官方群", AboutActivity.class));
-        menuBox.addView(row("heart", "贡献者", "项目贡献名单", ContributorsActivity.class));
-        menuBox.addView(row("shield", "管理员", "封禁、下架、备份", AdminActivity.class));
 
         TextView logout = Ui.text(c, "退出登录", 15, Ui.DANGER, true);
         logout.setGravity(Gravity.CENTER);

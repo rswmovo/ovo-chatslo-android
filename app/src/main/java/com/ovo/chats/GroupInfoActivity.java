@@ -139,22 +139,6 @@ public class GroupInfoActivity extends Activity {
         noticeCard.addView(noticeText, ntlp2);
         body.addView(noticeCard);
 
-        // 3. 全局禁言
-        LinearLayout muteCard = card();
-        muteCard.setOrientation(LinearLayout.HORIZONTAL);
-        muteCard.setGravity(Gravity.CENTER_VERTICAL);
-        muteCard.setPadding(Ui.dp(this, 14), Ui.dp(this, 6), Ui.dp(this, 10), Ui.dp(this, 6));
-        TextView muteLabel = Ui.text(this, "全员禁言", 14, Ui.INK, false);
-        LinearLayout.LayoutParams mlp = Ui.lp(0, -2, 1f);
-        mlp.leftMargin = Ui.dp(this, 4);
-        muteCard.addView(muteLabel, mlp);
-        Switch toggle = new Switch(this);
-        toggle.setChecked(group.optBoolean("mute_all", false));
-        toggle.setEnabled(canManage());
-        toggle.setOnCheckedChangeListener((v, checked) -> setMute(checked, toggle));
-        muteCard.addView(toggle);
-        body.addView(muteCard);
-
         // 4. 成员网格
         LinearLayout memberCard = card();
         memberCard.setPadding(Ui.dp(this, 10), Ui.dp(this, 12), Ui.dp(this, 10), Ui.dp(this, 14));

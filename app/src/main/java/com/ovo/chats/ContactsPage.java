@@ -48,7 +48,7 @@ public class ContactsPage extends FrameLayout {
 
         entry(c, "论坛", "text.bubble.fill", () -> c.startActivity(new Intent(c, ForumActivity.class)));
         entry(c, "消息", "bell.fill", () -> c.startActivity(new Intent(c, NotifActivity.class)));
-        listBox.addView(sectionLabel(c, "好友"));
+        loadCachedFriends(c);
         loadFriends(c);
     }
 
@@ -78,27 +78,43 @@ public class ContactsPage extends FrameLayout {
         listBox.addView(row);
     }
 
+    private final java.util.List<android.view.View> friendRows = new java.util.ArrayList<>();
+    private boolean renderedCache = false;
+
+    private void loadCachedFriends(Context c) {
+        String raw = App.prefs().getString("friends_cache", "");
+        if (raw.isEmpty()) return;
+        try { renderFriends(c, new JSONArray(raw), false); renderedCache = true; } catch (Exception ignored) {}
+    }
+
+    private void clearFriends() {
+        for (android.view.View v : friendRows) listBox.removeView(v);
+        friendRows.clear();
+    }
+
     private void loadFriends(Context c) {
         Api.get("/friends", (json, error) -> {
             if (json == null) return;
             JSONArray arr = Api.arr(json, "friends");
             if (arr.length() == 0) {
-                listBox.addView(hint(c, "还没有好友"));
+                if (!renderedCache) listBox.addView(hint(c, "还没有好友"));
                 return;
             }
-            java.util.TreeMap<String, java.util.List<JSONObject>> groups = new java.util.TreeMap<>();
+            App.prefs().edit().putString("friends_cache", arr.toString()).apply();
+            clearFriends();
+            renderFriends(c, arr, true);
+        });
+    }
+
+    private void renderFriends(Context c, JSONArray arr, boolean useInitialGroup) {
+        if (arr.length() == 0) return;
+            TextView head = sectionLabel(c, "好友");
+            listBox.addView(head);
+            friendRows.add(head);
             for (int i = 0; i < arr.length(); i++) {
                 JSONObject u = arr.optJSONObject(i);
                 if (u == null) continue;
-                int uid = u.optInt("id", 0);
-                String shown = Remarks.get(c, uid, u.optString("name", "用户"));
-                String key = Pinyin.initial(shown);
-                if (!groups.containsKey(key)) groups.put(key, new java.util.ArrayList<>());
-                groups.get(key).add(u);
-            }
-            for (java.util.Map.Entry<String, java.util.List<JSONObject>> e : groups.entrySet()) {
-                listBox.addView(sectionLabel(c, e.getKey()));
-                for (JSONObject u : e.getValue()) {
+                {
                     final int uid = u.optInt("id", 0);
                     LinearLayout row = Ui.row(c);
                     row.setPadding(Ui.dp(c, 8), Ui.dp(c, 10), Ui.dp(c, 8), Ui.dp(c, 10));
@@ -117,9 +133,20 @@ public class ContactsPage extends FrameLayout {
                     row.setOnClickListener(v -> c.startActivity(
                             new Intent(c, ProfileActivity.class).putExtra("uid", uid)));
                     listBox.addView(row);
+                    friendRows.add(row);
                 }
             }
-        });
+            if (useInitialGroup) {
+                Avatars.saveCache();
+                java.util.List<String> urls = new java.util.ArrayList<>();
+                for (int i = 0; i < arr.length(); i++) {
+                    JSONObject u = arr.optJSONObject(i);
+                    if (u == null) continue;
+                    Avatars.put(u.optInt("id", 0), u.optString("avatar", ""));
+                    if (!u.optString("avatar", "").isEmpty()) urls.add(u.optString("avatar", ""));
+                }
+                ImageLoader.prefetch(urls, 60);
+            }
     }
 
     private TextView hint(Context c, String s) {

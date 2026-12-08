@@ -752,7 +752,8 @@ public class ChatActivity extends Activity {
         boolean ownerSender = gid > 0 && ("owner".equals(m.optString("from_role", "")) || isGroupOwner(fromId));
         boolean showHeader = true;
         if (prev != null) {
-            boolean sameFrom = prev.optInt("from", 0) == fromId && prev.optBoolean("mine", false) == mine;
+            int prevFrom = prev.optBoolean("mine", false) ? App.myId() : prev.optInt("from", 0);
+            boolean sameFrom = prevFrom == fromId && prev.optBoolean("mine", false) == mine;
             long dt = m.optLong("ts", 0) - prev.optLong("ts", 0);
             if (sameFrom && dt >= 0 && dt < 300) showHeader = false;
         }
@@ -789,7 +790,7 @@ public class ChatActivity extends Activity {
 
         LinearLayout bubble = Ui.column(this);
         bubble.setPadding(Ui.dp(this, 13), Ui.dp(this, 9), Ui.dp(this, 13), Ui.dp(this, 9));
-        int bg = mine ? Ui.BUBBLE_ME : Ui.SOFT;
+        int bg = mine ? Ui.BUBBLE_ME : Ui.BUBBLE_OTHER;
         bubble.setBackground(Ui.shape(bg, Ui.dp(this, 18)));
 
         JSONObject quoteObj = quoteOf(m);
@@ -956,7 +957,7 @@ public class ChatActivity extends Activity {
             boolean longText = fullText.length() > 100;
             boolean expanded = longText && expandedIds.contains(mid);
             String text = (longText && !expanded) ? foldText(fullText) : fullText;
-            TextView body = Ui.text(this, text, 15, Ui.INK, false);
+            TextView body = Ui.text(this, text, 15, mine ? Ui.BUBBLE_INK_ME : Ui.BUBBLE_INK_OTHER, false);
             int cap = Math.min(Ui.dp(this, 280), getResources().getDisplayMetrics().widthPixels - Ui.dp(this, 112));
             if (cap < Ui.dp(this, 80)) cap = Ui.dp(this, 280);
             body.setMaxWidth(cap);
@@ -984,7 +985,7 @@ public class ChatActivity extends Activity {
             } catch (Exception ignored) {}
             bubble.addView(body, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
             if (longText) {
-                TextView more = Ui.text(this, expanded ? "收起" : "展开", 11.5f, Ui.GREEN_DARK, true);
+                TextView more = Ui.text(this, expanded ? "收起" : "展开", 11.5f, mine ? Ui.BUBBLE_INK_ME : Ui.GREEN_DARK, true);
                 more.setPadding(0, Ui.dp(this, 6), 0, 0);
                 more.setOnClickListener(v -> {
                     if (expandedIds.contains(mid)) expandedIds.remove(mid); else expandedIds.add(mid);
@@ -999,7 +1000,7 @@ public class ChatActivity extends Activity {
         }
 
         if (m.optBoolean("edited", false)) {
-            TextView edited = Ui.text(this, "已修改", 9.5f, Ui.MUTED, false);
+            TextView edited = Ui.text(this, "已修改", 9.5f, mine ? Ui.BUBBLE_INK_ME : Ui.MUTED, false);
             edited.setPadding(0, Ui.dp(this, 2), 0, 0);
             bubble.addView(edited, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         }
