@@ -126,29 +126,30 @@ public class MePage extends FrameLayout {
         mlp.topMargin = Ui.dp(c, 10);
         body.addView(menuBox, mlp);
 
-        menuBox.addView(section("账号"));
-        menuBox.addView(row("account", "我的资料", "昵称、头像、签名", ProfileEditActivity.class));
-        menuBox.addView(row("person", "好友", "好友与新的好友请求", FriendsActivity.class));
+        menuBox.addView(cardGroup("账号",
+                row("account", "我的资料", "昵称、头像、签名", ProfileEditActivity.class),
+                row("person", "好友", "好友与新的好友请求", FriendsActivity.class)));
 
-        menuBox.addView(section("互动"));
-        menuBox.addView(row("bell", "消息", "点赞与评论提醒", NotifActivity.class));
-        menuBox.addView(row("check", "每日签到", "签到与排行榜", CheckinActivity.class));
-        menuBox.addView(row("megaphone", "公告", "查看系统公告", AnnouncementActivity.class));
-        menuBox.addView(row("block", "黑名单", "屏蔽与解除", BlockListActivity.class));
+        menuBox.addView(cardGroup("互动",
+                row("bell", "消息", "点赞与评论提醒", NotifActivity.class),
+                row("check", "每日签到", "签到与排行榜", CheckinActivity.class),
+                row("megaphone", "公告", "查看系统公告", AnnouncementActivity.class),
+                row("block", "黑名单", "屏蔽与解除", BlockListActivity.class)));
 
-        menuBox.addView(section("外观与数据"));
-        menuBox.addView(row("font", "更换字体", "选择并应用字体", FontSettingsActivity.class));
-        menuBox.addView(row("storage", "相册与存储空间", "查看占用、清理缓存", StorageActivity.class));
+        menuBox.addView(cardGroup("外观与数据",
+                row("font", "更换字体", "选择并应用字体", FontSettingsActivity.class),
+                row("storage", "相册与存储空间", "查看占用、清理缓存", StorageActivity.class)));
 
-        menuBox.addView(section("安全与关于"));
-        menuBox.addView(row("lock", "修改密码", "账号安全", ChangePasswordActivity.class));
+        menuBox.addView(cardGroup("安全与关于",
+                row("lock", "修改密码", "账号安全", ChangePasswordActivity.class)));
         menuBox.addView(emailRow(c));
-        menuBox.addView(row("search", "搜索", "找人、找帖子", SearchActivity.class));
-        menuBox.addView(row("info", "关于", "版本信息与官方群", AboutActivity.class));
+        menuBox.addView(cardGroup("更多",
+                row("search", "搜索", "找人、找帖子", SearchActivity.class),
+                row("info", "关于", "版本信息与官方群", AboutActivity.class)));
 
         TextView logout = Ui.text(c, "退出登录", 15, Ui.DANGER, true);
         logout.setGravity(Gravity.CENTER);
-        logout.setBackground(Ui.ripple(Ui.SOFT, Ui.dp(c, 16)));
+        logout.setBackground(Ui.ripple(Ui.WHITE, Ui.dp(c, 18)));
         LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(-1, Ui.dp(c, 46));
         llp.topMargin = Ui.dp(c, 8);
         menuBox.addView(logout, llp);
@@ -174,10 +175,9 @@ public class MePage extends FrameLayout {
     /** 绑定邮箱：老用户补绑，之后能收验证码找回账号 */
     private View emailRow(Context c) {
         LinearLayout r = Ui.row(c);
-        r.setBackground(Ui.shape(Ui.SOFT, Ui.dp(c, 16)));
+        r.setBackgroundColor(Color.TRANSPARENT);
         r.setPadding(Ui.dp(c, 14), Ui.dp(c, 12), Ui.dp(c, 14), Ui.dp(c, 12));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
-        lp.bottomMargin = Ui.dp(c, 8);
         r.setLayoutParams(lp);
         LinearLayout iconBox = Ui.row(c);
         iconBox.setGravity(Gravity.CENTER);
@@ -202,13 +202,36 @@ public class MePage extends FrameLayout {
         return r;
     }
 
+    /** 分组卡片：标题在外面，行在卡片里，行与行之间一条细线 */
+    private LinearLayout cardGroup(String title, View... rows) {
+        Context c = getContext();
+        LinearLayout wrap = Ui.column(c);
+        wrap.addView(section(title));
+        LinearLayout card = Ui.column(c);
+        card.setBackground(Ui.shape(Ui.WHITE, Ui.dp(c, 20)));
+        card.setClipToOutline(true);
+        for (int i = 0; i < rows.length; i++) {
+            card.addView(rows[i]);
+            if (i < rows.length - 1) {
+                View line = new View(c);
+                line.setBackgroundColor(Ui.LINE);
+                LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(-1, 1);
+                llp.leftMargin = Ui.dp(c, 56);
+                card.addView(line, llp);
+            }
+        }
+        LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(-1, -2);
+        clp.bottomMargin = Ui.dp(c, 6);
+        wrap.addView(card, clp);
+        return wrap;
+    }
+
     private View row(String icon, String title, String sub, Class<?> cls) {
         Context c = getContext();
         LinearLayout r = Ui.row(c);
-        r.setBackground(Ui.shape(Ui.SOFT, Ui.dp(c, 16)));
+        r.setBackgroundColor(Color.TRANSPARENT);
         r.setPadding(Ui.dp(c, 14), Ui.dp(c, 12), Ui.dp(c, 14), Ui.dp(c, 12));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
-        lp.bottomMargin = Ui.dp(c, 8);
         r.setLayoutParams(lp);
 
         LinearLayout iconBox = Ui.row(c);

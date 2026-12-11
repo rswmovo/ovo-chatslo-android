@@ -52,6 +52,7 @@ public class ChatActivity extends Activity {
     private String titleName = "";
     private String pendingShare;
     private LinearLayout messageBox, root, inputBar, quoteBar, emojiPanel;
+    private LineIcon plusGlyph;
     private ScrollView scroll;
     private EditText input;
     private LinearLayout typingBar;
@@ -216,13 +217,13 @@ public class ChatActivity extends Activity {
 
         // 左侧圆形 + 按钮，点开往上列出：图片、视频、名片、骰子
         FrameLayout plusCircle = new FrameLayout(this);
-        LineIcon plusGlyph = new LineIcon(this);
+        plusGlyph = new LineIcon(this);
         plusGlyph.setMode(LineIcon.PLUS);
         plusGlyph.setIconColor(Ui.INK);
-        plusGlyph.setStroke(Ui.dp(this, 2.6f));
-        plusCircle.addView(plusGlyph, new FrameLayout.LayoutParams(Ui.dp(this, 22), Ui.dp(this, 22), Gravity.CENTER));
+        plusGlyph.setStroke(Ui.dp(this, 2.8f));
+        plusCircle.addView(plusGlyph, new FrameLayout.LayoutParams(Ui.dp(this, 23), Ui.dp(this, 23), Gravity.CENTER));
         plusCircle.setOnClickListener(v -> attachMenu());
-        plusCircle.setBackground(Ui.ripple(Ui.SOFT, Ui.dp(this, 21)));
+        plusCircle.setBackground(Ui.ripple(0xFFF1EEF9, Ui.dp(this, 21)));
         inputBar.addView(plusCircle, Ui.lp(Ui.dp(this, 42), Ui.dp(this, 42)));
 
         input = Ui.field(this, "发消息…");
@@ -877,7 +878,7 @@ public class ChatActivity extends Activity {
         LinearLayout bubble = Ui.column(this);
         bubble.setPadding(Ui.dp(this, 13), Ui.dp(this, 9), Ui.dp(this, 13), Ui.dp(this, 9));
         int bg = mine ? Ui.BUBBLE_ME : Ui.BUBBLE_OTHER;
-        bubble.setBackground(Ui.shape(bg, Ui.dp(this, 18)));
+        bubble.setBackground(Ui.shape(bg, Ui.dp(this, 22)));
 
         JSONObject quoteObj = quoteOf(m);
         if (quoteObj != null) {
@@ -1011,11 +1012,13 @@ public class ChatActivity extends Activity {
             LinearLayout txt = Ui.column(this);
             cname = cname;
             TextView cnameView = Ui.text(this, cname, 15.5f, Ui.INK, true);
+            cnameView.setIncludeFontPadding(false);
             cnameView.setSingleLine(true);
             cnameView.setEllipsize(android.text.TextUtils.TruncateAt.END);
             txt.addView(cnameView);
             String sub = ctype + (ccount > 0 ? " · " + ccount + " 人" : "");
             TextView csub = Ui.text(this, sub, 11, Ui.MUTED, false);
+            csub.setIncludeFontPadding(false);
             csub.setSingleLine(true);
             txt.addView(csub, Ui.lp(-2, -2));
             TextView chev = Ui.text(this, "›", 19, Ui.MUTED, false);
@@ -1948,6 +1951,12 @@ public class ChatActivity extends Activity {
             w.setDimAmount(0.25f); w.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
         }
         d.show();
+        box.setAlpha(0f);
+        box.setTranslationY(Ui.dp(this, 30));
+        box.animate().alpha(1f).translationY(0f).setDuration(190)
+                .setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
+        if (plusGlyph != null) plusGlyph.animate().rotation(45f).setDuration(170).start();
+        d.setOnDismissListener(x -> { if (plusGlyph != null) plusGlyph.animate().rotation(0f).setDuration(170).start(); });
     }
 
     /** 发送名片：整页选择器，群聊和好友分组，带搜索，点一行发到当前会话 */

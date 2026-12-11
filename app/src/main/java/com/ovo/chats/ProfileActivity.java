@@ -20,7 +20,8 @@ public class ProfileActivity extends Activity {
     private int uid;
     private TextView nameLabel, signLabel, pointsLabel, actionBtn;
     private ImageView avatar, coverPhoto;
-    private LinearLayout actionBox, pointsCard;
+    private LinearLayout actionBox, pointsCard, momentsBox;
+    private TextView momentsCount;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -122,7 +123,22 @@ public class ProfileActivity extends Activity {
         actionBtn.setGravity(Gravity.CENTER);
         actionBox.addView(actionBtn, Ui.lp(Ui.dp(this, 168), Ui.dp(this, 44)));
 
+        LinearLayout mhead = Ui.row(this);
+        mhead.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams mhlp = new LinearLayout.LayoutParams(-1, -2);
+        mhlp.topMargin = Ui.dp(this, 26);
+        body.addView(mhead, mhlp);
+        mhead.addView(Ui.text(this, "动态", 16, Ui.INK, true), new LinearLayout.LayoutParams(0, -2, 1f));
+        momentsCount = Ui.text(this, "", 11.5f, Ui.MUTED, false);
+        mhead.addView(momentsCount);
+
+        momentsBox = Ui.column(this);
+        LinearLayout.LayoutParams mblp = new LinearLayout.LayoutParams(-1, -2);
+        mblp.topMargin = Ui.dp(this, 8);
+        body.addView(momentsBox, mblp);
+
         load();
+        loadMoments();
     }
 
     private void checkFriendThenShow() {
@@ -175,6 +191,55 @@ public class ProfileActivity extends Activity {
             actionBtn.setText("加好友");
             actionBtn.setOnClickListener(v -> addFriend());
             checkFriendThenShow();
+        }
+    }
+
+
+    /** 资料页动态：拉全站动态，只留这个人的 */
+    private void loadMoments() {
+        if (App.guest) { renderMoments(new JSONArray()); return; }
+        Api.get("/moments", (json, error) -> {
+            JSONArray all = json == null ? new JSONArray() : Api.arr(json, "moments");
+            JSONArray mine = new JSONArray();
+            for (int i = 0; i < all.length(); i++) {
+                JSONObject m = all.optJSONObject(i);
+                if (m == null) continue;
+                JSONObject author = m.optJSONObject("author");
+                int aid = author != null ? author.optInt("id", 0) : m.optInt("uid", 0);
+                if (aid == uid) mine.put(m);
+            }
+            renderMoments(mine);
+        });
+    }
+
+    private void renderMoments(JSONArray list) {
+        if (momentsBox == null) return;
+        momentsBox.removeAllViews();
+        momentsCount.setText(list.length() > 0 ? list.length() + " 条" : "");
+        if (list.length() == 0) {
+            TextView empty = Ui.text(this, "还没有发过动态", 12.5f, Ui.MUTED, false);
+            empty.setGravity(Gravity.CENTER);
+            empty.setPadding(0, Ui.dp(this, 22), 0, Ui.dp(this, 22));
+            momentsBox.addView(empty);
+            return;
+        }
+        for (int i = 0; i < list.length() && i < 30; i++) {
+            JSONObject m = list.optJSONObject(i);
+            if (m == null) continue;
+            LinearLayout card = Ui.column(this);
+            card.setBackground(Ui.shape(Ui.WHITE, Ui.dp(this, 16)));
+            card.setPadding(Ui.dp(this, 14), Ui.dp(this, 12), Ui.dp(this, 14), Ui.dp(this, 12));
+            LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(-1, -2);
+            clp.bottomMargin = Ui.dp(this, 8);
+            TextView bodyText = Ui.text(this, m.optString("content", ""), 13.5f, Ui.INK, false);
+            bodyText.setMaxLines(4);
+            bodyText.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            card.addView(bodyText);
+            TextView time = Ui.text(this, LGTime.string(m.optLong("ts", 0)), 11, Ui.MUTED, false);
+            LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(-2, -2);
+            tlp.topMargin = Ui.dp(this, 6);
+            card.addView(time, tlp);
+            momentsBox.addView(card, clp);
         }
     }
 
