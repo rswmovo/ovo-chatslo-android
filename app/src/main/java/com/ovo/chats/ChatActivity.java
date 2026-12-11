@@ -1495,7 +1495,6 @@ public class ChatActivity extends Activity {
         java.util.List<Runnable> actions = new java.util.ArrayList<>();
 
         labels.add("引用"); actions.add(() -> setQuote(m));
-        labels.add("回复"); actions.add(() -> setQuote(m));
         labels.add("复制"); actions.add(() -> {
             android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
             cm.setPrimaryClip(android.content.ClipData.newPlainText("OVO", m.optString("content", "")));
