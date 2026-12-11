@@ -199,7 +199,13 @@ public class GroupInfoActivity extends Activity {
             ops.addView(opRow("邀请好友入群", false, v -> pickInvite()));
             ops.addView(opRow("设置群头像", false, v -> avatarHint()));
         }
-        ops.addView(opRow("群二维码", false, v -> ToastCompat.show(this, "群二维码请在私聊里发送群名片")));
+        ops.addView(opRow("群二维码", false, v -> {
+            Intent it = new Intent(this, GroupQrActivity.class);
+            it.putExtra("gid", gid);
+            it.putExtra("name", group.optString("name", "群聊"));
+            it.putExtra("join_link", group.optString("join_link", ""));
+            startActivity(it);
+        }));
         ops.addView(opRow("退出群聊", true, v -> quit()));
         if (isOwner()) ops.addView(opRow("解散群聊", true, v -> dismiss()));
         body.addView(ops);

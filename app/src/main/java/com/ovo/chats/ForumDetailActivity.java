@@ -482,7 +482,7 @@ public class ForumDetailActivity extends Activity {
             try {
                 JSONObject body = new JSONObject();
                 body.put("pid", post.optInt("id", 0));
-                body.put("text", "");
+                body.put("text", input.getText().toString().trim());
                 JSONObject audio = new JSONObject();
                 audio.put("url", url);
                 audio.put("duration", Math.max(1.0, Math.ceil(voiceSeconds)));
