@@ -1976,8 +1976,8 @@ public class ChatActivity extends Activity {
                 card.put("avatar", rowItem.optString("avatar", ""));
                 card.put("desc", rowGroup ? "" : rowItem.optString("signature", ""));
             } catch (Exception ignored) {}
-            if (cardDialog != null) cardDialog.dismiss();
             sendCard(card);
+            if (cardDialog != null) cardDialog.dismiss();
         });
         return row;
     }
