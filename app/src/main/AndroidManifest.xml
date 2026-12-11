@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.ovo.chats"
-    android:versionCode="84"
-    android:versionName="2.4.61">
+    android:versionCode="85"
+    android:versionName="2.4.62">
 
     <uses-sdk android:minSdkVersion="23" android:targetSdkVersion="34" />
     <uses-permission android:name="android.permission.INTERNET" />
@@ -97,6 +97,8 @@
             android:windowSoftInputMode="adjustResize" />
         <activity android:name=".CommentsActivity" android:exported="false"
             android:windowSoftInputMode="adjustResize" />
+        <activity android:name=".ForumFavActivity" android:exported="false" />
+        <activity android:name=".FriendRequestsActivity" android:exported="false" />
         <activity android:name=".ForumActivity" android:exported="false" />
         <activity android:name=".ForumDetailActivity" android:exported="false"
             android:windowSoftInputMode="adjustResize" />

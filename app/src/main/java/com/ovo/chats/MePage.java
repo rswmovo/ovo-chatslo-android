@@ -106,13 +106,13 @@ public class MePage extends FrameLayout {
         sclp.topMargin = Ui.dp(c, 10);
         body.addView(statCard, sclp);
 
-        videoStat = Ui.text(c, "我的视频 · 加载中", 14, Ui.INK, true);
+        videoStat = Ui.text(c, "积分 · ——", 14, Ui.INK, true);
         statCard.addView(videoStat);
-        vaccStat = Ui.text(c, "视频号 · 加载中", 12, Ui.MUTED, false);
+        vaccStat = Ui.text(c, "每日签到可以拿积分", 12, Ui.MUTED, false);
         LinearLayout.LayoutParams vclp = new LinearLayout.LayoutParams(-1, -2);
         vclp.topMargin = Ui.dp(c, 3);
         statCard.addView(vaccStat, vclp);
-        statCard.setOnClickListener(v -> start(VaccHomeActivity.class));
+        statCard.setOnClickListener(v -> start(CheckinActivity.class));
 
         menuBox = Ui.column(c);
         LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(-1, -2);
@@ -241,19 +241,10 @@ public class MePage extends FrameLayout {
         if (App.myId() <= 0) return;
         Api.get("/coin_my", (json, error) -> {
             if (json == null) return;
-            App.setCoins(json.optInt("coins", 0), json.optBoolean("infinite", false) || App.myId() == 1);
-        });
-        Api.get("/videos_of?id=" + App.myId(), (json, error) -> {
-            if (json == null) return;
-            JSONArray arr = Api.arr(json, "moments");
-            videoStat.setText("我的视频 · " + arr.length() + " 条");
-        });
-        Api.get("/vacc", (json, error) -> {
-            if (json == null) return;
-            JSONObject acc = Api.obj(json, "account");
-            if (acc == null) { vaccStat.setText("视频号：未开通"); return; }
-            String n = acc.optString("name", "");
-            vaccStat.setText("视频号 · " + (n.isEmpty() ? "未命名" : n));
+            boolean inf = json.optBoolean("infinite", false) || App.myId() == 1;
+            App.setCoins(json.optInt("coins", 0), inf);
+            int coins = json.optInt("coins", 0);
+            videoStat.setText(inf ? "积分 · ∞" : ("积分 · " + coins));
         });
     }
 

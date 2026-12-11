@@ -50,6 +50,11 @@ public class ForumPage extends FrameLayout {
         headRow = head;
         col.addView(head);
         head.addView(Ui.title(c, "论坛", 24), new LinearLayout.LayoutParams(0, -2, 1f));
+        TextView fav = MIcon.make(c, "bookmark", 20, Ui.MUTED);
+        fav.setGravity(Gravity.CENTER);
+        fav.setBackground(Ui.ripple(Ui.SOFT, Ui.dp(c, 18)));
+        head.addView(fav, new LinearLayout.LayoutParams(Ui.dp(c, 36), Ui.dp(c, 36)));
+        fav.setOnClickListener(v -> c.startActivity(new android.content.Intent(c, ForumFavActivity.class)));
         TextView search = MIcon.make(c, "search", 20, Ui.MUTED);
         head.addView(search, new LinearLayout.LayoutParams(Ui.dp(c, 36), Ui.dp(c, 36)));
         search.setOnClickListener(v -> {
@@ -291,6 +296,20 @@ public class ForumPage extends FrameLayout {
             } catch (Exception e) { likeBtn.setEnabled(true); }
         });
         foot.addView(likeBtn);
+        final TextView favBtn = MIcon.labeled(c, ForumFav.has(c, p.optInt("id", 0)) ? "bookmark.fill" : "bookmark",
+                ForumFav.has(c, p.optInt("id", 0)) ? "已收藏" : "收藏", 13,
+                ForumFav.has(c, p.optInt("id", 0)) ? Ui.GREEN : Ui.MUTED);
+        favBtn.setPadding(Ui.dp(c, 10), Ui.dp(c, 4), Ui.dp(c, 10), Ui.dp(c, 4));
+        favBtn.setBackground(Ui.ripple(Ui.SOFT, Ui.dp(c, 12)));
+        LinearLayout.LayoutParams favlp = new LinearLayout.LayoutParams(-2, -2);
+        favlp.leftMargin = Ui.dp(c, 6);
+        foot.addView(favBtn, favlp);
+        favBtn.setOnClickListener(v -> {
+            boolean on = ForumFav.toggle(c, p);
+            favBtn.setText(MIcon.glyph(on ? "bookmark.fill" : "bookmark") + " " + (on ? "已收藏" : "收藏"));
+            favBtn.setTextColor(on ? Ui.GREEN : Ui.MUTED);
+            ToastCompat.show(c, on ? "已收藏" : "已取消收藏");
+        });
         TextView cmt = MIcon.labeled(c, "comment", String.valueOf(p.optInt("replyCount", 0)), 13, Ui.MUTED);
         LinearLayout.LayoutParams cmlp = new LinearLayout.LayoutParams(-2, -2);
         cmlp.leftMargin = Ui.dp(c, 12);

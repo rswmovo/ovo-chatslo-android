@@ -47,6 +47,7 @@ public class ContactsPage extends FrameLayout {
         scroll.addView(listBox);
 
         entry(c, "论坛", "text.bubble.fill", () -> c.startActivity(new Intent(c, ForumActivity.class)));
+        entry(c, "好友请求", "person.badge.plus", () -> c.startActivity(new Intent(c, FriendRequestsActivity.class)));
         entry(c, "消息", "bell.fill", () -> c.startActivity(new Intent(c, NotifActivity.class)));
         loadFriends(c);
     }

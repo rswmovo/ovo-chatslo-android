@@ -225,6 +225,15 @@ public class ChatActivity extends Activity {
         ilp.leftMargin = Ui.dp(this, 8); ilp.rightMargin = Ui.dp(this, 8);
         inputBar.addView(input, ilp);
 
+        /* 语音：按住说话，松开发送，上滑取消 */
+        final TextView mic = MIcon.make(this, "mic.fill", 20, Ui.INK);
+        mic.setGravity(Gravity.CENTER);
+        mic.setBackground(Ui.ripple(Ui.SOFT, Ui.dp(this, 21)));
+        LinearLayout.LayoutParams mlp = Ui.lp(Ui.dp(this, 42), Ui.dp(this, 42));
+        mlp.rightMargin = Ui.dp(this, 8);
+        inputBar.addView(mic, mlp);
+        bindMic(mic);
+
         /* 键盘弹起时出现的收起按钮 */
         final TextView keyboardDown = MIcon.make(this, "keyboard.chevron.compact.down", 18, Ui.INK);
         keyboardDown.setGravity(Gravity.CENTER);
@@ -841,7 +850,7 @@ public class ChatActivity extends Activity {
             int sub = mine ? 0xCCFFFFFF : Ui.MUTED;
             LinearLayout ab = Ui.row(this);
             ab.setGravity(Gravity.CENTER_VERTICAL);
-            TextView play = Ui.text(this, "▶", 12, ink, true);
+            TextView play = MIcon.make(this, "play.fill", 13, ink);
             play.setGravity(Gravity.CENTER);
             ab.addView(play, Ui.lp(Ui.dp(this, 16), Ui.dp(this, 16)));
             VoiceWaveView wave = new VoiceWaveView(this, mine ? Color.WHITE : Ui.GREEN_DARK);
@@ -2074,7 +2083,7 @@ public class ChatActivity extends Activity {
                     boolean up = e.getY() < -Ui.dp(this, 40);
                     if (up != recCancel) {
                         recCancel = up;
-                        mic.setText(up ? "✖" : "🔴");
+                        mic.setText(up ? "取消" : "松开");
                         ToastCompat.show(this, up ? "松开取消" : "松开发送");
                     }
                 }
@@ -2108,18 +2117,18 @@ public class ChatActivity extends Activity {
             recorder.prepare();
             recorder.start();
             recordStartAt = System.currentTimeMillis();
-            mic.setText("🔴");
+            mic.setText("松开");
             mic.setScaleX(1.25f); mic.setScaleY(1.25f);
             ToastCompat.show(this, "松开发送，上滑取消");
         } catch (Exception e) {
             recorder = null;
-            mic.setText("🎤");
+            mic.setText("");
             ToastCompat.show(this, "无法录音，检查麦克风权限");
         }
     }
 
     private void stopRecord(TextView mic) {
-        mic.setText("🎤");
+        mic.setText("");
         mic.setScaleX(1f); mic.setScaleY(1f);
         if (recorder == null) return;
         int seconds = (int) Math.round((System.currentTimeMillis() - recordStartAt) / 1000.0);
