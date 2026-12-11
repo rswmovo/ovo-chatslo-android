@@ -1145,7 +1145,7 @@ public class ChatActivity extends Activity {
             @Override public boolean onDown(android.view.MotionEvent e) { return true; }
             @Override public void onLongPress(android.view.MotionEvent e) { messageMenu(m); }
             @Override public boolean onSingleTapUp(android.view.MotionEvent e) {
-                if (type.equals("video")) { return true; }
+                if (type.equals("video")) { openVideo(m); return true; }
                 return false;
             }
         });
@@ -1792,8 +1792,8 @@ public class ChatActivity extends Activity {
         box.addView(title);
         LinearLayout grid = Ui.row(this);
         grid.setGravity(Gravity.CENTER);
-        String[] labels = {"图片", "名片", "骰子"};
-        int[] icons = {LineIcon.CAMERA, LineIcon.PERSON, LineIcon.GRID};
+        String[] labels = {"图片", "视频", "名片", "骰子"};
+        int[] icons = {LineIcon.CAMERA, LineIcon.PLAY, LineIcon.PERSON, LineIcon.GRID};
         for (int i = 0; i < labels.length; i++) {
             final int which = i;
             LinearLayout item = Ui.column(this); item.setGravity(Gravity.CENTER);
@@ -1806,7 +1806,8 @@ public class ChatActivity extends Activity {
             item.setOnClickListener(v -> {
                 d.dismiss();
                 if (which == 0) pickMedia("image/*", REQ_IMAGE);
-                else if (which == 1) pickCard();
+                else if (which == 1) pickMedia("video/*", REQ_VIDEO);
+                else if (which == 2) pickCard();
                 else sendDice();
             });
             grid.addView(item, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));

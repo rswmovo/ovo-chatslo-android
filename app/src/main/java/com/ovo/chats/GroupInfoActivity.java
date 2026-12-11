@@ -274,7 +274,7 @@ public class GroupInfoActivity extends Activity {
         actions.addView(addFriend, aflp);
         addFriend.setOnClickListener(v -> {
             JSONObject body = new JSONObject();
-            try { body.put("uid", uid); } catch (Exception ignored) {}
+            try { body.put("to", uid); body.put("msg", "来自群聊的好友请求"); } catch (Exception ignored) {}
             Api.post("/friend_req", body, (json, error) -> {
                 if (error != null || json == null || !Api.ok(json)) {
                     ToastCompat.show(this, "好友请求发送失败");

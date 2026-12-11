@@ -246,4 +246,36 @@ public final class Ui {
         if (s == null) return "";
         return s.length() > n ? s.substring(0, n) + "…" : s;
     }
+
+    /** 正文里的 #标签 变蓝：静态文本用这个 */
+    public static CharSequence tagText(String src) {
+        String raw = src == null ? "" : src;
+        android.text.SpannableString sp = new android.text.SpannableString(raw);
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("#[^\\s#]+").matcher(raw);
+        while (m.find()) {
+            sp.setSpan(new android.text.style.ForegroundColorSpan(0xFF4F7CF7), m.start(), m.end(),
+                    android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            sp.setSpan(new android.text.style.StyleSpan(android.graphics.Typeface.BOLD), m.start(), m.end(),
+                    android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        }
+        return sp;
+    }
+
+    /** 输入时实时把 #标签 标蓝，不打断光标 */
+    public static void liveTags(final android.widget.EditText e) {
+        e.addTextChangedListener(new android.text.TextWatcher() {
+            public void beforeTextChanged(CharSequence s, int a, int b, int c) {}
+            public void onTextChanged(CharSequence s, int a, int b, int c) {}
+            public void afterTextChanged(android.text.Editable s) {
+                if (s == null) return;
+                for (TagSpan old : s.getSpans(0, s.length(), TagSpan.class)) { s.removeSpan(old); }
+                java.util.regex.Matcher m = java.util.regex.Pattern.compile("#[^\\s#]+").matcher(s.toString());
+                while (m.find()) { s.setSpan(new TagSpan(), m.start(), m.end(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE); }
+            }
+        });
+    }
+
+    static class TagSpan extends android.text.style.ForegroundColorSpan {
+        TagSpan() { super(0xFF4F7CF7); }
+    }
 }

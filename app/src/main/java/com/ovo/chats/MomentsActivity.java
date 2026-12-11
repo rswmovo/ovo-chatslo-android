@@ -136,6 +136,7 @@ public class MomentsActivity extends Activity {
         card.addView(head);
 
         TextView content = Ui.text(this, m.optString("content", ""), 14.5f, Ui.INK, false);
+        content.setText(Ui.tagText(m.optString("content", "")));
         content.setLineSpacing(Ui.dp(this, 2), 1.15f);
         LinearLayout.LayoutParams tlp = Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         tlp.topMargin = Ui.dp(this, 10);
@@ -206,6 +207,7 @@ public class MomentsActivity extends Activity {
         e.setSingleLine(false);
         e.setMinLines(3);
         e.setBackground(Ui.shape(Ui.SOFT, Ui.dp(this, 14)));
+        Ui.liveTags(e);
         new AlertDialog.Builder(this).setTitle("发表动态").setView(e)
             .setPositiveButton("发布", (d, w) -> {
                 String text = e.getText().toString().trim();
