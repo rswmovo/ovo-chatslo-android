@@ -155,7 +155,15 @@ public class MomentsActivity extends Activity {
             TextView ph = Ui.text(this, "OVO", 24, Ui.GREEN_DARK, true); ph.setGravity(Gravity.CENTER);
             imgBox.addView(ph, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
             imgBox.addView(img, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-            if (!cover.isEmpty()) ImageLoader.load(cover, img);
+            if (!cover.isEmpty()) {
+                ImageLoader.load(cover, img);
+                final String fCover = cover;
+                img.setOnClickListener(v -> {
+                    android.content.Intent it = new android.content.Intent(MomentsActivity.this, ImageViewerActivity.class);
+                    it.putExtra("url", fCover);
+                    startActivity(it);
+                });
+            }
         }
 
         LinearLayout actions = Ui.row(this);

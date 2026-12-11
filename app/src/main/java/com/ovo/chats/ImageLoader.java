@@ -106,4 +106,32 @@ public class ImageLoader {
             });
         });
     }
+
+    /** 全屏看图：要原图，不用列表里的小图缓存 */
+    public interface BitmapCallback { void done(Bitmap bitmap); }
+
+    public static void loadFull(String url, BitmapCallback callback) {
+        if (url == null || url.trim().isEmpty()) { callback.done(null); return; }
+        final String key = Config.mediaUrl(url);
+        if (key.isEmpty()) { callback.done(null); return; }
+        POOL.execute(() -> {
+            Bitmap bitmap = null;
+            try {
+                HttpURLConnection conn = (HttpURLConnection) new URL(Api.withShare(key)).openConnection();
+                conn.setConnectTimeout(10000);
+                conn.setReadTimeout(20000);
+                conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36");
+                conn.setRequestProperty("Referer", Config.ORIGIN + "/");
+                if (!App.token.isEmpty()) conn.setRequestProperty("X-Token", App.token);
+                InputStream in = conn.getInputStream();
+                BitmapFactory.Options opt = new BitmapFactory.Options();
+                opt.inPreferredConfig = Bitmap.Config.ARGB_8888;
+                bitmap = BitmapFactory.decodeStream(in, null, opt);
+                in.close();
+                if (bitmap != null) { CACHE.put(key, bitmap); toDisk(key, bitmap); }
+            } catch (Exception ignored) {}
+            final Bitmap b = bitmap;
+            MAIN.post(() -> callback.done(b));
+        });
+    }
 }

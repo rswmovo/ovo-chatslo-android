@@ -897,6 +897,13 @@ public class ChatActivity extends Activity {
             String url = m.optString("image", m.optString("content", ""));
             if (!local.isEmpty() && new File(local).exists()) img.setImageBitmap(BitmapFactory.decodeFile(local));
             else ImageLoader.load(url, img);
+            final String fUrl = url, fLocal = local;
+            img.setOnClickListener(v -> {
+                Intent it = new Intent(ChatActivity.this, ImageViewerActivity.class);
+                it.putExtra("url", fUrl);
+                it.putExtra("local", fLocal);
+                startActivity(it);
+            });
             bubble.addView(img, Ui.lp(Ui.dp(this, 210), Ui.dp(this, 170)));
         } else if (type.equals("audio")) {
             JSONObject a = m.optJSONObject("audio");
