@@ -64,13 +64,18 @@ public class ForumDetailActivity extends Activity {
         listBox.setPadding(Ui.dp(this, 16), 0, Ui.dp(this, 16), Ui.dp(this, 12));
         scroll.addView(listBox);
 
+        View barLine = new View(this);
+        barLine.setBackgroundColor(Ui.LINE);
+        col.addView(barLine, new LinearLayout.LayoutParams(-1, 1));
         LinearLayout bar = Ui.row(this);
-        bar.setPadding(Ui.dp(this, 16), Ui.dp(this, 8), Ui.dp(this, 16), Ui.dp(this, 14));
+        bar.setGravity(Gravity.CENTER_VERTICAL);
+        bar.setBackgroundColor(Ui.WHITE);
+        bar.setPadding(Ui.dp(this, 14), Ui.dp(this, 10), Ui.dp(this, 14), Ui.dp(this, 12));
         col.addView(bar);
         TextView mic = MIcon.make(this, "mic.fill", 18, Ui.GREEN);
         mic.setGravity(Gravity.CENTER);
-        mic.setBackground(Ui.ripple(Ui.SOFT, Ui.dp(this, 21)));
-        LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(Ui.dp(this, 42), Ui.dp(this, 42));
+        mic.setBackground(Ui.ripple(0xFFF0EBFF, Ui.dp(this, 19)));
+        LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(Ui.dp(this, 38), Ui.dp(this, 38));
         mlp.rightMargin = Ui.dp(this, 8);
         bar.addView(mic, mlp);
         mic.setOnTouchListener((v, ev) -> {
@@ -81,11 +86,13 @@ public class ForumDetailActivity extends Activity {
         });
 
         input = Ui.field(this, "写评论…");
-        input.setBackground(Ui.shape(Ui.SOFT, Ui.dp(this, 20)));
+        input.setBackground(Ui.shape(Ui.SOFT, Ui.dp(this, 19)));
         input.setTextSize(14);
-        bar.addView(input, new LinearLayout.LayoutParams(0, Ui.dp(this, 42), 1f));
+        input.setPadding(Ui.dp(this, 15), 0, Ui.dp(this, 15), 0);
+        input.setSingleLine(true);
+        bar.addView(input, new LinearLayout.LayoutParams(0, Ui.dp(this, 38), 1f));
         TextView send = Ui.pill(this, "发送", Ui.GREEN, Color.WHITE);
-        LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(Ui.dp(this, 64), Ui.dp(this, 42));
+        LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(Ui.dp(this, 70), Ui.dp(this, 36));
         slp.leftMargin = Ui.dp(this, 8);
         bar.addView(send, slp);
         send.setOnClickListener(v -> submit(false, 0));
@@ -375,7 +382,12 @@ public class ForumDetailActivity extends Activity {
         if (audioUrl != null && !audioUrl.isEmpty()) {
             double dur = 0;
             if (araw instanceof JSONObject) dur = ((JSONObject) araw).optDouble("duration", 0);
-            TextView voice = Ui.text(this, dur > 0 ? String.format(Locale.US, "▶  语音 %.0f秒", dur) : "▶  语音", 13, Ui.GREEN, true);
+            if (dur <= 0) dur = r.optDouble("vdur", 0);
+            if (dur <= 0) dur = r.optDouble("audio_duration", 0);
+            if (dur <= 0) dur = r.optDouble("duration", 0);
+            long secs = (long) Math.ceil(dur);
+            if (secs < 1) secs = 1;
+            TextView voice = Ui.text(this, String.format(Locale.US, "▶  语音 %d\u2033", secs), 13, Ui.GREEN, true);
             voice.setGravity(Gravity.CENTER);
             voice.setBackground(Ui.ripple(Ui.SOFT, Ui.dp(this, 16)));
             voice.setPadding(Ui.dp(this, 14), Ui.dp(this, 6), Ui.dp(this, 14), Ui.dp(this, 6));
@@ -473,7 +485,7 @@ public class ForumDetailActivity extends Activity {
                 body.put("text", "");
                 JSONObject audio = new JSONObject();
                 audio.put("url", url);
-                audio.put("duration", voiceSeconds);
+                audio.put("duration", Math.max(1.0, Math.ceil(voiceSeconds)));
                 body.put("audio", audio);
                 Api.post("/forum_reply", body, (res, err) -> {
                     if (err != null || res == null || !Api.ok(res)) {
@@ -488,14 +500,34 @@ public class ForumDetailActivity extends Activity {
         });
     }
 
+    private android.media.MediaPlayer voicePlayer;
+
     private void playVoice(String url) {
         try {
+            if (voicePlayer != null) { voicePlayer.release(); voicePlayer = null; }
             android.media.MediaPlayer mp = new android.media.MediaPlayer();
+            voicePlayer = mp;
+            mp.setAudioAttributes(new android.media.AudioAttributes.Builder()
+                    .setUsage(android.media.AudioAttributes.USAGE_MEDIA)
+                    .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SPEECH)
+                    .build());
             mp.setDataSource(this, android.net.Uri.parse(Api.withShare(Config.mediaUrl(url))), VideoCache.headers());
-            mp.setOnPreparedListener(android.media.MediaPlayer::start);
-            mp.setOnCompletionListener(p -> { p.release(); });
+            mp.setOnPreparedListener(p -> { p.start(); ToastCompat.show(this, "播放中…"); });
+            mp.setOnCompletionListener(p -> { p.release(); if (voicePlayer == p) voicePlayer = null; });
+            mp.setOnErrorListener((p, what, extra) -> {
+                ToastCompat.show(this, "语音播放失败");
+                p.release();
+                if (voicePlayer == p) voicePlayer = null;
+                return true;
+            });
             mp.prepareAsync();
         } catch (Exception e) { ToastCompat.show(this, "语音播放失败"); }
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (voicePlayer != null) { voicePlayer.release(); voicePlayer = null; }
+        super.onDestroy();
     }
 
     private void submit(boolean reply, int rid) {

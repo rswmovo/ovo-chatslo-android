@@ -36,13 +36,42 @@ public class ContactsPage extends FrameLayout {
         add.setBackground(Ui.ripple(Ui.SOFT, Ui.dp(c, 18)));
         head.addView(add, new LinearLayout.LayoutParams(Ui.dp(c, 36), Ui.dp(c, 36)));
         add.setOnClickListener(v -> {
+            LinearLayout card = Ui.column(c);
+            card.setBackground(Ui.shape(Ui.WHITE, Ui.dp(c, 16)));
+            card.setPadding(Ui.dp(c, 6), Ui.dp(c, 6), Ui.dp(c, 6), Ui.dp(c, 6));
+            card.setElevation(Ui.dp(c, 12));
+
+            final android.widget.PopupWindow[] holder = new android.widget.PopupWindow[1];
             String[] items = {"扫一扫加入群聊", "添加好友", "创建群聊"};
-            new android.app.AlertDialog.Builder(c)
-                    .setItems(items, (d, which) -> {
-                        if (which == 0) c.startActivity(new Intent(c, QrScanActivity.class));
-                        else if (which == 1) c.startActivity(new Intent(c, AddFriendActivity.class));
-                        else c.startActivity(new Intent(c, GroupCreateActivity.class));
-                    }).show();
+            String[] icons = {"qrcode.viewfinder", "person.badge.plus", "person.3.fill"};
+            for (int i = 0; i < items.length; i++) {
+                final int which = i;
+                LinearLayout row = Ui.row(c);
+                row.setGravity(Gravity.CENTER_VERTICAL);
+                row.setPadding(Ui.dp(c, 12), 0, Ui.dp(c, 12), 0);
+                row.setBackground(Ui.ripple(Ui.SOFT, Ui.dp(c, 10)));
+                TextView ic = MIcon.make(c, icons[i], 17, Ui.GREEN);
+                ic.setGravity(Gravity.CENTER);
+                row.addView(ic, new LinearLayout.LayoutParams(Ui.dp(c, 26), Ui.dp(c, 40)));
+                TextView label = Ui.text(c, items[i], 14, Ui.INK, false);
+                LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(0, Ui.dp(c, 44), 1f);
+                llp.leftMargin = Ui.dp(c, 8);
+                row.addView(label, llp);
+                row.setOnClickListener(x -> {
+                    if (holder[0] != null) holder[0].dismiss();
+                    if (which == 0) c.startActivity(new Intent(c, QrScanActivity.class));
+                    else if (which == 1) c.startActivity(new Intent(c, AddFriendActivity.class));
+                    else c.startActivity(new Intent(c, GroupCreateActivity.class));
+                });
+                card.addView(row, new LinearLayout.LayoutParams(-1, Ui.dp(c, 44)));
+            }
+            android.widget.PopupWindow pw = new android.widget.PopupWindow(card,
+                    Ui.dp(c, 200), android.widget.LinearLayout.LayoutParams.WRAP_CONTENT, true);
+            holder[0] = pw;
+            pw.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT));
+            pw.setOutsideTouchable(true);
+            pw.setElevation(Ui.dp(c, 12));
+            pw.showAsDropDown(add, -Ui.dp(c, 164), Ui.dp(c, 6));
         });
 
         ScrollView scroll = new ScrollView(c);

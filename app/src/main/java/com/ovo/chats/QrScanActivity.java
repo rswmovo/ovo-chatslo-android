@@ -46,19 +46,27 @@ public class QrScanActivity extends Activity implements SurfaceHolder.Callback, 
         root.addView(surface, new FrameLayout.LayoutParams(-1, -1));
         surface.getHolder().addCallback(this);
 
-        TextView back = MIcon.make(this, "xmark", 18, Color.WHITE);
+        TextView back = Ui.text(this, "✕  关闭", 14, Color.WHITE, true);
         back.setGravity(Gravity.CENTER);
-        back.setBackground(Ui.shape(0x33000000, Ui.dp(this, 20)));
-        FrameLayout.LayoutParams blp = new FrameLayout.LayoutParams(Ui.dp(this, 40), Ui.dp(this, 40), Gravity.TOP | Gravity.START);
+        back.setBackground(Ui.shape(0x73000000, Ui.dp(this, 19)));
+        FrameLayout.LayoutParams blp = new FrameLayout.LayoutParams(Ui.dp(this, 88), Ui.dp(this, 38), Gravity.TOP | Gravity.START);
         blp.leftMargin = Ui.dp(this, 16); blp.topMargin = Ui.dp(this, 46);
         root.addView(back, blp);
         back.setOnClickListener(v -> finish());
+
+        TextView album = Ui.text(this, "从相册选择二维码", 14, Color.WHITE, true);
+        album.setGravity(Gravity.CENTER);
+        album.setBackground(Ui.ripple(0x33FFFFFF, Ui.dp(this, 22)));
+        FrameLayout.LayoutParams alp = new FrameLayout.LayoutParams(Ui.dp(this, 180), Ui.dp(this, 44), Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+        alp.bottomMargin = Ui.dp(this, 24);
+        root.addView(album, alp);
+        album.setOnClickListener(v -> pickFromAlbum());
 
         tip = Ui.text(this, "对准群二维码，自动进群", 13, Color.WHITE, false);
         tip.setGravity(Gravity.CENTER);
         tip.setBackground(Ui.shape(0x66000000, Ui.dp(this, 14)));
         FrameLayout.LayoutParams tlp = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
-        tlp.bottomMargin = Ui.dp(this, 80);
+        tlp.bottomMargin = Ui.dp(this, 84);
         tip.setPadding(Ui.dp(this, 18), Ui.dp(this, 8), Ui.dp(this, 18), Ui.dp(this, 8));
         root.addView(tip, tlp);
 
@@ -139,6 +147,41 @@ public class QrScanActivity extends Activity implements SurfaceHolder.Callback, 
                 });
             }
         }).start();
+    }
+
+    private static final int REQ_ALBUM = 72;
+
+    private void pickFromAlbum() {
+        try {
+            Intent it = new Intent(Intent.ACTION_PICK, android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI);
+            it.setType("image/*");
+            startActivityForResult(it, REQ_ALBUM);
+        } catch (Exception e) {
+            tip.setText("相册打不开");
+        }
+    }
+
+    @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode != REQ_ALBUM || resultCode != RESULT_OK || data == null || data.getData() == null) return;
+        try {
+            android.graphics.Bitmap bmp = android.provider.MediaStore.Images.Media.getBitmap(getContentResolver(), data.getData());
+            if (bmp == null) { tip.setText("图片读不出来"); return; }
+            int bw = bmp.getWidth(), bh = bmp.getHeight();
+            int[] pixels = new int[bw * bh];
+            bmp.getPixels(pixels, 0, bw, 0, 0, bw, bh);
+            com.google.zxing.RGBLuminanceSource src = new com.google.zxing.RGBLuminanceSource(bw, bh, pixels);
+            BinaryBitmap bb = new BinaryBitmap(new HybridBinarizer(src));
+            String text = null;
+            try { text = new MultiFormatReader().decode(bb).getText(); } catch (Exception ignored) {}
+            if (text == null || text.isEmpty()) { tip.setText("这张图里没找到二维码"); return; }
+            if (handled) return;
+            handled = true;
+            tip.setText("已识别，正在进群…");
+            joinGroup(text);
+        } catch (Exception e) {
+            tip.setText("识别失败");
+        }
     }
 
     private String parseGid(String raw) {
