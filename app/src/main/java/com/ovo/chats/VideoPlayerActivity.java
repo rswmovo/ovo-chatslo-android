@@ -45,6 +45,7 @@ public class VideoPlayerActivity extends Activity {
             videoUrl = videoUrl.contains("/") ? Config.ORIGIN + "/" + videoUrl : Config.ORIGIN + "/uploads/" + videoUrl;
         }
         if (videoUrl.isEmpty()) videoUrl = "android.resource://" + getPackageName() + "/" + R.raw.demo_video;
+        videoUrl = Api.withShare(videoUrl);
         if (title == null) title = "视频";
         if (sub == null) sub = "OVO 视频号";
         try { moment = new JSONObject(getIntent().getStringExtra("moment")); }

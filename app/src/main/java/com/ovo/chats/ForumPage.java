@@ -268,6 +268,21 @@ public class ForumPage extends FrameLayout {
             }
         }
 
+        String vurl = "";
+        Object vraw = p.opt("video");
+        if (vraw instanceof String) vurl = (String) vraw;
+        else if (vraw instanceof JSONObject) vurl = ((JSONObject) vraw).optString("url", "");
+        if (vurl != null && !vurl.isEmpty()) {
+            FrameLayout vbox = new FrameLayout(c);
+            vbox.setBackground(Ui.shape(0xFF14121C, Ui.dp(c, 12)));
+            LinearLayout.LayoutParams vlp = new LinearLayout.LayoutParams(-1, Ui.dp(c, 120));
+            vlp.topMargin = Ui.dp(c, 8);
+            card.addView(vbox, vlp);
+            TextView vlabel = Ui.text(c, "▶  视频", 13, Color.WHITE, true);
+            vlabel.setGravity(Gravity.CENTER);
+            vbox.addView(vlabel, new FrameLayout.LayoutParams(-1, -1));
+        }
+
         LinearLayout foot = Ui.row(c);
         LinearLayout.LayoutParams flp = new LinearLayout.LayoutParams(-1, -2);
         flp.topMargin = Ui.dp(c, 10);
