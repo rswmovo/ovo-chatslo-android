@@ -345,6 +345,20 @@ public class NewYearActivity extends Activity {
         });
         bar.addView(panelInput, new LinearLayout.LayoutParams(0, Ui.dp(this, 34), 1f));
 
+        /* 草稿：退出再进来还在 */
+        String nyDraft = getSharedPreferences("ovo_drafts", MODE_PRIVATE).getString("ny_draft", "");
+        if (nyDraft != null && !nyDraft.isEmpty()) panelInput.setText(nyDraft);
+        panelInput.addTextChangedListener(new android.text.TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence c, int a2, int b2, int d2) {}
+            @Override public void onTextChanged(CharSequence c, int a2, int b2, int d2) {}
+            @Override public void afterTextChanged(android.text.Editable e) {
+                String t = e.toString();
+                android.content.SharedPreferences sp = getSharedPreferences("ovo_drafts", MODE_PRIVATE);
+                if (t.trim().isEmpty()) sp.edit().remove("ny_draft").apply();
+                else sp.edit().putString("ny_draft", t).apply();
+            }
+        });
+
         TextView send = Ui.text(this, "发送", 12, 0xFF000000, true);
         send.setGravity(Gravity.CENTER);
         send.setBackground(Ui.shape(0xFFFFFFFF, Ui.dp(this, 15)));
@@ -469,6 +483,7 @@ public class NewYearActivity extends Activity {
         String text = panelInput.getText().toString().trim();
         if (text.isEmpty()) return;
         panelInput.setText("");
+        getSharedPreferences("ovo_drafts", MODE_PRIVATE).edit().remove("ny_draft").apply();
         JSONObject local = new JSONObject();
         try {
             local.put("id", "tmp-" + System.currentTimeMillis());

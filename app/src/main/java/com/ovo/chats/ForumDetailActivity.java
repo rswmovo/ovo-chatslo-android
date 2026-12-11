@@ -92,6 +92,20 @@ public class ForumDetailActivity extends Activity {
         input.setPadding(Ui.dp(this, 15), 0, Ui.dp(this, 15), 0);
         input.setSingleLine(true);
         bar.addView(input, new LinearLayout.LayoutParams(0, Ui.dp(this, 38), 1f));
+
+        /* 评论草稿：退出再进来还在 */
+        String savedDraft = getSharedPreferences("ovo_drafts", MODE_PRIVATE).getString(forumDraftKey(), "");
+        if (savedDraft != null && !savedDraft.isEmpty()) input.setText(savedDraft);
+        input.addTextChangedListener(new android.text.TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence c, int a2, int b2, int d2) {}
+            @Override public void onTextChanged(CharSequence c, int a2, int b2, int d2) {}
+            @Override public void afterTextChanged(android.text.Editable e) {
+                String t = e.toString();
+                android.content.SharedPreferences sp = getSharedPreferences("ovo_drafts", MODE_PRIVATE);
+                if (t.trim().isEmpty()) sp.edit().remove(forumDraftKey()).apply();
+                else sp.edit().putString(forumDraftKey(), t).apply();
+            }
+        });
         TextView send = Ui.pill(this, "发送", Ui.GREEN, Color.WHITE);
         LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(Ui.dp(this, 70), Ui.dp(this, 36));
         slp.leftMargin = Ui.dp(this, 8);
@@ -416,6 +430,37 @@ public class ForumDetailActivity extends Activity {
             foot.addView(pin);
             pin.setOnClickListener(v -> pinReply(r.optInt("id", 0), !r.optBoolean("pinned", false)));
         }
+        boolean mineReply = r.optBoolean("is_mine", false)
+                || (r.optInt("uid", 0) > 0 && r.optInt("uid", 0) == App.myId());
+        if (mineReply) {
+            TextView del = Ui.text(this, "  删除", 11, Ui.DANGER, true);
+            foot.addView(del);
+            del.setOnClickListener(v -> confirmDeleteReply(r.optInt("id", 0)));
+        }
+    }
+
+    private void confirmDeleteReply(int rid) {
+        if (rid <= 0) return;
+        new android.app.AlertDialog.Builder(this)
+                .setTitle("删除这条评论？")
+                .setMessage("删除后其他人也看不到，不能恢复。")
+                .setNegativeButton("取消", null)
+                .setPositiveButton("删除", (d, w) -> {
+                    try {
+                        JSONObject body = new JSONObject();
+                        body.put("pid", post.optInt("id", 0));
+                        body.put("rid", rid);
+                        body.put("id", rid);
+                        Api.post("/forum_del_reply", body, (json, error) -> {
+                            if (error != null || !Api.ok(json)) { ToastCompat.show(this, "服务器暂不支持删除评论"); return; }
+                            listBox.removeAllViews();
+                            renderPost();
+                            loadPage(1, false);
+                            ToastCompat.show(this, "已删除");
+                        });
+                    } catch (Exception ignored) {}
+                })
+                .show();
     }
 
     private void pinReply(int rid, boolean pin) {
@@ -601,6 +646,12 @@ public class ForumDetailActivity extends Activity {
         super.onDestroy();
     }
 
+    private String forumDraftKey() { return "forum_comment_" + post.optInt("id", 0); }
+
+    private void draftClear() {
+        getSharedPreferences("ovo_drafts", MODE_PRIVATE).edit().remove(forumDraftKey()).apply();
+    }
+
     private void submit(boolean reply, int rid) {
         String text = input.getText().toString().trim();
         if (text.isEmpty()) return;
@@ -610,6 +661,7 @@ public class ForumDetailActivity extends Activity {
             body.put("text", text);
             if (rid > 0) body.put("parent", rid);
             input.setText("");
+            draftClear();
             Api.post("/forum_reply", body, (json, error) -> {
                 if (error != null) { ToastCompat.show(this, error); return; }
                 if (!Api.ok(json)) { ToastCompat.show(this, Api.error(json, "发送失败")); return; }

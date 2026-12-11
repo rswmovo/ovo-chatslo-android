@@ -1150,7 +1150,7 @@ public class ChatActivity extends Activity {
         final android.view.GestureDetector detector = new android.view.GestureDetector(this,
                 new android.view.GestureDetector.SimpleOnGestureListener() {
             @Override public boolean onDown(android.view.MotionEvent e) { return true; }
-            @Override public void onLongPress(android.view.MotionEvent e) { messageMenu(m); }
+            @Override public void onLongPress(android.view.MotionEvent e) { messageMenu(m, bubble); }
             @Override public boolean onSingleTapUp(android.view.MotionEvent e) {
                 if (type.equals("video")) { openVideo(m); return true; }
                 return false;
@@ -1203,8 +1203,8 @@ public class ChatActivity extends Activity {
             }
             return true;
         });
-        row.setOnLongClickListener(v -> { messageMenu(m); return true; });
-        bubble.setOnLongClickListener(v -> { messageMenu(m); return true; });
+        row.setOnLongClickListener(v -> { messageMenu(m, bubble); return true; });
+        bubble.setOnLongClickListener(v -> { messageMenu(m, bubble); return true; });
 
         slideWrap.addView(row, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         slideWrap.addView(quoteHint, hlp);
@@ -1484,51 +1484,93 @@ public class ChatActivity extends Activity {
         });
     }
 
-    private void messageMenu(JSONObject m) {
-        Dialog d = new Dialog(this);
-        LinearLayout box = Ui.column(this);
-        box.setBackground(Ui.shape(Ui.WHITE, 0));
-        box.setPadding(0, Ui.dp(this, 8), 0, Ui.dp(this, 10));
-        addMenuItem(box, "引用", () -> { setQuote(m); d.dismiss(); });
-        addMenuItem(box, "回复", () -> { setQuote(m); d.dismiss(); });
-        addMenuItem(box, "复制", () -> {
+    /** 长按消息：贴着气泡弹出的浮层菜单，不用底部系统列表 */
+    private void messageMenu(JSONObject m, View anchor) {
+        LinearLayout card = Ui.column(this);
+        card.setBackground(Ui.shape(Ui.WHITE, Ui.dp(this, 16)));
+        card.setPadding(Ui.dp(this, 6), Ui.dp(this, 6), Ui.dp(this, 6), Ui.dp(this, 6));
+
+        final android.widget.PopupWindow[] holder = new android.widget.PopupWindow[1];
+        java.util.List<String> labels = new java.util.ArrayList<>();
+        java.util.List<Runnable> actions = new java.util.ArrayList<>();
+
+        labels.add("引用"); actions.add(() -> setQuote(m));
+        labels.add("回复"); actions.add(() -> setQuote(m));
+        labels.add("复制"); actions.add(() -> {
             android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
             cm.setPrimaryClip(android.content.ClipData.newPlainText("OVO", m.optString("content", "")));
-            Toast.makeText(this, "已复制", Toast.LENGTH_SHORT).show(); d.dismiss();
+            ToastCompat.show(this, "已复制");
         });
         if ("audio".equals(m.optString("type", ""))) {
-            addMenuItem(box, "播放语速", () -> { d.dismiss(); pickVoiceRate(); });
+            labels.add("播放语速"); actions.add(this::pickVoiceRate);
         }
-        addMenuItem(box, "加表情", () -> { toggleReaction(m); d.dismiss(); });
-        addMenuItem(box, "转发", () -> { d.dismiss(); forwardMessage(m); });
-        addMenuItem(box, "多选删除", () -> { d.dismiss(); multiSelectDelete(); });
-        addMenuItem(box, "删除本条", () -> {
-            d.dismiss();
-            new android.app.AlertDialog.Builder(this)
-                    .setTitle("删除这条消息")
-                    .setMessage("只从本机删除，对方那边不受影响。")
-                    .setNegativeButton("取消", null)
-                    .setPositiveButton("删除", (dl, w2) -> {
-                        MessageStore.remove(peer, gid, m.optString("id"));
-                        renderMessages();
-                        ToastCompat.show(this, "已删除");
-                    })
-                    .show();
-        });
+        labels.add("加表情"); actions.add(() -> toggleReaction(m));
+        labels.add("转发"); actions.add(() -> forwardMessage(m));
+        labels.add("多选删除"); actions.add(this::multiSelectDelete);
+        labels.add("删除本条"); actions.add(() -> new android.app.AlertDialog.Builder(this)
+                .setTitle("删除这条消息")
+                .setMessage("只从本机删除，对方那边不受影响。")
+                .setNegativeButton("取消", null)
+                .setPositiveButton("删除", (dl, w2) -> {
+                    MessageStore.remove(peer, gid, m.optString("id"));
+                    renderMessages();
+                    ToastCompat.show(this, "已删除");
+                })
+                .show());
         if (isMine(m)) {
-            addMenuItem(box, "编辑", () -> { editMessage(m); d.dismiss(); });
-            addMenuItem(box, "撤回", () -> { recallMessage(m); d.dismiss(); });
+            labels.add("编辑"); actions.add(() -> editMessage(m));
+            labels.add("撤回"); actions.add(() -> recallMessage(m));
         }
-        addMenuItem(box, "取消", d::dismiss);
-        d.setContentView(box);
-        Window w = d.getWindow();
-        if (w != null) {
-            w.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
-            w.setGravity(Gravity.BOTTOM);
-            w.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            w.setDimAmount(0.25f); w.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
+
+        for (int i = 0; i < labels.size(); i++) {
+            final int index = i;
+            String label = labels.get(i);
+            boolean danger = label.equals("撤回") || label.equals("删除本条");
+            LinearLayout row = Ui.row(this);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setPadding(Ui.dp(this, 10), 0, Ui.dp(this, 12), 0);
+            row.setBackground(Ui.ripple(Ui.SOFT, Ui.dp(this, 10)));
+
+            View dot = new View(this);
+            dot.setBackground(Ui.shape(danger ? Ui.DANGER : Ui.GREEN, Ui.dp(this, 2)));
+            LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(Ui.dp(this, 4), Ui.dp(this, 4));
+            dlp.rightMargin = Ui.dp(this, 10);
+            row.addView(dot, dlp);
+
+            TextView t = Ui.text(this, label, 14, danger ? Ui.DANGER : Ui.INK, true);
+            row.addView(t, new LinearLayout.LayoutParams(0, -2, 1f));
+            row.setOnClickListener(v -> {
+                if (holder[0] != null) holder[0].dismiss();
+                actions.get(index).run();
+            });
+            card.addView(row, new LinearLayout.LayoutParams(-1, Ui.dp(this, 42)));
         }
-        d.show();
+
+        int cardW = Ui.dp(this, 168);
+        android.widget.PopupWindow pw = new android.widget.PopupWindow(card, cardW,
+                android.widget.LinearLayout.LayoutParams.WRAP_CONTENT, true);
+        holder[0] = pw;
+        pw.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
+        pw.setOutsideTouchable(true);
+        pw.setElevation(Ui.dp(this, 12));
+
+        card.measure(View.MeasureSpec.makeMeasureSpec(cardW, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+        int cardH = card.getMeasuredHeight();
+
+        int[] anchorPos = new int[2];
+        anchor.getLocationOnScreen(anchorPos);
+        View decor = getWindow().getDecorView();
+        int[] rootPos = new int[2];
+        decor.getLocationOnScreen(rootPos);
+        int screenW = getResources().getDisplayMetrics().widthPixels;
+        int ax = anchorPos[0] - rootPos[0];
+        int ay = anchorPos[1] - rootPos[1];
+        int x = isMine(m) ? ax + anchor.getWidth() - cardW : ax;
+        x = Math.max(Ui.dp(this, 8), Math.min(x, screenW - cardW - Ui.dp(this, 8)));
+        int y = ay + anchor.getHeight() / 2 - cardH / 2;
+        y = Math.max(Ui.dp(this, 16), y);
+        pw.showAtLocation(decor, Gravity.NO_GRAVITY, x, y);
     }
 
     private void addMenuItem(LinearLayout box, String label, Runnable action) {

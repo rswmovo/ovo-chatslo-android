@@ -16,13 +16,13 @@ import org.json.JSONObject;
 
 /** 账号丢失：邮箱验证码重置密码 */
 public class ForgotActivity extends Activity {
-    private static final int BG = 0xFF0E0E11;
-    private static final int CARD = 0xFF17171B;
-    private static final int FIELD = 0xFF232329;
-    private static final int TEXT = 0xFFFFFFFF;
-    private static final int SUB = 0xFF9A9AA2;
-    private static final int BLUE = 0xFF2F6BFF;
-    private static final int ON_BLUE = 0xFF0B0B0F;
+    private static int BG() { return Ui.DARK ? 0xFF0E0E11 : 0xFFFBF8FF; }
+    private static int CARD() { return Ui.DARK ? 0xFF17171B : 0xFFFFFFFF; }
+    private static int FIELD() { return Ui.DARK ? 0xFF232329 : 0xFFF2EFF8; }
+    private static int TEXT() { return Ui.DARK ? 0xFFFFFFFF : 0xFF17141F; }
+    private static int SUB() { return Ui.DARK ? 0xFF9A9AA2 : 0xFF6B6579; }
+    private static int BLUE() { return Ui.DARK ? 0xFF2F6BFF : 0xFF2E5CF0; }
+    private static int ON_BLUE() { return 0xFF0B0B0F; }
 
     private EditText emailField, codeField, passField;
     private TextView codeBtn, status;
@@ -30,11 +30,12 @@ public class ForgotActivity extends Activity {
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
-        getWindow().setStatusBarColor(BG);
+        getWindow().setStatusBarColor(BG());
+        getWindow().getDecorView().setSystemUiVisibility(Ui.DARK ? 0 : View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);
         getWindow().getDecorView().setSystemUiVisibility(0);
 
         FrameLayout host = new FrameLayout(this);
-        host.setBackgroundColor(BG);
+        host.setBackgroundColor(BG());
         setContentView(host);
 
         android.widget.ScrollView scroll = new android.widget.ScrollView(this);
@@ -45,19 +46,19 @@ public class ForgotActivity extends Activity {
         col.setPadding(Ui.dp(this, 22), Ui.dp(this, 52), Ui.dp(this, 22), Ui.dp(this, 28));
         scroll.addView(col, new android.widget.ScrollView.LayoutParams(-1, -2));
 
-        TextView back = Ui.text(this, "←  返回", 14, SUB, false);
+        TextView back = Ui.text(this, "←  返回", 14, SUB(), false);
         back.setPadding(0, 0, 0, Ui.dp(this, 16));
         back.setOnClickListener(v -> finish());
         col.addView(back);
 
-        col.addView(Ui.text(this, "账号丢失", 28, TEXT, true));
-        TextView sub = Ui.text(this, "填绑定过的邮箱，收验证码后设新密码。账号 ID 忘了也可以找回来。", 13, SUB, false);
+        col.addView(Ui.text(this, "账号丢失", 28, TEXT(), true));
+        TextView sub = Ui.text(this, "填绑定过的邮箱，收验证码后设新密码。账号 ID 忘了也可以找回来。", 13, SUB(), false);
         LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(-1, -2);
         slp.topMargin = Ui.dp(this, 6);
         col.addView(sub, slp);
 
         LinearLayout card = Ui.column(this);
-        card.setBackground(Ui.shape(CARD, Ui.dp(this, 28)));
+        card.setBackground(Ui.shape(CARD(), Ui.dp(this, 28)));
         card.setPadding(Ui.dp(this, 16), Ui.dp(this, 16), Ui.dp(this, 16), Ui.dp(this, 18));
         LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(-1, -2);
         clp.topMargin = Ui.dp(this, 20);
@@ -74,7 +75,7 @@ public class ForgotActivity extends Activity {
         codeRow.addView(codeField, new LinearLayout.LayoutParams(0, Ui.dp(this, 56), 1f));
         codeBtn = Ui.text(this, "获取验证码", 13, Color.WHITE, true);
         codeBtn.setGravity(Gravity.CENTER);
-        codeBtn.setBackground(Ui.ripple(BLUE, Ui.dp(this, 18)));
+        codeBtn.setBackground(Ui.ripple(BLUE(), Ui.dp(this, 18)));
         LinearLayout.LayoutParams cblp = new LinearLayout.LayoutParams(Ui.dp(this, 108), Ui.dp(this, 56));
         cblp.leftMargin = Ui.dp(this, 10);
         codeRow.addView(codeBtn, cblp);
@@ -85,15 +86,15 @@ public class ForgotActivity extends Activity {
         passField = input("至少 3 位", true);
         card.addView(passField, boxLp(8));
 
-        TextView submit = Ui.text(this, "→  重置密码", 17, ON_BLUE, true);
+        TextView submit = Ui.text(this, "→  重置密码", 17, ON_BLUE(), true);
         submit.setGravity(Gravity.CENTER);
-        submit.setBackground(Ui.ripple(BLUE, Ui.dp(this, 30)));
+        submit.setBackground(Ui.ripple(BLUE(), Ui.dp(this, 30)));
         LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(-1, Ui.dp(this, 60));
         blp.topMargin = Ui.dp(this, 22);
         col.addView(submit, blp);
         submit.setOnClickListener(v -> doReset());
 
-        status = Ui.text(this, "", 12, SUB, false);
+        status = Ui.text(this, "", 12, SUB(), false);
         status.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams stp = new LinearLayout.LayoutParams(-1, -2);
         stp.topMargin = Ui.dp(this, 12);
@@ -101,7 +102,7 @@ public class ForgotActivity extends Activity {
     }
 
     private TextView label(String s) {
-        TextView t = Ui.text(this, s, 13.5f, TEXT, false);
+        TextView t = Ui.text(this, s, 13.5f, TEXT(), false);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
         lp.topMargin = Ui.dp(this, 6);
         t.setLayoutParams(lp);
@@ -118,11 +119,11 @@ public class ForgotActivity extends Activity {
         EditText e = new EditText(this);
         e.setHint(hint);
         e.setHintTextColor(0xFF6E6E78);
-        e.setTextColor(TEXT);
+        e.setTextColor(TEXT());
         e.setTextSize(15);
         e.setSingleLine(true);
         e.setTypeface(Typeface.create("sans-serif", Typeface.NORMAL));
-        e.setBackground(Ui.shape(FIELD, Ui.dp(this, 20)));
+        e.setBackground(Ui.shape(FIELD(), Ui.dp(this, 20)));
         e.setPadding(Ui.dp(this, 16), 0, Ui.dp(this, 16), 0);
         if (password) e.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
         return e;

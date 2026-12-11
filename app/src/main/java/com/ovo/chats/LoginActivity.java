@@ -137,13 +137,14 @@ public class LoginActivity extends Activity {
     }
 
     /* ---------- 登录页（深色版，参考图风格） ---------- */
-    private static final int D_BG = 0xFF0E0E11;
-    private static final int D_CARD = 0xFF17171B;
-    private static final int D_FIELD = 0xFF232329;
-    private static final int D_TEXT = 0xFFFFFFFF;
-    private static final int D_SUB = 0xFF9A9AA2;
-    private static final int D_BLUE = 0xFF2F6BFF;
-    private static final int D_ON_BLUE = 0xFF0B0B0F;
+    /* 登录 / 注册 / 找回密码：跟随系统深浅色 */
+    private static int D_BG() { return Ui.DARK ? 0xFF0E0E11 : 0xFFFBF8FF; }
+    private static int D_CARD() { return Ui.DARK ? 0xFF17171B : 0xFFFFFFFF; }
+    private static int D_FIELD() { return Ui.DARK ? 0xFF232329 : 0xFFF2EFF8; }
+    private static int D_TEXT() { return Ui.DARK ? 0xFFFFFFFF : 0xFF17141F; }
+    private static int D_SUB() { return Ui.DARK ? 0xFF9A9AA2 : 0xFF6B6579; }
+    private static int D_BLUE() { return Ui.DARK ? 0xFF2F6BFF : 0xFF2E5CF0; }
+    private static int D_ON_BLUE() { return 0xFF0B0B0F; }
 
     private TextView segLogin, segRegister;
     private View segIndicator;
@@ -151,13 +152,13 @@ public class LoginActivity extends Activity {
 
     private void buildLogin(FrameLayout host) {
         Window w = getWindow();
-        w.setStatusBarColor(D_BG);
-        w.setNavigationBarColor(D_BG);
-        w.getDecorView().setSystemUiVisibility(0);
+        w.setStatusBarColor(D_BG());
+        w.setNavigationBarColor(D_BG());
+        w.getDecorView().setSystemUiVisibility(Ui.DARK ? 0 : View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);
 
         if (!App.token.isEmpty() || App.guest) { openMain(); return; }
 
-        host.setBackgroundColor(D_BG);
+        host.setBackgroundColor(D_BG());
 
         android.widget.ScrollView scroll = new android.widget.ScrollView(this);
         scroll.setFillViewport(true);
@@ -181,13 +182,13 @@ public class LoginActivity extends Activity {
         logoLp.gravity = Gravity.CENTER_HORIZONTAL;
         col.addView(logoBox, logoLp);
 
-        TextView title = Ui.text(this, "ovo-chatslo", 32, D_TEXT, true);
+        TextView title = Ui.text(this, "ovo-chatslo", 32, D_TEXT(), true);
         title.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(-1, -2);
         tlp.topMargin = Ui.dp(this, 18);
         col.addView(title, tlp);
 
-        TextView sub = Ui.text(this, "原生客户端 · 端到端加密", 14, D_SUB, false);
+        TextView sub = Ui.text(this, "原生客户端 · 端到端加密", 14, D_SUB(), false);
         sub.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(-1, -2);
         slp.topMargin = Ui.dp(this, 8);
@@ -195,7 +196,7 @@ public class LoginActivity extends Activity {
 
         /* 表单卡片 */
         LinearLayout card = Ui.column(this);
-        card.setBackground(Ui.shape(D_CARD, Ui.dp(this, 28)));
+        card.setBackground(Ui.shape(D_CARD(), Ui.dp(this, 28)));
         card.setPadding(Ui.dp(this, 16), Ui.dp(this, 16), Ui.dp(this, 16), Ui.dp(this, 18));
         LinearLayout.LayoutParams cardLp = new LinearLayout.LayoutParams(-1, -2);
         cardLp.topMargin = Ui.dp(this, 22);
@@ -227,13 +228,13 @@ public class LoginActivity extends Activity {
 
         checkBox = Ui.text(this, "", 11, Color.WHITE, true);
         checkBox.setGravity(Gravity.CENTER);
-        checkBox.setBackground(Ui.shape(0xFF232329, Ui.dp(this, 6)));
+        checkBox.setBackground(Ui.shape(D_FIELD(), Ui.dp(this, 6)));
         legalRow.addView(checkBox, new LinearLayout.LayoutParams(Ui.dp(this, 22), Ui.dp(this, 22)));
 
-        TextView lbl = Ui.text(this, " 我已阅读并同意《用户守则》和《隐私政策》", 11.5f, D_SUB, false);
+        TextView lbl = Ui.text(this, " 我已阅读并同意《用户守则》和《隐私政策》", 11.5f, D_SUB(), false);
         legalRow.addView(lbl, new LinearLayout.LayoutParams(0, -2, 1f));
 
-        TextView look = Ui.text(this, "查看", 11.5f, D_BLUE, true);
+        TextView look = Ui.text(this, "查看", 11.5f, D_BLUE(), true);
         look.setPadding(Ui.dp(this, 10), 0, 0, 0);
         legalRow.addView(look);
 
@@ -241,16 +242,16 @@ public class LoginActivity extends Activity {
             checked = !checked;
             checkBox.setText(checked ? MIcon.glyph("checkmark") : "");
             checkBox.setTypeface(MIcon.typeface(this));
-            checkBox.setBackground(Ui.shape(checked ? D_BLUE : 0xFF232329, Ui.dp(LoginActivity.this, 6)));
+            checkBox.setBackground(Ui.shape(checked ? D_BLUE() : 0xFF232329, Ui.dp(LoginActivity.this, 6)));
         };
         checkBox.setOnClickListener(toggle);
         lbl.setOnClickListener(toggle);
         look.setOnClickListener(v -> startActivity(new Intent(this, LegalActivity.class)));
 
         /* 主按钮 */
-        primary = Ui.text(this, "→  登录", 17, D_ON_BLUE, true);
+        primary = Ui.text(this, "→  登录", 17, D_ON_BLUE(), true);
         primary.setGravity(Gravity.CENTER);
-        primary.setBackground(Ui.ripple(D_BLUE, Ui.dp(this, 30)));
+        primary.setBackground(Ui.ripple(D_BLUE(), Ui.dp(this, 30)));
         LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(-1, Ui.dp(this, 60));
         blp.topMargin = Ui.dp(this, 22);
         col.addView(primary, blp);
@@ -262,30 +263,30 @@ public class LoginActivity extends Activity {
         lklp.topMargin = Ui.dp(this, 14);
         col.addView(links, lklp);
 
-        TextView reg = Ui.text(this, "注册新账号", 13, D_BLUE, true);
+        TextView reg = Ui.text(this, "注册新账号", 13, D_BLUE(), true);
         reg.setGravity(Gravity.CENTER);
         reg.setPadding(Ui.dp(this, 10), Ui.dp(this, 8), Ui.dp(this, 10), Ui.dp(this, 8));
         reg.setOnClickListener(v -> startActivity(new Intent(this, RegisterActivity.class)));
         links.addView(reg);
 
-        TextView dotSep = Ui.text(this, "·", 13, D_SUB, false);
+        TextView dotSep = Ui.text(this, "·", 13, D_SUB(), false);
         links.addView(dotSep);
 
-        TextView lost = Ui.text(this, "账号丢失？重置密码", 13, D_SUB, false);
+        TextView lost = Ui.text(this, "账号丢失？重置密码", 13, D_SUB(), false);
         lost.setGravity(Gravity.CENTER);
         lost.setPadding(Ui.dp(this, 10), Ui.dp(this, 8), Ui.dp(this, 10), Ui.dp(this, 8));
         lost.setOnClickListener(v -> startActivity(new Intent(this, ForgotActivity.class)));
         links.addView(lost);
 
-        status = Ui.text(this, "", 12, D_SUB, false);
+        status = Ui.text(this, "", 12, D_SUB(), false);
         status.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams stp = new LinearLayout.LayoutParams(-1, -2);
         stp.topMargin = Ui.dp(this, 12);
         col.addView(status, stp);
 
-        TextView guest = Ui.text(this, "游客模式", 13, D_SUB, false);
+        TextView guest = Ui.text(this, "游客模式", 13, D_SUB(), false);
         guest.setGravity(Gravity.CENTER);
-        guest.setBackground(Ui.ripple(0xFF1B1B21, Ui.dp(this, 18)));
+        guest.setBackground(Ui.ripple(D_FIELD(), Ui.dp(this, 18)));
         LinearLayout.LayoutParams glp = new LinearLayout.LayoutParams(-1, Ui.dp(this, 42));
         glp.topMargin = Ui.dp(this, 6);
         col.addView(guest, glp);
@@ -297,21 +298,21 @@ public class LoginActivity extends Activity {
     }
 
     private TextView segText(String label) {
-        TextView t = Ui.text(this, label, 15, D_SUB, true);
+        TextView t = Ui.text(this, label, 15, D_SUB(), true);
         t.setGravity(Gravity.CENTER);
         return t;
     }
 
     private TextView fieldLabel(String label) {
-        TextView t = Ui.text(this, label, 13.5f, D_TEXT, false);
+        TextView t = Ui.text(this, label, 13.5f, D_TEXT(), false);
         return t;
     }
 
     private EditText field(String hint, boolean password) {
         EditText e = new EditText(this);
         e.setHint(hint);
-        e.setHintTextColor(0xFF6E6E78);
-        e.setTextColor(D_TEXT);
+        e.setHintTextColor(Ui.DARK ? 0xFF6E6E78 : 0xFF8D8798);
+        e.setTextColor(D_TEXT());
         e.setTextSize(15);
         e.setSingleLine(true);
         e.setTypeface(Typeface.create("sans-serif", Typeface.NORMAL));
@@ -324,7 +325,7 @@ public class LoginActivity extends Activity {
     /** 输入框外壳：深色圆角框 + 左侧线条图标 + 输入框 */
     private FrameLayout inputBox(boolean atIcon, EditText field) {
         FrameLayout box = new FrameLayout(this);
-        box.setBackground(Ui.shape(D_FIELD, Ui.dp(this, 20)));
+        box.setBackground(Ui.shape(D_FIELD(), Ui.dp(this, 20)));
         LineBadge iconView = new LineBadge(this, atIcon);
         FrameLayout.LayoutParams ilp = new FrameLayout.LayoutParams(Ui.dp(this, 46), -1, Gravity.START);
         box.addView(iconView, ilp);
@@ -338,8 +339,8 @@ public class LoginActivity extends Activity {
         register = reg;
         try {
             if (primary != null) primary.setText(reg ? "→  注册" : "→  登录");
-            if (segLogin != null) segLogin.setTextColor(reg ? D_SUB : D_TEXT);
-            if (segRegister != null) segRegister.setTextColor(reg ? D_TEXT : D_SUB);
+            if (segLogin != null) segLogin.setTextColor(reg ? D_SUB() : D_TEXT());
+            if (segRegister != null) segRegister.setTextColor(reg ? D_TEXT() : D_SUB());
             moveIndicator(reg);
             if (status != null) status.setText("");
         } catch (Throwable ignored) {}
@@ -360,7 +361,7 @@ public class LoginActivity extends Activity {
     private void warn() {
         checked = false;
         checkBox.setText("");
-        checkBox.setBackground(Ui.shape(0xFF232329, Ui.dp(this, 6)));
+        checkBox.setBackground(Ui.shape(D_FIELD(), Ui.dp(this, 6)));
         status.setText("请先勾选并同意《用户守则》和《隐私政策》");
         checkBox.animate().translationX(8).setDuration(60).withEndAction(() ->
                 checkBox.animate().translationX(-8).setDuration(60).withEndAction(() ->
@@ -420,7 +421,7 @@ public class LoginActivity extends Activity {
             paint.setStyle(android.graphics.Paint.Style.STROKE);
             paint.setStrokeWidth(Ui.dp(c, 1.6f));
             paint.setStrokeCap(android.graphics.Paint.Cap.ROUND);
-            paint.setColor(0xFF9A9AA2);
+            paint.setColor(D_SUB());
         }
         @Override protected void onDraw(android.graphics.Canvas canvas) {
             super.onDraw(canvas);
