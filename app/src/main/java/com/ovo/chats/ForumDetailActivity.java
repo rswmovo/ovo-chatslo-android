@@ -174,6 +174,29 @@ public class ForumDetailActivity extends Activity {
             }
         }
 
+        String videoUrl = "";
+        Object vraw = post.opt("video");
+        if (vraw instanceof String) videoUrl = (String) vraw;
+        else if (vraw instanceof JSONObject) videoUrl = ((JSONObject) vraw).optString("url", "");
+        if (videoUrl != null && !videoUrl.isEmpty()) {
+            FrameLayout vbox = new FrameLayout(this);
+            vbox.setBackground(Ui.shape(0xFF14121C, Ui.dp(this, 14)));
+            LinearLayout.LayoutParams vlp = new LinearLayout.LayoutParams(-1, Ui.dp(this, 196));
+            vlp.topMargin = Ui.dp(this, 12);
+            card.addView(vbox, vlp);
+            TextView play = Ui.text(this, "▶", 30, Color.WHITE, true);
+            play.setGravity(Gravity.CENTER);
+            vbox.addView(play, new FrameLayout.LayoutParams(-1, -1));
+            final String vurl = videoUrl;
+            vbox.setOnClickListener(v -> {
+                Intent it = new Intent(this, VideoPlayerActivity.class);
+                it.putExtra("url", vurl);
+                it.putExtra("title", "论坛视频");
+                it.putExtra("sub", name);
+                startActivity(it);
+            });
+        }
+
         LinearLayout likeRow = Ui.row(this);
         LinearLayout.LayoutParams lrlp = new LinearLayout.LayoutParams(-1, -2);
         lrlp.topMargin = Ui.dp(this, 14);

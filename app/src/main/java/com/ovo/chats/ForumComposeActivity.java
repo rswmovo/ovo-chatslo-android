@@ -30,6 +30,7 @@ import java.util.UUID;
 /** 论坛发帖：文字 + 最多 9 张图片（与 iOS 一致，不支持视频） */
 public class ForumComposeActivity extends Activity {
     private static final int REQ_PICK = 31;
+    private static final int REQ_VIDEO = 32;
     private static final int MAX_IMAGES = 9;
 
     private EditText body;
@@ -85,9 +86,19 @@ public class ForumComposeActivity extends Activity {
         if (!savedDraft.isEmpty()) { body.setText(savedDraft); body.setSelection(savedDraft.length()); ToastCompat.show(this, "已恢复上次的草稿"); }
         /* 草稿：恢复上次没发完的内容 */
 
+        TextView videoBtn = Ui.text(this, "＋ 视频", 13, Ui.GREEN_DARK, true);
+        videoBtn.setGravity(Gravity.CENTER);
+        videoBtn.setBackground(Ui.shape(Ui.SOFT, Ui.dp(this, 12)));
+        LinearLayout.LayoutParams vlp = new LinearLayout.LayoutParams(Ui.dp(this, 96), Ui.dp(this, 40));
+        vlp.topMargin = Ui.dp(this, 12);
+        box.addView(videoBtn, vlp);
+        videoBtn.setOnClickListener(v -> pickVideo());
+
         grid = Ui.row(this);
         grid.setOrientation(LinearLayout.HORIZONTAL);
-        box.addView(grid);
+        LinearLayout.LayoutParams glp0 = new LinearLayout.LayoutParams(-1, -2);
+        glp0.topMargin = Ui.dp(this, 10);
+        box.addView(grid, glp0);
 
         status = Ui.text(this, "", 12, Ui.MUTED, false);
         status.setGravity(Gravity.CENTER);
@@ -137,6 +148,32 @@ public class ForumComposeActivity extends Activity {
         grid.setLayoutParams(glp);
     }
 
+    private String videoUrl = "";
+
+    private void pickVideo() {
+        if (!videoUrl.isEmpty()) { ToastCompat.show(this, "一个帖子只能带一个视频"); return; }
+        Intent it = new Intent(Intent.ACTION_GET_CONTENT);
+        it.setType("video/*");
+        it.addCategory(Intent.CATEGORY_OPENABLE);
+        try { startActivityForResult(Intent.createChooser(it, "选择视频"), REQ_VIDEO); } catch (Exception e) { ToastCompat.show(this, "无法打开选择器"); }
+    }
+
+    private void uploadVideo(android.net.Uri uri) {
+        status.setText("视频上传中…");
+        new Thread(() -> {
+            File f = null;
+            try { f = copyToCache(uri); } catch (Exception ignored) {}
+            if (f == null) { runOnUiThread(() -> status.setText("读取视频失败")); return; }
+            final File file = f;
+            Api.upload(file, (json, error) -> runOnUiThread(() -> {
+                String url = json == null ? "" : json.optString("url", "");
+                if (error != null || url.isEmpty()) { status.setText("视频上传失败"); return; }
+                videoUrl = url;
+                status.setText("视频已上传");
+            }));
+        }).start();
+    }
+
     private void pickImages() {
         Intent it = new Intent(Intent.ACTION_GET_CONTENT);
         it.setType("image/*");
@@ -147,6 +184,10 @@ public class ForumComposeActivity extends Activity {
 
     @Override protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
+        if (req == REQ_VIDEO) {
+            if (res == RESULT_OK && data != null && data.getData() != null) uploadVideo(data.getData());
+            return;
+        }
         if (req != REQ_PICK || res != RESULT_OK || data == null) return;
         if (data.getClipData() != null) {
             int n = data.getClipData().getItemCount();
@@ -205,6 +246,7 @@ public class ForumComposeActivity extends Activity {
             req.put("text", text);
             req.put("images", images);
             req.put("tags", new JSONArray());
+            if (!videoUrl.isEmpty()) req.put("video", videoUrl);
             Api.post("/forum_post", req, (json, error) -> {
                 if (error != null) { fail(error); return; }
                 if (!Api.ok(json)) { fail(Api.error(json, "发布失败")); return; }
@@ -224,7 +266,10 @@ public class ForumComposeActivity extends Activity {
     }
 
     private File copyToCache(Uri uri) throws Exception {
-        String name = "forum-" + UUID.randomUUID().toString() + ".jpg";
+        String type = "";
+        try { type = String.valueOf(getContentResolver().getType(uri)); } catch (Exception ignored) {}
+        String ext = type.contains("video") ? ".mp4" : ".jpg";
+        String name = "forum-" + UUID.randomUUID().toString() + ext;
         File out = new File(getCacheDir(), name);
         InputStream in = getContentResolver().openInputStream(uri);
         if (in == null) throw new Exception("no stream");

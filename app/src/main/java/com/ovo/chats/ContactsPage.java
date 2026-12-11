@@ -49,6 +49,7 @@ public class ContactsPage extends FrameLayout {
         entry(c, "论坛", "text.bubble.fill", () -> c.startActivity(new Intent(c, ForumActivity.class)));
         entry(c, "好友请求", "person.badge.plus", () -> c.startActivity(new Intent(c, FriendRequestsActivity.class)));
         entry(c, "消息", "bell.fill", () -> c.startActivity(new Intent(c, NotifActivity.class)));
+        entryBadge(c, "跨年倒计时", "sparkles", "2027", () -> c.startActivity(new Intent(c, NewYearActivity.class)));
         loadFriends(c);
     }
 
@@ -56,6 +57,34 @@ public class ContactsPage extends FrameLayout {
         TextView t = Ui.text(c, s, 12, Ui.MUTED, true);
         t.setPadding(Ui.dp(c, 6), Ui.dp(c, 14), 0, Ui.dp(c, 4));
         return t;
+    }
+
+    private void entryBadge(Context c, String name, String icon, String badge, Runnable action) {
+        LinearLayout row = Ui.row(c);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(Ui.dp(c, 14), Ui.dp(c, 12), Ui.dp(c, 14), Ui.dp(c, 12));
+        row.setBackground(Ui.ripple(Ui.SOFT, Ui.dp(c, 16)));
+        LinearLayout.LayoutParams lp = Ui.lp(-1, -2);
+        lp.bottomMargin = Ui.dp(c, 8);
+        row.setLayoutParams(lp);
+        TextView ic = MIcon.make(c, icon, 18, Ui.GREEN_DARK);
+        ic.setGravity(Gravity.CENTER);
+        row.addView(ic, Ui.lp(Ui.dp(c, 26), Ui.dp(c, 26)));
+        TextView label = Ui.text(c, name, 15, Ui.INK, true);
+        LinearLayout.LayoutParams tlp = Ui.lp(0, -2, 1f);
+        tlp.leftMargin = Ui.dp(c, 10);
+        row.addView(label, tlp);
+        TextView tag = Ui.text(c, badge, 11, android.graphics.Color.WHITE, true);
+        tag.setGravity(Gravity.CENTER);
+        tag.setBackground(Ui.shape(0xFFE6303C, Ui.dp(c, 11)));
+        tag.setPadding(Ui.dp(c, 9), Ui.dp(c, 3), Ui.dp(c, 9), Ui.dp(c, 3));
+        LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(-2, -2);
+        blp.rightMargin = Ui.dp(c, 8);
+        row.addView(tag, blp);
+        TextView arrow = MIcon.make(c, "chevron.right", 16, Ui.MUTED);
+        row.addView(arrow, Ui.lp(Ui.dp(c, 18), Ui.dp(c, 18)));
+        row.setOnClickListener(v -> action.run());
+        listBox.addView(row);
     }
 
     private void entry(Context c, String name, String icon, Runnable action) {
