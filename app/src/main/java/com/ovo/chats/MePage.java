@@ -128,7 +128,6 @@ public class MePage extends FrameLayout {
 
         menuBox.addView(section("账号"));
         menuBox.addView(row("account", "我的资料", "昵称、头像、签名", ProfileEditActivity.class));
-        menuBox.addView(row("share", "发布动态", "发一条动态", PostActivity.class));
         menuBox.addView(row("person", "好友", "好友与新的好友请求", FriendsActivity.class));
 
         menuBox.addView(section("互动"));

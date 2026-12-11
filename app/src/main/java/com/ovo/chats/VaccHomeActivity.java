@@ -120,11 +120,7 @@ public class VaccHomeActivity extends Activity {
         String bio = account.optString("bio", "");
         who.addView(Ui.text(this, bio.isEmpty() ? "还没有简介" : bio, 12, Ui.MUTED, false));
 
-        TextView post = Ui.pill(this, "发布视频", Ui.GREEN, Color.WHITE);
-        LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(-1, Ui.dp(this, 48));
-        plp.topMargin = Ui.dp(this, 14);
-        body.addView(post, plp);
-        post.setOnClickListener(v -> startActivity(new android.content.Intent(this, PostActivity.class)));
+        /* 视频投稿已下线，这里不再放入口 */
 
         TextView worksTitle = Ui.text(this, "我的作品", 16, Ui.INK, true);
         LinearLayout.LayoutParams wtlp = new LinearLayout.LayoutParams(-1, -2);

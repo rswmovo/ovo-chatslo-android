@@ -74,13 +74,9 @@ public class FeedPage extends FrameLayout {
         plp.gravity = Gravity.TOP | Gravity.END;
         plp.rightMargin = Ui.dp(getContext(), 16);
         plp.topMargin = Ui.dp(getContext(), 38);
+        publish.setVisibility(View.GONE);
         addView(publish, plp);
-        publish.setOnClickListener(v -> {
-            if (getContext() instanceof android.app.Activity) {
-                ((android.app.Activity) getContext()).startActivity(
-                        new android.content.Intent(getContext(), PostActivity.class));
-            }
-        });
+
     }
 
     /** 视频流第一次真正拿到数据（或空列表）后回调，用于收起启动加载页 */
