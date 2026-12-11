@@ -1783,87 +1783,200 @@ public class ChatActivity extends Activity {
         d.show();
     }
 
-    /** 选一张名片发出去：好友或群 */
+    /** 发送名片：整页选择器，群聊和好友分组，带搜索，点一行发到当前会话 */
+    private JSONArray cardFriends = new JSONArray();
+    private JSONArray cardGroups = new JSONArray();
+    private LinearLayout cardListBox;
+    private String cardFilter = "";
+    private Dialog cardDialog;
+
     private void pickCard() {
         Dialog d = new Dialog(this);
-        LinearLayout box = Ui.column(this);
-        box.setBackgroundColor(Ui.WHITE);
-        box.setPadding(0, Ui.dp(this, 10), 0, Ui.dp(this, 10));
-        TextView title = Ui.title(this, "分享名片", 15);
-        title.setGravity(Gravity.CENTER); title.setPadding(0, 0, 0, Ui.dp(this, 6));
-        box.addView(title);
+        cardDialog = d;
+        LinearLayout root = Ui.column(this);
+        root.setBackgroundColor(Ui.CREAM);
+        d.setContentView(root);
 
-        final LinearLayout list = Ui.column(this);
-        list.setPadding(Ui.dp(this, 12), 0, Ui.dp(this, 12), Ui.dp(this, 6));
+        LinearLayout bar = Ui.row(this);
+        bar.setGravity(Gravity.CENTER_VERTICAL);
+        bar.setPadding(Ui.dp(this, 8), Ui.dp(this, 42), Ui.dp(this, 8), Ui.dp(this, 6));
+        TextView cancel = Ui.text(this, "取消", 15, Ui.GREEN, false);
+        cancel.setPadding(Ui.dp(this, 10), Ui.dp(this, 8), Ui.dp(this, 10), Ui.dp(this, 8));
+        cancel.setOnClickListener(v -> d.dismiss());
+        bar.addView(cancel, Ui.lp(-2, -2));
+        TextView title = Ui.text(this, "发送名片", 16.5f, Ui.INK, true);
+        title.setGravity(Gravity.CENTER);
+        bar.addView(title, new LinearLayout.LayoutParams(0, -2, 1f));
+        View spacer = new View(this);
+        bar.addView(spacer, Ui.lp(Ui.dp(this, 58), 1));
+        root.addView(bar);
+
+        android.widget.EditText search = Ui.field(this, "搜索好友或群聊");
+        search.setSingleLine(true);
+        LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(-1, Ui.dp(this, 42));
+        slp.leftMargin = Ui.dp(this, 16); slp.rightMargin = Ui.dp(this, 16); slp.topMargin = Ui.dp(this, 4);
+        root.addView(search, slp);
+
         android.widget.ScrollView sv = new android.widget.ScrollView(this);
-        sv.addView(list);
-        box.addView(sv, Ui.lp(-1, Ui.dp(this, 360)));
-        d.setContentView(box);
+        sv.setClipToPadding(false);
+        cardListBox = Ui.column(this);
+        cardListBox.setPadding(Ui.dp(this, 16), Ui.dp(this, 8), Ui.dp(this, 16), Ui.dp(this, 40));
+        sv.addView(cardListBox);
+        root.addView(sv, new LinearLayout.LayoutParams(-1, 0, 1f));
+
+        search.addTextChangedListener(new android.text.TextWatcher() {
+            public void afterTextChanged(android.text.Editable e) {
+                cardFilter = e.toString().trim();
+                renderCardList();
+            }
+            public void beforeTextChanged(CharSequence s2, int a, int b, int c) {}
+            public void onTextChanged(CharSequence s2, int a, int b, int c) {}
+        });
+
         Window w = d.getWindow();
         if (w != null) {
-            w.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
-            w.setGravity(Gravity.BOTTOM);
-            w.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            w.setBackgroundDrawable(new ColorDrawable(Ui.CREAM));
+            w.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
         }
         d.show();
+        if (w != null) {
+            w.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
+        }
 
+        cardFriends = new JSONArray();
+        cardGroups = new JSONArray();
+        renderCardList();
         Api.get("/friends", (json, error) -> {
             if (json == null) return;
-            org.json.JSONArray arr = Api.arr(json, "friends");
-            for (int i = 0; i < arr.length(); i++) {
-                JSONObject u = arr.optJSONObject(i);
-                if (u == null) continue;
-                final JSONObject card = new JSONObject();
-                try {
-                    card.put("kind", "user");
-                    card.put("id", u.optInt("id", 0));
-                    card.put("name", Remarks.get(this, u.optInt("id", 0), u.optString("name", "用户")));
-                    card.put("avatar", u.optString("avatar", ""));
-                    card.put("desc", u.optString("signature", ""));
-                } catch (Exception ignored) {}
-                list.addView(cardPickRow(card, d));
-            }
+            cardFriends = Api.arr(json, "friends");
+            renderCardList();
         });
         Api.get("/group_list", (json, error) -> {
             if (json == null) return;
-            org.json.JSONArray arr = Api.arr(json, "groups");
-            for (int i = 0; i < arr.length(); i++) {
-                JSONObject g = arr.optJSONObject(i);
-                if (g == null) continue;
-                final JSONObject card = new JSONObject();
-                try {
-                    card.put("kind", "group");
-                    card.put("id", g.optInt("id", 0));
-                    card.put("name", g.optString("name", "群聊"));
-                    card.put("avatar", g.optString("avatar", ""));
-                    card.put("desc", (g.optInt("members", g.optInt("member_count", 0))) + " 人");
-                } catch (Exception ignored) {}
-                list.addView(cardPickRow(card, d));
-            }
+            cardGroups = Api.arr(json, "groups");
+            renderCardList();
         });
     }
 
-    private View cardPickRow(final JSONObject card, final Dialog dialog) {
+    private void renderCardList() {
+        if (cardListBox == null) return;
+        cardListBox.removeAllViews();
+        String key = cardFilter == null ? "" : cardFilter.toLowerCase();
+        int shownGroups = 0, shownFriends = 0;
+        java.util.List<JSONObject> gl = new java.util.ArrayList<>();
+        java.util.List<JSONObject> ul = new java.util.ArrayList<>();
+        for (int i = 0; i < cardGroups.length(); i++) {
+            JSONObject g = cardGroups.optJSONObject(i);
+            if (g == null) continue;
+            if (!key.isEmpty() && !g.optString("name", "").toLowerCase().contains(key)) continue;
+            gl.add(g);
+        }
+        for (int i = 0; i < cardFriends.length(); i++) {
+            JSONObject u = cardFriends.optJSONObject(i);
+            if (u == null) continue;
+            if (u.optInt("id", 0) == App.myId()) continue;
+            String nm = Remarks.get(this, u.optInt("id", 0), u.optString("name", ""));
+            if (!key.isEmpty() && !nm.toLowerCase().contains(key)
+                    && !String.valueOf(u.optInt("id", 0)).contains(key)) continue;
+            ul.add(u);
+        }
+        shownGroups = gl.size();
+        shownFriends = ul.size();
+
+        if (shownGroups > 0) {
+            cardListBox.addView(cardSectionLabel("群聊  " + shownGroups));
+            LinearLayout box = cardGroupBox();
+            for (JSONObject g : gl) box.addView(cardRow(g, true));
+            cardListBox.addView(box);
+        }
+        if (shownFriends > 0) {
+            TextView t = cardSectionLabel("好友  " + shownFriends);
+            LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(-2, -2);
+            tlp.topMargin = Ui.dp(this, 14);
+            cardListBox.addView(t, tlp);
+            LinearLayout box = cardGroupBox();
+            for (JSONObject u : ul) box.addView(cardRow(u, false));
+            cardListBox.addView(box);
+        }
+        if (shownGroups == 0 && shownFriends == 0) {
+            TextView empty = Ui.text(this, cardFriends.length() == 0 ? "正在加载…" : "没找到", 13, Ui.MUTED, false);
+            empty.setGravity(Gravity.CENTER);
+            empty.setPadding(0, Ui.dp(this, 40), 0, 0);
+            cardListBox.addView(empty, new LinearLayout.LayoutParams(-1, -2));
+        }
+    }
+
+    private TextView cardSectionLabel(String text) {
+        TextView t = Ui.text(this, text, 12.5f, Ui.MUTED, true);
+        t.setPadding(Ui.dp(this, 6), Ui.dp(this, 2), Ui.dp(this, 6), Ui.dp(this, 6));
+        return t;
+    }
+
+    private LinearLayout cardGroupBox() {
+        LinearLayout box = Ui.column(this);
+        box.setBackground(Ui.shape(Ui.WHITE, Ui.dp(this, 16)));
+        box.setClipToOutline(true);
+        return box;
+    }
+
+    private View cardRow(JSONObject item, boolean group) {
         LinearLayout row = Ui.row(this);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPadding(Ui.dp(this, 6), Ui.dp(this, 8), Ui.dp(this, 6), Ui.dp(this, 8));
-        row.setBackground(Ui.ripple(Ui.WHITE, Ui.dp(this, 12)));
-        boolean group = "group".equals(card.optString("kind"));
+        row.setPadding(Ui.dp(this, 12), Ui.dp(this, 12), Ui.dp(this, 12), Ui.dp(this, 12));
+        row.setBackground(Ui.ripple(Ui.WHITE, Ui.dp(this, 14)));
+
         FrameLayout av = new FrameLayout(this);
-        av.setBackground(Ui.shape(palette(card.optInt("id", 0)), Ui.dp(this, group ? 12 : 20)));
-        String name = card.optString("name", "?");
-        TextView l = Ui.text(this, name.isEmpty() ? "?" : name.substring(0, 1), 14, Color.WHITE, true);
-        l.setGravity(Gravity.CENTER);
-        av.addView(l, new FrameLayout.LayoutParams(-1, -1));
+        av.setBackground(Ui.shape(palette(item.optInt("id", 0)), Ui.dp(this, group ? 11 : 20)));
+        String name = item.optString("name", "");
+        if (!group) name = Remarks.get(this, item.optInt("id", 0), name);
+        if (name.isEmpty()) name = group ? "群聊" : "未命名";
+        TextView initial = Ui.text(this, name.substring(0, 1), 15, Color.WHITE, true);
+        initial.setGravity(Gravity.CENTER);
+        av.addView(initial, new FrameLayout.LayoutParams(-1, -1));
+        String curl = item.optString("avatar", "");
+        if (!curl.isEmpty()) {
+            ImageView img = new ImageView(this);
+            img.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            img.setClipToOutline(true);
+            av.addView(img, new FrameLayout.LayoutParams(-1, -1));
+            ImageLoader.load(curl, img);
+        }
         row.addView(av, Ui.lp(Ui.dp(this, 40), Ui.dp(this, 40)));
+
         LinearLayout mid = Ui.column(this);
         LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(0, -2, 1f);
         mlp.leftMargin = Ui.dp(this, 12);
-        mid.addView(Ui.text(this, name, 14, Ui.INK, true));
-        mid.addView(Ui.text(this, group ? "群聊" : "好友", 11, Ui.MUTED, false));
+        TextView nm = Ui.text(this, name, 15, Ui.INK, true);
+        nm.setSingleLine(true);
+        nm.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        mid.addView(nm);
+        String sub = group
+                ? item.optInt("members", item.optInt("member_count", 0)) + " 名成员"
+                : "@" + (item.optString("username", "").isEmpty() ? String.valueOf(item.optInt("id", 0)) : item.optString("username", ""));
+        TextView sb = Ui.text(this, sub, 12, Ui.MUTED, false);
+        sb.setSingleLine(true);
+        LinearLayout.LayoutParams sbp = new LinearLayout.LayoutParams(-2, -2);
+        sbp.topMargin = Ui.dp(this, 2);
+        mid.addView(sb, sbp);
         row.addView(mid, mlp);
+
+        TextView sendIcon = MIcon.make(this, "send", 18, Ui.GREEN);
+        sendIcon.setGravity(Gravity.CENTER);
+        row.addView(sendIcon, Ui.lp(Ui.dp(this, 30), Ui.dp(this, 30)));
+
+        final String rowName = name;
+        final boolean rowGroup = group;
+        final JSONObject rowItem = item;
         row.setOnClickListener(v -> {
-            dialog.dismiss();
+            JSONObject card = new JSONObject();
+            try {
+                card.put("kind", rowGroup ? "group" : "user");
+                card.put("id", rowItem.optInt("id", 0));
+                card.put("name", rowName);
+                card.put("avatar", rowItem.optString("avatar", ""));
+                card.put("desc", rowGroup ? "" : rowItem.optString("signature", ""));
+            } catch (Exception ignored) {}
+            if (cardDialog != null) cardDialog.dismiss();
             sendCard(card);
         });
         return row;
