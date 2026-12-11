@@ -88,31 +88,61 @@ public class ChatPage extends FrameLayout {
     }
 
     private void load() {
+        /* 先进缓存：上次的好友和群立刻铺上，不用等网络 */
+        if (fillFromCache("friends", friends) | fillFromCache("groups", groups)) render();
+
         Api.get("/friends", (json, error) -> {
             if (json == null) return;
-            friends.clear();
             JSONArray arr = json.optJSONArray("friends");
             if (arr == null) arr = json.optJSONArray("users");
+            if (arr == null) return;
+            String raw = arr.toString();
+            java.util.List<JSONObject> next = new java.util.ArrayList<>();
             java.util.Set<Integer> seen = new java.util.HashSet<>();
-            if (arr != null) for (int i = 0; i < arr.length(); i++) {
+            for (int i = 0; i < arr.length(); i++) {
                 JSONObject o = arr.optJSONObject(i);
                 if (o == null) continue;
                 int id = o.optInt("id", 0);
                 if (id > 0 && !seen.add(id)) continue;
-                friends.add(o);
+                next.add(o);
             }
+            /* 跟缓存不一样才重画，一样就什么都不做 */
+            if (!Snap.changed("friends", raw)) return;
+            friends.clear();
+            friends.addAll(next);
             render();
         });
         Api.get("/group_list", (json, error) -> {
             if (json == null) return;
-            groups.clear();
             JSONArray arr = json.optJSONArray("groups");
-            if (arr != null) for (int i = 0; i < arr.length(); i++) {
+            if (arr == null) return;
+            String raw = arr.toString();
+            java.util.List<JSONObject> next = new java.util.ArrayList<>();
+            for (int i = 0; i < arr.length(); i++) {
                 JSONObject o = arr.optJSONObject(i);
-                if (o != null) groups.add(o);
+                if (o != null) next.add(o);
             }
+            if (!Snap.changed("groups", raw)) return;
+            groups.clear();
+            groups.addAll(next);
             render();
         });
+    }
+
+    private boolean fillFromCache(String key, java.util.List<JSONObject> into) {
+        String raw = Snap.get(key);
+        if (raw == null || raw.isEmpty()) return false;
+        try {
+            JSONArray arr = new JSONArray(raw);
+            into.clear();
+            for (int i = 0; i < arr.length(); i++) {
+                JSONObject o = arr.optJSONObject(i);
+                if (o != null) into.add(o);
+            }
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
     }
 
     private void render() {

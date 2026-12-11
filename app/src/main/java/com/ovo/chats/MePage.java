@@ -76,28 +76,32 @@ public class MePage extends FrameLayout {
         body.setPadding(Ui.dp(c, 16), Ui.dp(c, 4), Ui.dp(c, 16), Ui.dp(c, 110));
         scroll.addView(body);
 
-        LinearLayout card = Ui.row(c);
+        LinearLayout card = Ui.column(c);
+        card.setGravity(Gravity.CENTER_HORIZONTAL);
         card.setBackground(Ui.shape(Ui.SOFT, Ui.dp(c, 22)));
-        card.setPadding(Ui.dp(c, 16), Ui.dp(c, 18), Ui.dp(c, 16), Ui.dp(c, 18));
+        card.setPadding(Ui.dp(c, 16), Ui.dp(c, 20), Ui.dp(c, 16), Ui.dp(c, 18));
         body.addView(card);
         card.setOnClickListener(v -> start(ProfileEditActivity.class));
 
         avatar = new CircleImageView(c);
-        avatar.setBackground(Ui.shape(0xFFE7DEFF, Ui.dp(c, 32)));
-        card.addView(avatar, new LinearLayout.LayoutParams(Ui.dp(c, 64), Ui.dp(c, 64)));
+        avatar.setBackground(Ui.shape(0xFFE7DEFF, Ui.dp(c, 36)));
+        card.addView(avatar, new LinearLayout.LayoutParams(Ui.dp(c, 72), Ui.dp(c, 72)));
 
-        LinearLayout who = Ui.column(c);
-        LinearLayout.LayoutParams wlp = new LinearLayout.LayoutParams(0, -2, 1f);
-        wlp.leftMargin = Ui.dp(c, 14);
-        card.addView(who, wlp);
         nameLabel = Ui.text(c, App.myName(), 20, Ui.INK, true);
-        who.addView(nameLabel);
-        uidLabel = Ui.text(c, "UID " + App.myId(), 12, Ui.MUTED, false);
-        who.addView(uidLabel);
+        nameLabel.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams wlp = new LinearLayout.LayoutParams(-1, -2);
+        wlp.topMargin = Ui.dp(c, 12);
+        card.addView(nameLabel, wlp);
         signLabel = Ui.text(c, "这个人很安静", 12, Ui.MUTED, false);
+        signLabel.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(-1, -2);
         slp.topMargin = Ui.dp(c, 4);
-        who.addView(signLabel, slp);
+        card.addView(signLabel, slp);
+        uidLabel = Ui.text(c, "UID " + App.myId(), 11.5f, Ui.MUTED, false);
+        uidLabel.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams ulp = new LinearLayout.LayoutParams(-1, -2);
+        ulp.topMargin = Ui.dp(c, 4);
+        card.addView(uidLabel, ulp);
 
         LinearLayout statCard = Ui.column(c);
         statCard.setBackground(Ui.shape(Ui.SOFT, Ui.dp(c, 16)));
@@ -131,7 +135,6 @@ public class MePage extends FrameLayout {
         menuBox.addView(row("block", "黑名单", "屏蔽与解除", BlockListActivity.class));
 
         menuBox.addView(section("外观与数据"));
-        menuBox.addView(row("bottom", "界面美化", "底栏样式、主题、强调色", AppearanceActivity.class));
         menuBox.addView(row("font", "更换字体", "选择并应用字体", FontSettingsActivity.class));
         menuBox.addView(row("storage", "相册与存储空间", "查看占用、清理缓存", StorageActivity.class));
 

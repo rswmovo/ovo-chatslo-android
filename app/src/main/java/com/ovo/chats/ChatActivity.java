@@ -61,6 +61,7 @@ public class ChatActivity extends Activity {
     private TextView subtitle, quoteText, noticeBanner;
     private boolean emojiOpen = false;
     private String quoteValue = "", quoteLabel = "";
+    private String quoteId = "", quoteName = "";
     private final Handler handler = new Handler(Looper.getMainLooper());
     private boolean isResumedFlag = false;
 
@@ -783,7 +784,15 @@ public class ChatActivity extends Activity {
         LinearLayout row = Ui.row(this);
         row.setGravity(mine ? Gravity.RIGHT : Gravity.LEFT);
         row.setPadding(0, Ui.dp(this, 6), 0, Ui.dp(this, 6));
-        if (!mine && showAvatar) row.addView(avatar(m), Ui.lp(Ui.dp(this, 34), Ui.dp(this, 34)));
+        /* 同一个人连续发多条：后面几条不画头像，但要留出同样的空位，气泡才对得齐 */
+        if (!mine) {
+            if (showAvatar) {
+                row.addView(avatar(m), Ui.lp(Ui.dp(this, 34), Ui.dp(this, 34)));
+            } else {
+                View gap = new View(this);
+                row.addView(gap, Ui.lp(Ui.dp(this, 34), Ui.dp(this, 34)));
+            }
+        }
 
         LinearLayout col = Ui.column(this);
         col.setPadding(mine ? 0 : Ui.dp(this, 8), 0, mine ? Ui.dp(this, 8) : 0, 0);
@@ -896,8 +905,8 @@ public class ChatActivity extends Activity {
         } else if (type.equals("card")) {
             final JSONObject cardData = m.optJSONObject("card");
             bubble.removeAllViews();
-            bubble.setBackground(Ui.shape(mine ? Ui.BUBBLE_ME : Ui.WHITE, Ui.dp(this, 16)));
-            bubble.setPadding(Ui.dp(this, 12), Ui.dp(this, 10), Ui.dp(this, 12), Ui.dp(this, 10));
+            bubble.setBackground(Ui.shape(mine ? Ui.BUBBLE_ME : Ui.WHITE, Ui.dp(this, 18)));
+            bubble.setPadding(Ui.dp(this, 14), Ui.dp(this, 12), Ui.dp(this, 14), Ui.dp(this, 12));
             LinearLayout cardRow = Ui.row(this);
             cardRow.setGravity(Gravity.CENTER_VERTICAL);
             FrameLayout cav = new FrameLayout(this);
@@ -938,7 +947,25 @@ public class ChatActivity extends Activity {
                 ccol.addView(d, dlp);
             }
             cardRow.addView(ccol, cclp);
-            bubble.addView(cardRow, Ui.lp(Ui.dp(this, 232), -2));
+            bubble.addView(cardRow, Ui.lp(Ui.dp(this, 214), -2));
+
+            /* 底下一行提示，卡片看起来可点 */
+            View line = new View(this);
+            line.setBackgroundColor(mine ? 0x22FFFFFF : 0x11000000);
+            LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(-1, Ui.dp(this, 1));
+            llp.topMargin = Ui.dp(this, 10);
+            bubble.addView(line, llp);
+            LinearLayout footRow = Ui.row(this);
+            footRow.setGravity(Gravity.CENTER_VERTICAL);
+            LinearLayout.LayoutParams frp = new LinearLayout.LayoutParams(-1, -2);
+            frp.topMargin = Ui.dp(this, 8);
+            TextView footHint = Ui.text(this, "查看资料", 11, mine ? 0xCCFFFFFF : Ui.GREEN_DARK, true);
+            footRow.addView(footHint, new LinearLayout.LayoutParams(0, -2, 1f));
+            TextView chev = MIcon.make(this, "chevron.right", 12, mine ? 0xCCFFFFFF : Ui.GREEN_DARK);
+            chev.setGravity(Gravity.CENTER);
+            footRow.addView(chev, Ui.lp(Ui.dp(this, 14), Ui.dp(this, 14)));
+            bubble.addView(footRow, frp);
+
             bubble.setOnClickListener(v -> { if (cardData != null) showCardDetail(cardData); });
         } else if (type.equals("dice")) {
             String face = "⚀⚁⚂⚃⚄⚅";
@@ -1468,14 +1495,24 @@ public class ChatActivity extends Activity {
     private void setQuote(JSONObject m) {
         String c = m.optString("content", "");
         if (c.isEmpty()) c = m.optString("type", "").equals("image") ? "[图片]" : "[消息]";
-        quoteValue = c; quoteLabel = c;
-        quoteText.setText("引用：" + Ui.ellipsize(c, 40));
+        quoteId = m.optString("id", "");
+        quoteName = isMine(m) ? App.myName() : m.optString("from_name", "");
+        if (quoteName.isEmpty()) quoteName = "对方";
+        quoteLabel = c;
+        JSONObject q = new JSONObject();
+        try {
+            q.put("id", quoteId);
+            q.put("name", quoteName);
+            q.put("text", Ui.ellipsize(c, 60));
+        } catch (Exception ignored) {}
+        quoteValue = q.toString();
+        quoteText.setText("引用 " + quoteName + "：" + Ui.ellipsize(c, 40));
         quoteBar.setVisibility(View.VISIBLE);
         input.requestFocus();
         showKeyboard();
     }
 
-    private void clearQuote() { quoteValue = ""; quoteLabel = ""; quoteBar.setVisibility(View.GONE); }
+    private void clearQuote() { quoteValue = ""; quoteLabel = ""; quoteId = ""; quoteName = ""; quoteBar.setVisibility(View.GONE); }
 
     private void editMessage(JSONObject m) {
         EditText ed = Ui.field(this, "修改消息");
@@ -1512,10 +1549,11 @@ public class ChatActivity extends Activity {
         input.setText("");
         stickBottom = true;
         draftClear();
+        String qv = quoteValue;
         clearQuote();
         JSONObject m = MessageStore.make(text, "text", true);
         try { m.put("from", App.myId()); m.put("from_name", App.myName()); } catch (Exception ignored) {}
-        if (!quoteValue.isEmpty()) try { m.put("quote", quoteValue); } catch (Exception ignored) {}
+        if (!qv.isEmpty()) try { m.put("quote", qv); } catch (Exception ignored) {}
         MessageStore.append(peer, gid, m);
         renderMessages();
         sendToServer(m, "text", text, null);

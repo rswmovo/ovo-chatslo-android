@@ -25,19 +25,34 @@ public class AboutActivity extends PageBase {
         body.addView(logo);
         TextView name = Ui.title(this, "ovo-chatslo", 20);
         name.setGravity(Gravity.CENTER);
-        body.addView(name);
-        TextView ver = Ui.text(this, "版本 " + Config.VERSION + " (Android)", 12, Ui.MUTED, false);
-        ver.setGravity(Gravity.CENTER);
-        ver.setPadding(0, Ui.dp(this, 6), 0, Ui.dp(this, 18));
-        body.addView(ver);
+        LinearLayout.LayoutParams nlp = new LinearLayout.LayoutParams(-1, -2);
+        nlp.topMargin = Ui.dp(this, 16);
+        body.addView(name, nlp);
 
+        /* 版本做成一个胶囊，不再是一行灰字 */
+        TextView ver = Ui.pill(this, "版本 " + Config.VERSION + " · Android", 0xFFEFE9FF, Ui.GREEN_DARK);
+        LinearLayout verWrap = Ui.row(this);
+        verWrap.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams vlp = new LinearLayout.LayoutParams(-1, -2);
+        vlp.topMargin = Ui.dp(this, 8);
+        vlp.bottomMargin = Ui.dp(this, 20);
+        body.addView(verWrap, vlp);
+        verWrap.addView(ver);
+
+        body.addView(sectionLabel("说明"));
         body.addView(card(row("用户守则", "社区规范", () -> startActivity(new Intent(this, LegalActivity.class)))));
         body.addView(card(row("隐私政策", "我们如何处理你的数据", () -> startActivity(new Intent(this, LegalActivity.class)))));
         body.addView(card(row("检查更新", "从 GitHub 检查新版本", () -> startActivity(new Intent(this, CheckUpdateActivity.class)))));
 
-        TextView foot = Ui.text(this, "© 2026 ovo-chatslo", 11, Ui.MUTED, false);
+        TextView foot = Ui.text(this, "纯原生客户端 · 不含网页套壳\n© 2026 ovo-chatslo", 11, Ui.MUTED, false);
         foot.setGravity(Gravity.CENTER);
-        foot.setPadding(0, Ui.dp(this, 24), 0, Ui.dp(this, 10));
+        foot.setPadding(0, Ui.dp(this, 24), 0, Ui.dp(this, 16));
         body.addView(foot);
+    }
+
+    private TextView sectionLabel(String s) {
+        TextView t = Ui.text(this, s, 11, Ui.MUTED, true);
+        t.setPadding(Ui.dp(this, 4), Ui.dp(this, 4), 0, Ui.dp(this, 8));
+        return t;
     }
 }
