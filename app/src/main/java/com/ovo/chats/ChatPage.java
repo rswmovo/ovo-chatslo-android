@@ -154,7 +154,7 @@ public class ChatPage extends FrameLayout {
         boolean groupHead = false, friendHead = false;
         for (JSONObject g : groups) {
             String name = g.optString("name", "");
-            /* 14514 是跨年专用群，只在跨年页半屏里出现 */
+            /* 114514 是跨年专用群，只在跨年页半屏里出现 */
             if (isNyGroup(g)) continue;
             if (!matches(name)) continue;
             if (!groupHead) { listBox.addView(section("群聊")); groupHead = true; }
@@ -213,8 +213,8 @@ public class ChatPage extends FrameLayout {
 
     private boolean isNyGroup(JSONObject o) {
         int gid = o.optInt("id", o.optInt("gid", 0));
-        if (gid == 14514) return true;
-        return "14514".equals(o.optString("gid", "")) || "14514".equals(o.optString("id", ""));
+        if (gid == 114514) return true;
+        return "114514".equals(o.optString("gid", "")) || "114514".equals(o.optString("id", ""));
     }
 
     private boolean matches(String name) {

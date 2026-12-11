@@ -283,7 +283,7 @@ public class NewYearActivity extends Activity {
     }
 
 
-    /* ===== 半屏群聊（群 14514） ===== */
+    /* ===== 半屏群聊（群 114514） ===== */
 
     private void togglePanel() {
         if (panelOpen) { hidePanel(); return; }
@@ -306,7 +306,7 @@ public class NewYearActivity extends Activity {
         head.addView(back, new LinearLayout.LayoutParams(Ui.dp(this, 34), Ui.dp(this, 30)));
         back.setOnClickListener(v -> hidePanel());
 
-        TextView title = Ui.text(this, "2027 跨年群 · 14514", 13, Color.WHITE, true);
+        TextView title = Ui.text(this, "2027 跨年群 · 114514", 13, Color.WHITE, true);
         title.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(0, -2, 1f);
         tlp.leftMargin = Ui.dp(this, 8);
@@ -392,7 +392,7 @@ public class NewYearActivity extends Activity {
     }
 
     private void pullChat() {
-        Api.get("/history?gid=14514&limit=400", (json, error) -> {
+        Api.get("/history?gid=114514&limit=400", (json, error) -> {
             if (json == null) return;
             JSONArray arr = json.optJSONArray("messages");
             if (arr == null) return;
@@ -454,7 +454,7 @@ public class NewYearActivity extends Activity {
         renderChat();
         JSONObject body = new JSONObject();
         try {
-            body.put("gid", 14514);
+            body.put("gid", 114514);
             body.put("type", "text");
             body.put("content", text);
         } catch (Exception ignored) {}
