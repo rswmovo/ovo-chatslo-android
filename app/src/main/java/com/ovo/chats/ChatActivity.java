@@ -206,67 +206,59 @@ public class ChatActivity extends Activity {
         quoteBar.addView(cancelQuote);
         root.addView(quoteBar, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
-        // 输入栏：一根 24 圆角胶囊，左边图标、中间输入、右边「发送」
+        // 对应 iOS ChatViewController 的 composer：左加号、中间输入、右侧语音与发送
         FrameLayout composerWrap = new FrameLayout(this);
         composerWrap.setPadding(Ui.dp(this, 12), Ui.dp(this, 6), Ui.dp(this, 12), Ui.dp(this, 8));
         inputBar = Ui.row(this);
         inputBar.setGravity(Gravity.CENTER_VERTICAL);
-        inputBar.setPadding(Ui.dp(this, 4), 0, Ui.dp(this, 4), 0);
-        inputBar.setBackground(Ui.shape(Ui.SOFT, Ui.dp(this, 24)));
-        inputBar.setElevation(Ui.dp(this, 3));
+        inputBar.setBackground(null);
         composerWrap.addView(inputBar, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, 48)));
 
-        // 表情
-        TextView smile = MIcon.make(this, "face.smiling.fill", 20, Ui.GREEN);
-        smile.setGravity(Gravity.CENTER);
-        smile.setBackground(Ui.ripple(0x00000000, Ui.dp(this, 18)));
-        inputBar.addView(smile, Ui.lp(Ui.dp(this, 36), Ui.dp(this, 36)));
-        smile.setOnClickListener(v -> toggleEmoji());
-
-        // 相册
-        TextView album = MIcon.make(this, "photo.fill", 20, Ui.GREEN);
-        album.setGravity(Gravity.CENTER);
-        album.setBackground(Ui.ripple(0x00000000, Ui.dp(this, 18)));
-        inputBar.addView(album, Ui.lp(Ui.dp(this, 36), Ui.dp(this, 36)));
-        album.setOnClickListener(v -> pickMedia("image/*", REQ_IMAGE));
-
-        // 更多：视频、名片、骰子
-        TextView attach = MIcon.make(this, "plus", 18, Ui.GREEN);
-        attach.setGravity(Gravity.CENTER);
-        attach.setBackground(Ui.ripple(0x00000000, Ui.dp(this, 18)));
-        inputBar.addView(attach, Ui.lp(Ui.dp(this, 36), Ui.dp(this, 36)));
-        attach.setOnClickListener(v -> attachMenu());
-
-        // 语音
-        final TextView mic = MIcon.make(this, "mic.fill", 20, Ui.GREEN);
-        mic.setGravity(Gravity.CENTER);
-        mic.setBackground(Ui.ripple(0x00000000, Ui.dp(this, 18)));
-        inputBar.addView(mic, Ui.lp(Ui.dp(this, 36), Ui.dp(this, 36)));
-        bindMic(mic);
+        // 左侧圆形 + 按钮，点开往上列出：图片、视频、名片、骰子
+        FrameLayout plusCircle = iconBox(LineIcon.PLUS, v -> attachMenu());
+        plusCircle.setBackground(Ui.ripple(Ui.SOFT, Ui.dp(this, 21)));
+        inputBar.addView(plusCircle, Ui.lp(Ui.dp(this, 42), Ui.dp(this, 42)));
 
         input = Ui.field(this, "发消息…");
-        input.setBackground(null);
-        input.setPadding(Ui.dp(this, 10), 0, Ui.dp(this, 6), 0);
-        input.setTextSize(15);
+        input.setBackground(Ui.shape(Ui.SOFT, Ui.dp(this, 21)));
+        input.setPadding(Ui.dp(this, 15), 0, Ui.dp(this, 15), 0);
         input.setMaxLines(4);
         input.setSingleLine(false);
         input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
-        LinearLayout.LayoutParams ilp = Ui.lp(0, Ui.dp(this, 38), 1);
-        ilp.leftMargin = Ui.dp(this, 2); ilp.rightMargin = Ui.dp(this, 6);
+        LinearLayout.LayoutParams ilp = Ui.lp(0, Ui.dp(this, 42), 1);
+        ilp.leftMargin = Ui.dp(this, 8); ilp.rightMargin = Ui.dp(this, 8);
         inputBar.addView(input, ilp);
         input.setText(draftGet());
 
-        /* 键盘收起按钮：参考版输入栏没有，隐藏保留 */
-        final TextView keyboardDown = MIcon.make(this, "keyboard.chevron.compact.down", 18, Ui.INK);
-        keyboardDown.setVisibility(View.GONE);
-        inputBar.addView(keyboardDown, Ui.lp(0, 0));
+        /* 语音：按住说话，松开发送，上滑取消 */
+        final TextView mic = MIcon.make(this, "mic.fill", 20, Ui.INK);
+        mic.setGravity(Gravity.CENTER);
+        mic.setBackground(Ui.ripple(Ui.SOFT, Ui.dp(this, 21)));
+        LinearLayout.LayoutParams mlp = Ui.lp(Ui.dp(this, 42), Ui.dp(this, 42));
+        mlp.rightMargin = Ui.dp(this, 8);
+        inputBar.addView(mic, mlp);
+        bindMic(mic);
 
-        TextView send = Ui.text(this, "发送", 13, Color.WHITE, true);
+        /* 键盘弹起时出现的收起按钮 */
+        final TextView keyboardDown = MIcon.make(this, "keyboard.chevron.compact.down", 18, Ui.INK);
+        keyboardDown.setGravity(Gravity.CENTER);
+        keyboardDown.setBackground(Ui.ripple(Ui.SOFT, Ui.dp(this, 21)));
+        keyboardDown.setVisibility(View.GONE);
+        LinearLayout.LayoutParams klp = Ui.lp(Ui.dp(this, 42), Ui.dp(this, 42));
+        klp.rightMargin = Ui.dp(this, 8);
+        inputBar.addView(keyboardDown, klp);
+        keyboardDown.setOnClickListener(v -> {
+            input.clearFocus();
+            android.view.inputmethod.InputMethodManager imm = (android.view.inputmethod.InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+            if (imm != null) imm.hideSoftInputFromWindow(input.getWindowToken(), 0);
+        });
+
+        TextView send = Ui.text(this, "↑", 18, Color.WHITE, true);
         send.setGravity(Gravity.CENTER);
-        send.setBackground(Ui.ripple(Ui.GREEN, Ui.dp(this, 18)));
+        send.setBackground(Ui.ripple(Ui.GREEN, Ui.dp(this, 21)));
         send.setPadding(0, 0, 0, 0);
         send.setAlpha(0.45f);
-        inputBar.addView(send, Ui.lp(Ui.dp(this, 58), Ui.dp(this, 36)));
+        inputBar.addView(send, Ui.lp(Ui.dp(this, 42), Ui.dp(this, 42)));
         send.setOnClickListener(v -> sendText());
 
         final TextView sendView = send;
@@ -283,7 +275,7 @@ public class ChatActivity extends Activity {
             root.getWindowVisibleDisplayFrame(r);
             int screenH = getResources().getDisplayMetrics().heightPixels;
             boolean open = screenH - r.height() > Ui.dp(this, 160);
-            keyboardDown.setVisibility(View.GONE);
+            keyboardDown.setVisibility(open ? View.VISIBLE : View.GONE);
         });
         input.setOnFocusChangeListener((v, hasFocus) -> { if (hasFocus) hideEmoji(); });
         input.addTextChangedListener(new TextWatcher() {

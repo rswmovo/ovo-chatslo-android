@@ -13,6 +13,7 @@ import android.widget.TextView;
 /** 统一页面骨架：返回 + 标题 + 可滚动内容 */
 public abstract class PageBase extends Activity {
     protected LinearLayout body;
+    protected LinearLayout rootCol;
     protected LinearLayout headRow;
     protected TextView headerTitle;
     protected TextView headerAction;
@@ -23,6 +24,7 @@ public abstract class PageBase extends Activity {
         getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);
         LinearLayout root = Ui.column(this);
         root.setBackgroundColor(Ui.CREAM);
+        rootCol = root;
         setContentView(root);
 
         LinearLayout head = Ui.row(this);

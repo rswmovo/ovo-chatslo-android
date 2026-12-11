@@ -7,6 +7,7 @@ import android.text.TextWatcher;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.EditText;
+import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import org.json.JSONArray;
@@ -67,10 +68,20 @@ public class GroupCreateActivity extends PageBase {
         row.setPadding(Ui.dp(this, 6), Ui.dp(this, 10), Ui.dp(this, 8), Ui.dp(this, 10));
         row.setBackground(Ui.ripple(0x00000000, Ui.dp(this, 16)));
 
-        TextView avatar = Ui.text(this, name.substring(0, 1), 16, Ui.GREEN_DARK, true);
-        avatar.setGravity(Gravity.CENTER);
-        avatar.setBackground(Ui.shape(Ui.BUBBLE_ME, Ui.dp(this, 20)));
-        row.addView(avatar, Ui.lp(Ui.dp(this, 40), Ui.dp(this, 40)));
+        FrameLayout avatarBox = new FrameLayout(this);
+        avatarBox.setBackground(Ui.shape(Ui.BUBBLE_ME, Ui.dp(this, 20)));
+        TextView initial = Ui.text(this, name.substring(0, 1), 16, Ui.GREEN_DARK, true);
+        initial.setGravity(Gravity.CENTER);
+        avatarBox.addView(initial, new FrameLayout.LayoutParams(-1, -1));
+        CircleImageView avatar = new CircleImageView(this);
+        avatarBox.addView(avatar, new FrameLayout.LayoutParams(-1, -1));
+        String avatarUrl = u.optString("avatar", "");
+        if (!avatarUrl.isEmpty()) {
+            avatar.setTag(avatarUrl);
+            ImageLoader.load(avatarUrl, avatar);
+            initial.setVisibility(View.GONE);
+        }
+        row.addView(avatarBox, Ui.lp(Ui.dp(this, 40), Ui.dp(this, 40)));
 
         LinearLayout col = Ui.column(this);
         LinearLayout.LayoutParams clp = Ui.lp(0, -2, 1f);

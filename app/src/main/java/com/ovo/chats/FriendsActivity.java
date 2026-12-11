@@ -13,6 +13,7 @@ public class FriendsActivity extends PageBase {
 
     @Override protected void onBuild() {
         setTitle2("好友");
+        FriendBg.apply(this, rootCol);
         android.widget.TextView add = MIcon.make(this, "person.badge.plus", 20, 0xFFFFFFFF);
         add.setGravity(Gravity.CENTER);
         add.setBackground(Ui.ripple(Ui.GREEN, Ui.dp(this, 20)));
@@ -28,7 +29,11 @@ public class FriendsActivity extends PageBase {
         load();
     }
 
-    @Override protected void onResume() { super.onResume(); load(); }
+    @Override protected void onResume() {
+        super.onResume();
+        FriendBg.apply(this, rootCol);
+        load();
+    }
 
     private void load() {
         Api.get("/friend_reqs", (json, error) -> {
