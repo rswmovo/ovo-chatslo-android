@@ -69,7 +69,11 @@ public class ChatActivity extends Activity {
         String type = m.optString("type", "text");
         if (type.equals("image")) return "[图片]";
         if (type.equals("video")) return "[视频]";
-        if (type.equals("audio")) return "[语音]";
+        if (type.equals("audio")) {
+            JSONObject a = m.optJSONObject("audio");
+            int dur = a == null ? m.optInt("duration", 0) : a.optInt("duration", 0);
+            return dur > 0 ? "[语音] " + dur + "″" : "[语音]";
+        }
         if (type.equals("sticker")) return "[表情]";
         String c = m.optString("content", "");
         return c.isEmpty() ? "[消息]" : c;
@@ -880,9 +884,10 @@ public class ChatActivity extends Activity {
                 ab.addView(tr, rlp);
             }
             ab.setOnClickListener(v -> {
-                playAudio(m, play);
-                wave.setPlaying(!wave.isSelected());
-                wave.setSelected(!wave.isSelected());
+                boolean on = playAudio(m, play);
+                if (playingWave != null && playingWave != wave) playingWave.setPlaying(false);
+                wave.setPlaying(on);
+                playingWave = on ? wave : null;
             });
             bubble.removeAllViews();
             bubble.setPadding(Ui.dp(this, 13), Ui.dp(this, 9), Ui.dp(this, 13), Ui.dp(this, 9));
@@ -2036,6 +2041,7 @@ public class ChatActivity extends Activity {
     /* ---------------- 语音消息 ---------------- */
     private android.media.MediaPlayer voicePlayer;
     private TextView voicePlaying;
+    private VoiceWaveView playingWave;
 
     private float voiceRate() {
         return getSharedPreferences("ovo_voice", MODE_PRIVATE).getFloat("rate", 1f);
@@ -2062,7 +2068,8 @@ public class ChatActivity extends Activity {
                 .show();
     }
 
-    private void playAudio(JSONObject m, TextView icon) {
+    /** 返回 true 表示这条开始播了，false 表示停了或失败 */
+    private boolean playAudio(JSONObject m, TextView icon) {
         String url = "";
         JSONObject a = m.optJSONObject("audio");
         if (a != null) url = a.optString("url", "");
@@ -2073,7 +2080,7 @@ public class ChatActivity extends Activity {
             try { voicePlayer.stop(); voicePlayer.release(); } catch (Exception ignored) {}
             voicePlayer = null;
             if (voicePlaying != null) voicePlaying.setText("▶");
-            if (voicePlaying == icon) { voicePlaying = null; return; }
+            if (voicePlaying == icon) { voicePlaying = null; return false; }
         }
         try {
             voicePlayer = new android.media.MediaPlayer();
@@ -2084,7 +2091,7 @@ public class ChatActivity extends Activity {
                 voicePlayer.setDataSource(this, android.net.Uri.parse(Config.mediaUrl(url)), headers);
             } else {
                 ToastCompat.show(this, "这条语音没有地址");
-                return;
+                return false;
             }
             voicePlayer.prepareAsync();
             voicePlaying = icon;
@@ -2096,10 +2103,16 @@ public class ChatActivity extends Activity {
             voicePlayer.setOnCompletionListener(mp -> {
                 icon.setText("▶");
                 voicePlaying = null;
+                if (playingWave != null) {
+                    playingWave.setPlaying(false);
+                    playingWave = null;
+                }
             });
+            return true;
         } catch (Exception e) {
             ToastCompat.show(this, "语音播放失败");
         }
+        return false;
     }
 
     private void sendVoice() { pickVoiceRate(); }

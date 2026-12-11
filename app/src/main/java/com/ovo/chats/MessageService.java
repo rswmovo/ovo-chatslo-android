@@ -103,7 +103,11 @@ public class MessageService extends Service {
         String type = m.optString("type", "text");
         if (type.equals("image")) return "[图片]";
         if (type.equals("video")) return "[视频]";
-        if (type.equals("audio")) return "[语音]";
+        if (type.equals("audio")) {
+            JSONObject a = m.optJSONObject("audio");
+            int dur = a == null ? m.optInt("duration", 0) : a.optInt("duration", 0);
+            return dur > 0 ? "[语音] " + dur + "″" : "[语音]";
+        }
         if (type.equals("sticker")) return "[表情]";
         String c = m.optString("content", "");
         return c.isEmpty() ? "[新消息]" : c;

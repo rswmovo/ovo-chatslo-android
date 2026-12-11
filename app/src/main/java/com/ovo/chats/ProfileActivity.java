@@ -19,7 +19,7 @@ public class ProfileActivity extends Activity {
     private int uid;
     private TextView nameLabel, signLabel, pointsLabel, actionBtn;
     private ImageView avatar;
-    private LinearLayout actionBox;
+    private LinearLayout actionBox, pointsCard;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -68,7 +68,7 @@ public class ProfileActivity extends Activity {
         slp.topMargin = Ui.dp(this, 6);
         body.addView(signLabel, slp);
 
-        LinearLayout pointsCard = Ui.row(this);
+        pointsCard = Ui.row(this);
         pointsCard.setGravity(Gravity.CENTER_VERTICAL);
         pointsCard.setPadding(Ui.dp(this, 16), Ui.dp(this, 12), Ui.dp(this, 16), Ui.dp(this, 12));
         pointsCard.setBackground(Ui.shape(Ui.SOFT, Ui.dp(this, 18)));
@@ -136,7 +136,8 @@ public class ProfileActivity extends Activity {
             });
             actionBox.setVisibility(View.GONE);
         } else {
-            pointsLabel.setText("积分 —");
+            /* 别人积分服务端不公开，整块不显示 */
+            pointsCard.setVisibility(View.GONE);
             actionBox.setVisibility(View.VISIBLE);
             actionBtn.setText("加好友");
             actionBtn.setOnClickListener(v -> addFriend());

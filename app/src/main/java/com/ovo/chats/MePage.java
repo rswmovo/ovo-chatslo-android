@@ -67,7 +67,10 @@ public class MePage extends FrameLayout {
             coinBar.setInfinite(App.coinsInfinite || App.myId() == 1);
             coinBar.setCoins(App.coinsCache);
         };
-        coinRow.addView(coinBar, new LinearLayout.LayoutParams(-1, Ui.dp(c, 34)));
+        /* 金币条原来拉满整行，太长了，收成定宽居中 */
+        LinearLayout.LayoutParams coinLp = new LinearLayout.LayoutParams(Ui.dp(c, 196), Ui.dp(c, 30));
+        coinLp.gravity = Gravity.CENTER_HORIZONTAL;
+        coinRow.addView(coinBar, coinLp);
 
         ScrollView scroll = new ScrollView(c);
         scroll.setClipToPadding(false);
