@@ -5,6 +5,7 @@ import android.graphics.Color;
 import android.os.Bundle;
 import android.view.Gravity;
 import android.view.View;
+import android.view.ViewGroup;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -12,7 +13,9 @@ import android.widget.TextView;
 /** 统一页面骨架：返回 + 标题 + 可滚动内容 */
 public abstract class PageBase extends Activity {
     protected LinearLayout body;
+    protected LinearLayout headRow;
     protected TextView headerTitle;
+    protected TextView headerAction;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -24,6 +27,8 @@ public abstract class PageBase extends Activity {
 
         LinearLayout head = Ui.row(this);
         head.setPadding(Ui.dp(this, 16), Ui.dp(this, 40), Ui.dp(this, 16), Ui.dp(this, 8));
+        head.setGravity(Gravity.CENTER_VERTICAL);
+        headRow = head;
         root.addView(head);
         TextView back = MIcon.make(this, "back", 26, Ui.INK);
         back.setGravity(Gravity.CENTER);
@@ -43,6 +48,20 @@ public abstract class PageBase extends Activity {
     protected abstract void onBuild();
 
     protected void setTitle2(String s) { headerTitle.setText(s); }
+
+    /** 头部右上角胶囊按钮 */
+    protected TextView setHeaderAction(String label, Runnable tap) {
+        headerAction = Ui.text(this, label, 13, 0xFFFFFFFF, true);
+        headerAction.setGravity(Gravity.CENTER);
+        headerAction.setBackground(Ui.ripple(Ui.GREEN, Ui.dp(this, 17)));
+        headerAction.setPadding(Ui.dp(this, 16), 0, Ui.dp(this, 16), 0);
+        headerAction.setAlpha(0.45f);
+        LinearLayout.LayoutParams lp = Ui.lp(ViewGroup.LayoutParams.WRAP_CONTENT, Ui.dp(this, 34));
+        lp.leftMargin = Ui.dp(this, 8);
+        headRow.addView(headerAction, lp);
+        if (tap != null) headerAction.setOnClickListener(v -> tap.run());
+        return headerAction;
+    }
 
     protected TextView hint(String s) {
         TextView t = Ui.text(this, s, 12, Ui.MUTED, false);

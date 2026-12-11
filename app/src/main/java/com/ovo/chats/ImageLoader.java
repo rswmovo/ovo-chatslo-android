@@ -107,6 +107,50 @@ public class ImageLoader {
         });
     }
 
+    /** 头像做「我的」页封面：取小图再三遍盒模糊，放大后就是一块柔和的底 */
+    public static void loadBlurred(String url, final ImageView view) {
+        if (url == null || url.trim().isEmpty()) return;
+        loadFull(url, bmp -> {
+            if (bmp == null) return;
+            int w = 56;
+            int h = Math.max(1, Math.round(bmp.getHeight() * 56f / Math.max(1, bmp.getWidth())));
+            Bitmap small = Bitmap.createScaledBitmap(bmp, w, h, true);
+            for (int i = 0; i < 3; i++) boxBlur(small, 3);
+            view.setImageBitmap(small);
+        });
+    }
+
+    private static void boxBlur(Bitmap b, int radius) {
+        int w = b.getWidth(), h = b.getHeight();
+        int[] px = new int[w * h];
+        b.getPixels(px, 0, w, 0, 0, w, h);
+        int[] tmp = new int[w * h];
+        int div = radius * 2 + 1;
+        for (int y = 0; y < h; y++) {
+            for (int x = 0; x < w; x++) {
+                int r = 0, g = 0, bl = 0, n = 0;
+                for (int k = -radius; k <= radius; k++) {
+                    int xx = Math.min(w - 1, Math.max(0, x + k));
+                    int p = px[y * w + xx];
+                    r += (p >> 16) & 0xFF; g += (p >> 8) & 0xFF; bl += p & 0xFF; n++;
+                }
+                tmp[y * w + x] = 0xFF000000 | ((r / n) << 16) | ((g / n) << 8) | (bl / n);
+            }
+        }
+        for (int x = 0; x < w; x++) {
+            for (int y = 0; y < h; y++) {
+                int r = 0, g = 0, bl = 0, n = 0;
+                for (int k = -radius; k <= radius; k++) {
+                    int yy = Math.min(h - 1, Math.max(0, y + k));
+                    int p = tmp[yy * w + x];
+                    r += (p >> 16) & 0xFF; g += (p >> 8) & 0xFF; bl += p & 0xFF; n++;
+                }
+                px[y * w + x] = 0xFF000000 | ((r / n) << 16) | ((g / n) << 8) | (bl / n);
+            }
+        }
+        b.setPixels(px, 0, w, 0, 0, w, h);
+    }
+
     /** 全屏看图：要原图，不用列表里的小图缓存 */
     public interface BitmapCallback { void done(Bitmap bitmap); }
 

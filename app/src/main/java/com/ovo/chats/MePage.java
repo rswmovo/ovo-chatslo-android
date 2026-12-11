@@ -21,12 +21,31 @@ public class MePage extends FrameLayout {
     private TextView nameLabel, signLabel, uidLabel, videoStat, vaccStat, checkinBtn;
     private CoinBarView coinBar;
     private CircleImageView avatar;
+    private ImageView backdrop;
     private boolean checkedIn;
 
     public MePage(Context c) {
         super(c);
         setBackgroundColor(Ui.CREAM);
         final Context ctx = c;
+
+        /* 封面：头像模糊铺底 + 主色叠加 + 底部融进页面底色 */
+        FrameLayout cover = new FrameLayout(c);
+        addView(cover, new LayoutParams(-1, Ui.dp(c, 300)));
+        backdrop = new ImageView(c);
+        backdrop.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        backdrop.setBackgroundColor(Ui.BUBBLE_ME);
+        cover.addView(backdrop, new FrameLayout.LayoutParams(-1, -1));
+        View tint = new View(c);
+        tint.setBackgroundColor(0x6E6D4CC8);
+        cover.addView(tint, new FrameLayout.LayoutParams(-1, -1));
+        View fade = new View(c);
+        fade.setBackground(new android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{0x00F9F6FE, 0x99F9F6FE, Ui.CREAM}));
+        FrameLayout.LayoutParams fadeLp = new FrameLayout.LayoutParams(-1, Ui.dp(c, 150));
+        fadeLp.gravity = Gravity.BOTTOM;
+        cover.addView(fade, fadeLp);
 
         LinearLayout col = Ui.column(c);
         addView(col, new LayoutParams(-1, -1));
@@ -38,18 +57,18 @@ public class MePage extends FrameLayout {
         LinearLayout head = Ui.row(c);
         head.setPadding(Ui.dp(c, 20), Ui.dp(c, 8), Ui.dp(c, 16), Ui.dp(c, 6));
         col.addView(head);
-        head.addView(Ui.title(c, "我的", 26), new LinearLayout.LayoutParams(0, -2, 1f));
+        head.addView(Ui.text(c, "我的", 26, 0xFFFFFFFF, true), new LinearLayout.LayoutParams(0, -2, 1f));
 
 
-        checkinBtn = Ui.text(c, "签到", 12, Ui.GREEN_DARK, true);
+        checkinBtn = Ui.text(c, "签到", 12, 0xFFFFFFFF, true);
         checkinBtn.setGravity(Gravity.CENTER);
-        checkinBtn.setBackground(Ui.ripple(Ui.SOFT, Ui.dp(c, 15)));
+        checkinBtn.setBackground(Ui.ripple(0x40FFFFFF, Ui.dp(c, 15)));
         LinearLayout.LayoutParams cblp = new LinearLayout.LayoutParams(Ui.dp(c, 66), Ui.dp(c, 30));
         cblp.rightMargin = Ui.dp(c, 8);
         head.addView(checkinBtn, cblp);
         checkinBtn.setOnClickListener(v -> doCheckin());
 
-        TextView gear = MIcon.make(c, "settings", 20, Ui.MUTED);
+        TextView gear = MIcon.make(c, "settings", 20, 0xFFFFFFFF);
         head.addView(gear, new LinearLayout.LayoutParams(Ui.dp(c, 36), Ui.dp(c, 36)));
         gear.setOnClickListener(v -> c.startActivity(new Intent(c, SettingsActivity.class)));
 
@@ -81,8 +100,8 @@ public class MePage extends FrameLayout {
 
         LinearLayout card = Ui.column(c);
         card.setGravity(Gravity.CENTER_HORIZONTAL);
-        card.setBackground(Ui.shape(Ui.SOFT, Ui.dp(c, 22)));
-        card.setPadding(Ui.dp(c, 16), Ui.dp(c, 20), Ui.dp(c, 16), Ui.dp(c, 18));
+        card.setBackground(null);
+        card.setPadding(Ui.dp(c, 16), Ui.dp(c, 14), Ui.dp(c, 16), Ui.dp(c, 16));
         body.addView(card);
         card.setOnClickListener(v -> start(ProfileEditActivity.class));
 
@@ -90,17 +109,17 @@ public class MePage extends FrameLayout {
         avatar.setBackground(Ui.shape(0xFFE7DEFF, Ui.dp(c, 36)));
         card.addView(avatar, new LinearLayout.LayoutParams(Ui.dp(c, 72), Ui.dp(c, 72)));
 
-        nameLabel = Ui.text(c, App.myName(), 20, Ui.INK, true);
+        nameLabel = Ui.text(c, App.myName(), 21, 0xFFFFFFFF, true);
         nameLabel.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams wlp = new LinearLayout.LayoutParams(-1, -2);
         wlp.topMargin = Ui.dp(c, 12);
         card.addView(nameLabel, wlp);
-        signLabel = Ui.text(c, "这个人很安静", 12, Ui.MUTED, false);
+        signLabel = Ui.text(c, "这个人很安静", 12, 0xE0FFFFFF, false);
         signLabel.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(-1, -2);
         slp.topMargin = Ui.dp(c, 4);
         card.addView(signLabel, slp);
-        uidLabel = Ui.text(c, "UID " + App.myId(), 11.5f, Ui.MUTED, false);
+        uidLabel = Ui.text(c, "UID " + App.myId(), 11.5f, 0xB8FFFFFF, false);
         uidLabel.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams ulp = new LinearLayout.LayoutParams(-1, -2);
         ulp.topMargin = Ui.dp(c, 4);
@@ -239,6 +258,7 @@ public class MePage extends FrameLayout {
             String sign = user.optString("signature", "");
             signLabel.setText(sign.isEmpty() ? "这个人很安静" : sign);
             ImageLoader.load(user.optString("avatar", ""), avatar);
+            ImageLoader.loadBlurred(user.optString("avatar", ""), backdrop);
         });
     }
 
@@ -260,7 +280,7 @@ public class MePage extends FrameLayout {
             if (c == null) return;
             checkedIn = c.optBoolean("today", false);
             checkinBtn.setText(checkedIn ? "已签到" : "签到");
-            checkinBtn.setTextColor(checkedIn ? Ui.MUTED : Ui.GREEN_DARK);
+            checkinBtn.setTextColor(checkedIn ? 0x99FFFFFF : 0xFFFFFFFF);
         });
     }
 
