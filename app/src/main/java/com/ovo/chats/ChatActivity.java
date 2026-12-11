@@ -408,6 +408,7 @@ public class ChatActivity extends Activity {
     private boolean scrollTracked = false;
     private final java.util.ArrayList<Integer> mentionIds = new java.util.ArrayList<>();
     private boolean mentionPicking = false;
+    private Runnable liveSyncRunnable;
 
     @Override protected void onResume() {
         super.onResume();
@@ -426,6 +427,16 @@ public class ChatActivity extends Activity {
         Notify.clear(this, peer, gid);
         startStream();
         refreshMuteState();
+        /* 会话内定时补拉，保证消息实时进来 */
+        if (liveSyncRunnable != null) handler.removeCallbacks(liveSyncRunnable);
+        liveSyncRunnable = new Runnable() {
+            @Override public void run() {
+                if (!isResumedFlag || isFinishing()) return;
+                syncHistory();
+                handler.postDelayed(this, 2500);
+            }
+        };
+        handler.postDelayed(liveSyncRunnable, 2500);
     }
 
     /** 全员禁言时，普通成员本地也拦住发送 */
@@ -462,6 +473,7 @@ public class ChatActivity extends Activity {
         super.onPause();
         /* 退到后台继续收消息，才有通知可弹；真正销毁时才停 */
         isResumedFlag = false;
+        if (liveSyncRunnable != null) handler.removeCallbacks(liveSyncRunnable);
         MessageService.activeConv = "";
     }
 
@@ -616,9 +628,30 @@ public class ChatActivity extends Activity {
 
     private int windowSize = 80;
 
+    private String lastRenderSig = "";
+
     private void renderMessages() {
+        JSONArray list0 = MessageStore.load(peer, gid);
+        /* 内容没变就别整表重建，打字时被事件刷一下会把输入栏和键盘顶掉 */
+        StringBuilder sigb = new StringBuilder();
+        sigb.append(windowSize).append('#').append(list0.length()).append('#');
+        int from0 = Math.max(0, list0.length() - windowSize);
+        for (int i = from0; i < list0.length(); i++) {
+            JSONObject m0 = list0.optJSONObject(i);
+            if (m0 == null) continue;
+            sigb.append(m0.optString("id")).append(',').append(m0.optLong("ts", 0)).append(',')
+                .append(m0.optString("content").length()).append(',').append(m0.optString("content").hashCode()).append(',')
+                .append(m0.optBoolean("read", false) ? 1 : 0).append(',')
+                .append(m0.optBoolean("failed", false) ? 1 : 0).append(';');
+        }
+        String sig = sigb.toString();
+        boolean force = !sig.equals(lastRenderSig);
+        if (!force) return;
+        lastRenderSig = sig;
+        boolean keepBottom = stickBottom;
+        int keepY = scroll != null ? scroll.getScrollY() : 0;
         messageBox.removeAllViews();
-        JSONArray list = MessageStore.load(peer, gid);
+        JSONArray list = list0;
         long lastTs = 0;
         /* 服务器升级后单个群可能几千条，一次全铺会直接卡死：只渲染最近 80 条 */
         int start = Math.max(0, list.length() - windowSize);
@@ -656,7 +689,12 @@ public class ChatActivity extends Activity {
             last.setTranslationY(Ui.dp(this, 10));
             last.animate().alpha(1f).translationY(0f).setDuration(200).start();
         }
-        if (stickBottom && !suppressScroll) { scroll.post(() -> scroll.fullScroll(View.FOCUS_DOWN)); }
+        if (keepBottom && !suppressScroll) {
+            scroll.post(() -> scroll.fullScroll(View.FOCUS_DOWN));
+        } else if (!suppressScroll) {
+            /* 用户在上方看历史，别每次刷新把他弹回底部或顶部 */
+            scroll.post(() -> scroll.scrollTo(0, keepY));
+        }
     }
 
     private final java.util.Set<Integer> e2eAsked = new java.util.HashSet<>();
@@ -835,10 +873,15 @@ public class ChatActivity extends Activity {
             LinearLayout q = Ui.column(this);
             q.setPadding(Ui.dp(this, 8), Ui.dp(this, 5), Ui.dp(this, 8), Ui.dp(this, 5));
             q.setBackground(Ui.shape(mine ? 0x33FFFFFF : 0x33000000, Ui.dp(this, 8)));
-            TextView qt = Ui.text(this, qname.isEmpty() ? qtext : qname + "：" + qtext, 10.5f, Ui.MUTED, false);
-            qt.setMaxLines(2);
+            String qshown = qname.isEmpty() ? qtext : qname + "：" + qtext;
+            TextView qt = Ui.text(this, qshown, 10.5f, Ui.MUTED, false);
+            qt.setMaxLines(1);
             qt.setEllipsize(android.text.TextUtils.TruncateAt.END);
             q.addView(qt);
+            /* 引用比正文长时，气泡跟着引用撑开 */
+            float qw = qt.getPaint().measureText(qshown) + Ui.dp(this, 16);
+            float maxBubble = Ui.dp(this, 260);
+            bubble.setMinimumWidth((int) Math.min(maxBubble, Math.max(Ui.dp(this, 60), qw)));
             if (!qid.isEmpty()) q.setOnClickListener(v -> jumpToMessage(qid));
             LinearLayout.LayoutParams qlp = Ui.lp(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             qlp.bottomMargin = Ui.dp(this, 4);
@@ -1595,11 +1638,8 @@ public class ChatActivity extends Activity {
                     }
                     if (ms.length() > 0) body.put("mentions", ms);
                 }
-                if (fq != null && sealed != null) {
-                    JSONObject q2 = new JSONObject(fq.toString());
-                    q2.remove("text");
-                    body.put("quote", q2.toString());
-                } else if (fq != null) {
+                /* 引用正文保留，剥掉会导致重进会话引用变空白 */
+                if (fq != null) {
                     body.put("quote", fq.toString());
                 }
                 if (extra != null) {
