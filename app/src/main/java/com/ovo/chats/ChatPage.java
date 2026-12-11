@@ -152,6 +152,8 @@ public class ChatPage extends FrameLayout {
         boolean groupHead = false, friendHead = false;
         for (JSONObject g : groups) {
             String name = g.optString("name", "");
+            /* 14514 是跨年专用群，只在跨年页半屏里出现 */
+            if (g.optInt("id", 0) == 14514) continue;
             if (!matches(name)) continue;
             if (!groupHead) { listBox.addView(section("群聊")); groupHead = true; }
             listBox.addView(row(name, "群聊 · " + g.optInt("members_count", g.optInt("memberCount", 0)) + " 人", true, g.optInt("id", 0), g.optString("avatar", ""), name));

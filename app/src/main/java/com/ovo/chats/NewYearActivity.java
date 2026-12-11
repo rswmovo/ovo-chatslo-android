@@ -40,6 +40,13 @@ public class NewYearActivity extends Activity {
     private long serverBase = 0;
     private int latestId = 0;
     private boolean sending = false;
+    private TextView chatBtn;
+    private LinearLayout panel, panelMsgs;
+    private EditText panelInput;
+    private android.widget.ScrollView panelScroll;
+    private boolean panelOpen = false;
+    private final java.util.List<JSONObject> chatMsgs = new java.util.ArrayList<>();
+    private final Set<String> chatSeen = new HashSet<>();
 
     private final Runnable ticker = new Runnable() {
         @Override public void run() { tick(); handler.postDelayed(this, 1000); }
@@ -91,6 +98,14 @@ public class NewYearActivity extends Activity {
         elp.rightMargin = Ui.dp(this, 20); elp.topMargin = Ui.dp(this, 14);
         root.addView(sendBtn, elp);
         sendBtn.setOnClickListener(v -> compose());
+
+        chatBtn = Ui.text(this, "看看大家在说什么", 12, Color.WHITE, true);
+        chatBtn.setGravity(Gravity.CENTER);
+        chatBtn.setBackground(Ui.ripple(0x24FFFFFF, Ui.dp(this, 16)));
+        FrameLayout.LayoutParams clp2 = new FrameLayout.LayoutParams(Ui.dp(this, 126), Ui.dp(this, 32), Gravity.TOP | Gravity.END);
+        clp2.rightMargin = Ui.dp(this, 120); clp2.topMargin = Ui.dp(this, 14);
+        root.addView(chatBtn, clp2);
+        chatBtn.setOnClickListener(v -> togglePanel());
 
         TextView hint = Ui.text(this, "距离 2027 还有", 12, 0x8CFFFFFF, false);
         hint.setGravity(Gravity.CENTER);
@@ -263,6 +278,181 @@ public class NewYearActivity extends Activity {
             label.setTranslationX(width);
             label.animate().translationX(-label.getWidth() - Ui.dp(this, 20))
                     .setDuration(9000).withEndAction(() -> stage.removeView(label)).start();
+        });
+    }
+
+
+    /* ===== 半屏群聊（群 14514） ===== */
+
+    private void togglePanel() {
+        if (panelOpen) { hidePanel(); return; }
+        showPanel();
+    }
+
+    private void buildPanel() {
+        if (panel != null) return;
+        float h = getResources().getDisplayMetrics().heightPixels;
+        panel = Ui.column(this);
+        panel.setBackground(Ui.shape(0xFF14121A, Ui.dp(this, 22)));
+        panel.setPadding(0, 0, 0, 0);
+
+        LinearLayout head = Ui.row(this);
+        head.setGravity(Gravity.CENTER_VERTICAL);
+        head.setPadding(Ui.dp(this, 10), 0, Ui.dp(this, 16), 0);
+        panel.addView(head, new LinearLayout.LayoutParams(-1, Ui.dp(this, 44)));
+
+        TextView back = MIcon.make(this, "chevron.down", 18, Color.WHITE);
+        back.setGravity(Gravity.CENTER);
+        back.setBackground(Ui.ripple(0x1FFFFFFF, Ui.dp(this, 14)));
+        head.addView(back, new LinearLayout.LayoutParams(Ui.dp(this, 34), Ui.dp(this, 30)));
+        back.setOnClickListener(v -> hidePanel());
+
+        TextView title = Ui.text(this, "2027 跨年群 · 14514", 13, Color.WHITE, true);
+        title.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(0, -2, 1f);
+        tlp.leftMargin = Ui.dp(this, 8);
+        head.addView(title, tlp);
+
+        head.addView(Ui.text(this, "2027-01-07 解散", 10, 0x73FFFFFF, false));
+
+        panelScroll = new android.widget.ScrollView(this);
+        panelScroll.setVerticalScrollBarEnabled(false);
+        panelMsgs = Ui.column(this);
+        panelMsgs.setPadding(Ui.dp(this, 14), Ui.dp(this, 4), Ui.dp(this, 14), Ui.dp(this, 8));
+        panelScroll.addView(panelMsgs);
+        panel.addView(panelScroll, new LinearLayout.LayoutParams(-1, 0, 1f));
+
+        LinearLayout bar = Ui.row(this);
+        bar.setGravity(Gravity.CENTER_VERTICAL);
+        bar.setBackgroundColor(0x14FFFFFF);
+        bar.setPadding(Ui.dp(this, 12), Ui.dp(this, 8), Ui.dp(this, 12), Ui.dp(this, 8));
+        panel.addView(bar, new LinearLayout.LayoutParams(-1, Ui.dp(this, 52)));
+
+        panelInput = Ui.field(this, "说点什么…");
+        panelInput.setTextSize(14);
+        panelInput.setTextColor(Color.WHITE);
+        panelInput.setHintTextColor(0x66FFFFFF);
+        panelInput.setSingleLine(true);
+        panelInput.setBackground(Ui.shape(0x1FFFFFFF, Ui.dp(this, 17)));
+        panelInput.setPadding(Ui.dp(this, 14), 0, Ui.dp(this, 14), 0);
+        bar.addView(panelInput, new LinearLayout.LayoutParams(0, Ui.dp(this, 34), 1f));
+
+        TextView emoji = Ui.text(this, "😀", 17, Color.WHITE, false);
+        emoji.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams elp2 = new LinearLayout.LayoutParams(Ui.dp(this, 34), Ui.dp(this, 32));
+        elp2.leftMargin = Ui.dp(this, 6);
+        bar.addView(emoji, elp2);
+        emoji.setOnClickListener(v -> pickEmoji());
+
+        TextView send = Ui.text(this, "发送", 12, 0xFF000000, true);
+        send.setGravity(Gravity.CENTER);
+        send.setBackground(Ui.shape(0xFFFFFFFF, Ui.dp(this, 15)));
+        LinearLayout.LayoutParams slp2 = new LinearLayout.LayoutParams(Ui.dp(this, 48), Ui.dp(this, 30));
+        slp2.leftMargin = Ui.dp(this, 6);
+        bar.addView(send, slp2);
+        send.setOnClickListener(v -> sendChat());
+
+        panel.setTranslationY(h);
+        panel.setVisibility(View.GONE);
+    }
+
+    private void showPanel() {
+        buildPanel();
+        panelOpen = true;
+        float h = getResources().getDisplayMetrics().heightPixels;
+        FrameLayout root = (FrameLayout) panel.getParent();
+        if (root == null) { root = (FrameLayout) findViewById(android.R.id.content); root.addView(panel, new FrameLayout.LayoutParams(-1, (int) (h * 0.56f), Gravity.BOTTOM)); }
+        panel.setVisibility(View.VISIBLE);
+        panel.animate().translationY(0).setDuration(280).start();
+        stage.animate().scaleX(0.66f).scaleY(0.66f).translationY(-h * 0.16f).setDuration(280).start();
+        pullChat();
+    }
+
+    private void hidePanel() {
+        if (panel == null) return;
+        panelOpen = false;
+        float h = getResources().getDisplayMetrics().heightPixels;
+        panel.animate().translationY(h).setDuration(240).withEndAction(() -> panel.setVisibility(View.GONE)).start();
+        stage.animate().scaleX(1f).scaleY(1f).translationY(0f).setDuration(240).start();
+    }
+
+    private void pullChat() {
+        Api.get("/messages?gid=14514&limit=50", (json, error) -> {
+            if (json == null) return;
+            JSONArray arr = json.optJSONArray("messages");
+            if (arr == null) return;
+            boolean added = false;
+            for (int i = 0; i < arr.length(); i++) {
+                JSONObject m = arr.optJSONObject(i);
+                if (m == null) continue;
+                String type = m.optString("type", "text");
+                if (!type.isEmpty() && !type.equals("text")) continue;
+                String id = m.optString("id", "");
+                if (!id.isEmpty() && chatSeen.contains(id)) continue;
+                if (!id.isEmpty()) chatSeen.add(id);
+                chatMsgs.add(m);
+                added = true;
+            }
+            if (added) handler.post(this::renderChat);
+        });
+    }
+
+    private void renderChat() {
+        if (panelMsgs == null) return;
+        panelMsgs.removeAllViews();
+        for (JSONObject m : chatMsgs) {
+            String text = m.optString("content", "");
+            if (text.isEmpty()) text = m.optString("text", "");
+            if (text.isEmpty()) continue;
+            String from = m.optString("from", "");
+            String name = m.optString("from_name", "");
+            if (name.isEmpty()) name = from.equals(App.myId() + "") ? "我" : ("用户 " + from);
+
+            LinearLayout item = Ui.column(this);
+            item.setPadding(0, Ui.dp(this, 4), 0, Ui.dp(this, 4));
+            item.addView(Ui.text(this, name, 10, 0x66FFFFFF, false));
+            TextView body = Ui.text(this, text, 14, Color.WHITE, false);
+            body.setBackground(Ui.shape(0x1FFFFFFF, Ui.dp(this, 12)));
+            body.setPadding(Ui.dp(this, 12), Ui.dp(this, 7), Ui.dp(this, 12), Ui.dp(this, 7));
+            LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(-2, -2);
+            blp.topMargin = Ui.dp(this, 3);
+            item.addView(body, blp);
+            panelMsgs.addView(item);
+        }
+        panelScroll.post(() -> panelScroll.fullScroll(View.FOCUS_DOWN));
+    }
+
+    private void pickEmoji() {
+        final String[] list = {"😀", "😂", "👍", "❤️", "🎉", "🥳", "🔥", "👏"};
+        new AlertDialog.Builder(this)
+                .setTitle("表情")
+                .setItems(list, (d, w) -> panelInput.append(list[w]))
+                .show();
+    }
+
+    private void sendChat() {
+        if (panelInput == null) return;
+        String text = panelInput.getText().toString().trim();
+        if (text.isEmpty()) return;
+        panelInput.setText("");
+        JSONObject local = new JSONObject();
+        try {
+            local.put("id", "tmp-" + System.currentTimeMillis());
+            local.put("type", "text");
+            local.put("content", text);
+            local.put("from", App.myId() + "");
+            local.put("from_name", "我");
+        } catch (Exception ignored) {}
+        chatMsgs.add(local);
+        renderChat();
+        JSONObject body = new JSONObject();
+        try {
+            body.put("gid", 14514);
+            body.put("type", "text");
+            body.put("content", text);
+        } catch (Exception ignored) {}
+        Api.post("/send", body, (json, error) -> {
+            if (error != null) { handler.post(() -> ToastCompat.show(this, "发送失败")); }
         });
     }
 
