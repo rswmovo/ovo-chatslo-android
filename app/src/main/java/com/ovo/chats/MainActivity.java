@@ -38,6 +38,8 @@ public class MainActivity extends Activity {
         content = new FrameLayout(this);
         root.addView(content, new FrameLayout.LayoutParams(-1, -1));
 
+        root.post(() -> CrashDialog.showIfNeeded(MainActivity.this));
+
         if (App.guest) {
             TextView banner = Ui.text(this, "游客模式 · 仅可浏览界面，联网功能需登录后使用", 11, Color.WHITE, true);
             banner.setGravity(Gravity.CENTER);

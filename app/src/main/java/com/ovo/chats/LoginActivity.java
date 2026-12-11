@@ -34,6 +34,7 @@ public class LoginActivity extends Activity {
         FrameLayout loginLayer = new FrameLayout(this);
         host.addView(loginLayer, new FrameLayout.LayoutParams(-1, -1));
         buildLogin(loginLayer);
+        loginLayer.post(() -> CrashDialog.showIfNeeded(LoginActivity.this));
 
         if (!Legal.agreed()) {
             loginLayer.setVisibility(View.INVISIBLE);
