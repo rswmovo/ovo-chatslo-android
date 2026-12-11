@@ -11,15 +11,15 @@ $BT/aapt2 compile --dir app/src/main/res -o build/res.zip
 $BT/aapt2 link -o build/base.apk -I $PLAT \
   --manifest app/src/main/AndroidManifest.xml -R build/res.zip --auto-add-overlay -A app/src/main/assets \
   --java build/gen --min-sdk-version 23 --target-sdk-version 34 \
-  --version-code 99 --version-name 2.4.76
+  --version-code 100 --version-name 2.4.77
 
 find build/gen -name "R.java" > build/sources.txt
 find app/src/main/java -name "*.java" >> build/sources.txt
-~/jdk-11.0.21+9/bin/javac -nowarn -source 8 -target 8 -encoding UTF-8 -classpath $PLAT \
+~/jdk-11.0.21+9/bin/javac -nowarn -source 8 -target 8 -encoding UTF-8 -classpath $PLAT:libs/zxing-core-3.5.3.jar \
   -d build/classes @build/sources.txt 2>&1 | grep -v "警告\|warning" || true
 if [ ! -f build/classes/com/ovo/chats/MainActivity.class ]; then echo "JAVAC FAILED"; exit 1; fi
 
-$BT/d8 --lib $PLAT --min-api 23 --output build/dex $(find build/classes -name "*.class")
+$BT/d8 --lib $PLAT --min-api 23 --output build/dex $(find build/classes -name "*.class") libs/zxing-core-3.5.3.jar
 cd build/dex && zip -q ../base.apk classes.dex && cd ../..
 
 if [ ! -f build/ks.jks ]; then
@@ -30,5 +30,5 @@ fi
 
 $BT/zipalign -f 4 build/base.apk build/aligned.apk
 $BT/apksigner sign --ks build/ks.jks --ks-pass pass:ovochats --key-pass pass:ovochats \
-  --out ovo-chatslo-android-2.4.76.apk build/aligned.apk
-$BT/apksigner verify ovo-chatslo-android-2.4.76.apk && ls -la ovo-chatslo-android-2.4.76.apk
+  --out ovo-chatslo-android-2.4.77.apk build/aligned.apk
+$BT/apksigner verify ovo-chatslo-android-2.4.77.apk && ls -la ovo-chatslo-android-2.4.77.apk

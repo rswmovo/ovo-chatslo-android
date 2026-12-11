@@ -39,7 +39,7 @@ public class ContactsPage extends FrameLayout {
             String[] items = {"扫一扫加入群聊", "添加好友", "创建群聊"};
             new android.app.AlertDialog.Builder(c)
                     .setItems(items, (d, which) -> {
-                        if (which == 0) c.startActivity(new Intent(c, ScanJoinActivity.class));
+                        if (which == 0) c.startActivity(new Intent(c, QrScanActivity.class));
                         else if (which == 1) c.startActivity(new Intent(c, AddFriendActivity.class));
                         else c.startActivity(new Intent(c, GroupCreateActivity.class));
                     }).show();
