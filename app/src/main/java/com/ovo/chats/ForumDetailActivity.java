@@ -402,15 +402,43 @@ public class ForumDetailActivity extends Activity {
             if (dur <= 0) dur = r.optDouble("duration", 0);
             long secs = (long) Math.ceil(dur);
             if (secs < 1) secs = 1;
-            TextView voice = Ui.text(this, String.format(Locale.US, "▶  语音 %d\u2033", secs), 13, Ui.GREEN, true);
-            voice.setGravity(Gravity.CENTER);
-            voice.setBackground(Ui.ripple(Ui.SOFT, Ui.dp(this, 16)));
-            voice.setPadding(Ui.dp(this, 14), Ui.dp(this, 6), Ui.dp(this, 14), Ui.dp(this, 6));
-            LinearLayout.LayoutParams vlp = new LinearLayout.LayoutParams(-2, Ui.dp(this, 32));
+            /* 语音条：跟聊天里的样式一致，图标 + 秒数 + 波形 */
+            LinearLayout voice = Ui.row(this);
+            voice.setGravity(Gravity.CENTER_VERTICAL);
+            voice.setBackground(Ui.shape(Ui.SOFT, Ui.dp(this, 19)));
+            voice.setPadding(Ui.dp(this, 11), 0, Ui.dp(this, 12), 0);
+
+            final TextView vIcon = Ui.text(this, MIcon.glyph("play.fill"), 13, Ui.GREEN, false);
+            vIcon.setTypeface(MIcon.typeface(this));
+            voice.addView(vIcon);
+
+            final TextView vTime = Ui.text(this, secs + "\u2033", 12, Ui.GREEN, true);
+            LinearLayout.LayoutParams vtlp = new LinearLayout.LayoutParams(-2, -2);
+            vtlp.leftMargin = Ui.dp(this, 6);
+            voice.addView(vTime, vtlp);
+
+            final LinearLayout bars = Ui.row(this);
+            bars.setGravity(Gravity.BOTTOM);
+            final int[] baseH = {10, 16, 20, 13, 18, 11};
+            for (int bi = 0; bi < 6; bi++) {
+                View bar = new View(this);
+                bar.setBackground(Ui.shape(Ui.GREEN, Ui.dp(this, 2)));
+                LinearLayout.LayoutParams blp2 = new LinearLayout.LayoutParams(Ui.dp(this, 3), Ui.dp(this, baseH[bi]));
+                blp2.leftMargin = Ui.dp(this, 2);
+                bars.addView(bar, blp2);
+            }
+            LinearLayout.LayoutParams barsLp = new LinearLayout.LayoutParams(Ui.dp(this, 28), Ui.dp(this, 22));
+            barsLp.leftMargin = Ui.dp(this, 10);
+            voice.addView(bars, barsLp);
+
+            int boxW = (int) Math.max(Ui.dp(this, 138), Ui.dp(this, 100) + secs * 3.2f);
+            LinearLayout.LayoutParams vlp = new LinearLayout.LayoutParams(boxW, Ui.dp(this, 38));
             vlp.topMargin = Ui.dp(this, 6);
             body.addView(voice, vlp);
+
             final String playUrl = audioUrl;
-            voice.setOnClickListener(v -> playVoice(playUrl));
+            final long totalSecs = secs;
+            voice.setOnClickListener(v -> playVoice(playUrl, voice, vIcon, vTime, bars, baseH, totalSecs));
         }
 
         LinearLayout foot = Ui.row(this);
@@ -618,7 +646,45 @@ public class ForumDetailActivity extends Activity {
 
     private android.media.MediaPlayer voicePlayer;
 
-    private void playVoice(String url) {
+    private final android.os.Handler voiceUiHandler = new android.os.Handler(android.os.Looper.getMainLooper());
+    private Runnable voiceUiTick;
+    private View voiceBoxNow;
+    private TextView voiceTimeNow;
+    private LinearLayout voiceBarsNow;
+    private int[] voiceBaseNow;
+    private long voiceTotalNow;
+
+    private void stopVoiceUi() {
+        if (voiceUiTick != null) { voiceUiHandler.removeCallbacks(voiceUiTick); voiceUiTick = null; }
+        if (voiceTimeNow != null) {
+            voiceTimeNow.setText(voiceTotalNow > 0 ? String.format(Locale.US, "%d\u2033", voiceTotalNow) : "语音");
+        }
+        if (voiceBoxNow != null) { voiceBoxNow.setBackground(Ui.shape(Ui.SOFT, Ui.dp(this, 19))); }
+        if (voiceBarsNow != null && voiceBaseNow != null) {
+            for (int i = 0; i < voiceBarsNow.getChildCount(); i++) {
+                View bar = voiceBarsNow.getChildAt(i);
+                LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) bar.getLayoutParams();
+                lp.height = Ui.dp(this, voiceBaseNow[i % 6]);
+                bar.setLayoutParams(lp);
+            }
+        }
+        voiceBoxNow = null; voiceTimeNow = null; voiceBarsNow = null; voiceBaseNow = null;
+    }
+
+    private void playVoice(final String url, final View box, final TextView icon,
+                           final TextView time, final LinearLayout bars, final int[] baseH, final long totalSecs) {
+        /* 正在播这一条，再点就停 */
+        if (voiceBoxNow == box && voicePlayer != null && voicePlayer.isPlaying()) {
+            try { voicePlayer.stop(); } catch (Exception ignored) {}
+            if (voicePlayer != null) { voicePlayer.release(); voicePlayer = null; }
+            stopVoiceUi();
+            icon.setText(MIcon.glyph("play.fill"));
+            return;
+        }
+        stopVoiceUi();
+        voiceBoxNow = box; voiceTimeNow = time; voiceBarsNow = bars; voiceBaseNow = baseH; voiceTotalNow = totalSecs;
+        icon.setText(MIcon.glyph("pause.fill"));
+        time.setText("加载中");
         try {
             if (voicePlayer != null) { voicePlayer.release(); voicePlayer = null; }
             android.media.MediaPlayer mp = new android.media.MediaPlayer();
@@ -628,8 +694,39 @@ public class ForumDetailActivity extends Activity {
                     .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SPEECH)
                     .build());
             mp.setDataSource(this, android.net.Uri.parse(Api.withShare(Config.mediaUrl(url))), VideoCache.headers());
-            mp.setOnPreparedListener(p -> { p.start(); ToastCompat.show(this, "播放中…"); });
-            mp.setOnCompletionListener(p -> { p.release(); if (voicePlayer == p) voicePlayer = null; });
+            mp.setOnPreparedListener(p -> {
+                p.start();
+                icon.setText(MIcon.glyph("pause.fill"));
+                final android.media.MediaPlayer player = p;
+                voiceUiTick = new Runnable() {
+                    @Override public void run() {
+                        if (voicePlayer != player) { return; }
+                        try {
+                            if (!player.isPlaying()) { return; }
+                            int cur = player.getCurrentPosition() / 1000;
+                            int dur = player.getDuration() / 1000;
+                            if (voiceTimeNow != null) voiceTimeNow.setText(cur + "/" + dur + "\u2033");
+                            if (voiceBarsNow != null) {
+                                for (int i = 0; i < voiceBarsNow.getChildCount(); i++) {
+                                    View bar = voiceBarsNow.getChildAt(i);
+                                    LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) bar.getLayoutParams();
+                                    float k = 0.5f + 0.5f * Math.abs((float) Math.sin(cur * 1.6f + i * 0.75f));
+                                    lp.height = (int) Math.max(Ui.dp(ForumDetailActivity.this, 4), voiceBaseNow[i % 6] * k * Ui.dp(ForumDetailActivity.this, 1));
+                                    bar.setLayoutParams(lp);
+                                }
+                            }
+                            voiceUiHandler.postDelayed(this, 150);
+                        } catch (Exception ignored) {}
+                    }
+                };
+                voiceUiHandler.post(voiceUiTick);
+            });
+            mp.setOnCompletionListener(p -> {
+                p.release();
+                if (voicePlayer == p) { voicePlayer = null; }
+                stopVoiceUi();
+                icon.setText(MIcon.glyph("play.fill"));
+            });
             mp.setOnErrorListener((p, what, extra) -> {
                 ToastCompat.show(this, "语音播放失败");
                 p.release();
