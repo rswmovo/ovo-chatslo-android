@@ -909,15 +909,22 @@ public class ChatActivity extends Activity {
             bubble.addView(vid, Ui.lp(Ui.dp(this, 210), Ui.dp(this, 132)));
         } else if (type.equals("card")) {
             final JSONObject cardData = m.optJSONObject("card");
+            boolean groupCard = cardData != null && "group".equals(cardData.optString("kind"));
+            String cname = cardData == null ? "" : cardData.optString("name", "");
+            if (cname.isEmpty()) cname = groupCard ? "群名片" : "个人名片";
+            String cdesc = cardData == null ? "" : cardData.optString("desc", "");
+            if (cdesc.isEmpty()) cdesc = groupCard ? "点击加入群聊" : "点击查看资料";
+
             bubble.removeAllViews();
-            bubble.setBackground(Ui.shape(mine ? Ui.BUBBLE_ME : Ui.WHITE, Ui.dp(this, 18)));
+            /* 跟另一端的卡片一致：白底、粗标题、细说明、底部实心按钮 */
+            bubble.setBackground(Ui.shape(Ui.WHITE, Ui.dp(this, 18)));
             bubble.setPadding(Ui.dp(this, 14), Ui.dp(this, 12), Ui.dp(this, 14), Ui.dp(this, 12));
+
             LinearLayout cardRow = Ui.row(this);
             cardRow.setGravity(Gravity.CENTER_VERTICAL);
             FrameLayout cav = new FrameLayout(this);
-            String cname = cardData == null ? "" : cardData.optString("name", "");
             cav.setBackground(Ui.shape(palette(cardData == null ? 0 : cardData.optInt("id", 0)),
-                    Ui.dp(this, cardData != null && "group".equals(cardData.optString("kind")) ? 12 : 20)));
+                    Ui.dp(this, groupCard ? 12 : 20)));
             TextView cl = Ui.text(this, cname.isEmpty() ? "?" : cname.substring(0, 1), 15, Color.WHITE, true);
             cl.setGravity(Gravity.CENTER);
             cav.addView(cl, new FrameLayout.LayoutParams(-1, -1));
@@ -929,47 +936,34 @@ public class ChatActivity extends Activity {
                 cav.addView(cimg, new FrameLayout.LayoutParams(-1, -1));
                 ImageLoader.load(curl, cimg);
             }
-            cardRow.addView(cav, Ui.lp(Ui.dp(this, 40), Ui.dp(this, 40)));
             LinearLayout ccol = Ui.column(this);
             LinearLayout.LayoutParams cclp = new LinearLayout.LayoutParams(0, -2, 1f);
             cclp.leftMargin = Ui.dp(this, 10);
-            TextView ctitle = Ui.text(this, cname, 14, Ui.INK, true);
+            TextView ctitle = Ui.text(this, cname, 15, Ui.INK, true);
             ctitle.setSingleLine(true);
             ctitle.setEllipsize(android.text.TextUtils.TruncateAt.END);
             ccol.addView(ctitle);
-            TextView ctype = Ui.text(this, cardData != null && "group".equals(cardData.optString("kind")) ? "群名片" : "个人名片",
-                    11, Ui.MUTED, false);
+            TextView ctype = Ui.text(this, groupCard ? "群名片" : "个人名片", 11, Ui.MUTED, false);
             LinearLayout.LayoutParams ctp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            ctp.topMargin = Ui.dp(this, 3);
+            ctp.topMargin = Ui.dp(this, 2);
             ccol.addView(ctype, ctp);
-            String cdesc = cardData == null ? "" : cardData.optString("desc", "");
-            if (!cdesc.isEmpty()) {
-                TextView d = Ui.text(this, cdesc, 10.5f, Ui.MUTED, false);
-                d.setSingleLine(true);
-                d.setEllipsize(android.text.TextUtils.TruncateAt.END);
-                LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-                dlp.topMargin = Ui.dp(this, 3);
-                ccol.addView(d, dlp);
-            }
+            cardRow.addView(cav, Ui.lp(Ui.dp(this, 40), Ui.dp(this, 40)));
             cardRow.addView(ccol, cclp);
-            bubble.addView(cardRow, Ui.lp(Ui.dp(this, 214), -2));
+            bubble.addView(cardRow, Ui.lp(Ui.dp(this, 220), -2));
 
-            /* 底下一行提示，卡片看起来可点 */
-            View line = new View(this);
-            line.setBackgroundColor(mine ? 0x22FFFFFF : 0x11000000);
-            LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(-1, Ui.dp(this, 1));
-            llp.topMargin = Ui.dp(this, 10);
-            bubble.addView(line, llp);
-            LinearLayout footRow = Ui.row(this);
-            footRow.setGravity(Gravity.CENTER_VERTICAL);
-            LinearLayout.LayoutParams frp = new LinearLayout.LayoutParams(-1, -2);
-            frp.topMargin = Ui.dp(this, 8);
-            TextView footHint = Ui.text(this, "查看资料", 11, mine ? 0xCCFFFFFF : Ui.GREEN_DARK, true);
-            footRow.addView(footHint, new LinearLayout.LayoutParams(0, -2, 1f));
-            TextView chev = MIcon.make(this, "chevron.right", 12, mine ? 0xCCFFFFFF : Ui.GREEN_DARK);
-            chev.setGravity(Gravity.CENTER);
-            footRow.addView(chev, Ui.lp(Ui.dp(this, 14), Ui.dp(this, 14)));
-            bubble.addView(footRow, frp);
+            TextView cdescView = Ui.text(this, cdesc, 11.5f, Ui.MUTED, false);
+            cdescView.setMaxLines(2);
+            cdescView.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            LinearLayout.LayoutParams dvlp = new LinearLayout.LayoutParams(-1, -2);
+            dvlp.topMargin = Ui.dp(this, 8);
+            bubble.addView(cdescView, dvlp);
+
+            TextView go = Ui.text(this, groupCard ? "查看群资料" : "查看资料", 13, Color.WHITE, true);
+            go.setGravity(Gravity.CENTER);
+            go.setBackground(Ui.shape(Ui.GREEN, Ui.dp(this, 11)));
+            LinearLayout.LayoutParams glp = new LinearLayout.LayoutParams(-1, Ui.dp(this, 34));
+            glp.topMargin = Ui.dp(this, 10);
+            bubble.addView(go, glp);
 
             bubble.setOnClickListener(v -> { if (cardData != null) showCardDetail(cardData); });
         } else if (type.equals("dice")) {
