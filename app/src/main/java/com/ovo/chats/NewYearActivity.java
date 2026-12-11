@@ -30,6 +30,7 @@ public class NewYearActivity extends Activity {
     private final Random random = new Random();
     private final Set<Integer> shown = new HashSet<>();
     private FrameLayout stage;
+    private FrameLayout root;
     private TextView dayLabel, hourLabel, minLabel, secLabel, watchLabel, sendBtn;
     private TextView syncLabel, syncDots;
     private LinearLayout numsRow;
@@ -291,10 +292,8 @@ public class NewYearActivity extends Activity {
 
     private void buildPanel() {
         if (panel != null) return;
-        float h = getResources().getDisplayMetrics().heightPixels;
         panel = Ui.column(this);
         panel.setBackground(Ui.shape(0xFF14121A, Ui.dp(this, 22)));
-        panel.setPadding(0, 0, 0, 0);
 
         LinearLayout head = Ui.row(this);
         head.setGravity(Gravity.CENTER_VERTICAL);
@@ -335,14 +334,16 @@ public class NewYearActivity extends Activity {
         panelInput.setSingleLine(true);
         panelInput.setBackground(Ui.shape(0x1FFFFFFF, Ui.dp(this, 17)));
         panelInput.setPadding(Ui.dp(this, 14), 0, Ui.dp(this, 14), 0);
+        panelInput.setOnEditorActionListener((v, actionId, e) -> {
+            if (actionId == android.view.inputmethod.EditorInfo.IME_ACTION_SEND
+                    || actionId == android.view.inputmethod.EditorInfo.IME_ACTION_DONE) {
+                sendChat();
+                hideKeyboard();
+                return true;
+            }
+            return false;
+        });
         bar.addView(panelInput, new LinearLayout.LayoutParams(0, Ui.dp(this, 34), 1f));
-
-        TextView emoji = Ui.text(this, "😀", 17, Color.WHITE, false);
-        emoji.setGravity(Gravity.CENTER);
-        LinearLayout.LayoutParams elp2 = new LinearLayout.LayoutParams(Ui.dp(this, 34), Ui.dp(this, 32));
-        elp2.leftMargin = Ui.dp(this, 6);
-        bar.addView(emoji, elp2);
-        emoji.setOnClickListener(v -> pickEmoji());
 
         TextView send = Ui.text(this, "发送", 12, 0xFF000000, true);
         send.setGravity(Gravity.CENTER);
@@ -350,34 +351,48 @@ public class NewYearActivity extends Activity {
         LinearLayout.LayoutParams slp2 = new LinearLayout.LayoutParams(Ui.dp(this, 48), Ui.dp(this, 30));
         slp2.leftMargin = Ui.dp(this, 6);
         bar.addView(send, slp2);
-        send.setOnClickListener(v -> sendChat());
+        send.setOnClickListener(v -> { sendChat(); hideKeyboard(); });
+    }
 
-        panel.setTranslationY(h);
-        panel.setVisibility(View.GONE);
+    private void hideKeyboard() {
+        android.view.View focus = getCurrentFocus();
+        if (focus != null) {
+            android.view.inputmethod.InputMethodManager imm =
+                    (android.view.inputmethod.InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+            imm.hideSoftInputFromWindow(focus.getWindowToken(), 0);
+        }
     }
 
     private void showPanel() {
         buildPanel();
         panelOpen = true;
-        float h = getResources().getDisplayMetrics().heightPixels;
-        FrameLayout root = (FrameLayout) panel.getParent();
-        if (root == null) { root = (FrameLayout) findViewById(android.R.id.content); root.addView(panel, new FrameLayout.LayoutParams(-1, (int) (h * 0.56f), Gravity.BOTTOM)); }
+        int rootW = ((android.widget.FrameLayout) root).getWidth();
+        if (rootW == 0) rootW = getResources().getDisplayMetrics().widthPixels;
+        int rootH = ((android.widget.FrameLayout) root).getHeight();
+        if (rootH == 0) rootH = getResources().getDisplayMetrics().heightPixels;
+        if (panel.getParent() == null) {
+            FrameLayout.LayoutParams plp = new FrameLayout.LayoutParams((int) (rootW * 0.44f), rootH);
+            plp.gravity = Gravity.END;
+            root.addView(panel, plp);
+        }
+        panel.setTranslationX(rootW);
         panel.setVisibility(View.VISIBLE);
-        panel.animate().translationY(0).setDuration(280).start();
-        stage.animate().scaleX(0.66f).scaleY(0.66f).translationY(-h * 0.16f).setDuration(280).start();
+        panel.animate().translationX(0).setDuration(280).start();
+        stage.animate().scaleX(0.72f).scaleY(0.72f).translationX(-rootW * 0.14f).setDuration(280).start();
         pullChat();
     }
 
     private void hidePanel() {
         if (panel == null) return;
         panelOpen = false;
-        float h = getResources().getDisplayMetrics().heightPixels;
-        panel.animate().translationY(h).setDuration(240).withEndAction(() -> panel.setVisibility(View.GONE)).start();
-        stage.animate().scaleX(1f).scaleY(1f).translationY(0f).setDuration(240).start();
+        int rootW = ((android.widget.FrameLayout) root).getWidth();
+        panel.animate().translationX(rootW).setDuration(240)
+                .withEndAction(() -> panel.setVisibility(View.GONE)).start();
+        stage.animate().scaleX(1f).scaleY(1f).translationX(0f).setDuration(240).start();
     }
 
     private void pullChat() {
-        Api.get("/messages?gid=14514&limit=50", (json, error) -> {
+        Api.get("/history?gid=14514&limit=400", (json, error) -> {
             if (json == null) return;
             JSONArray arr = json.optJSONArray("messages");
             if (arr == null) return;
@@ -422,14 +437,6 @@ public class NewYearActivity extends Activity {
         panelScroll.post(() -> panelScroll.fullScroll(View.FOCUS_DOWN));
     }
 
-    private void pickEmoji() {
-        final String[] list = {"😀", "😂", "👍", "❤️", "🎉", "🥳", "🔥", "👏"};
-        new AlertDialog.Builder(this)
-                .setTitle("表情")
-                .setItems(list, (d, w) -> panelInput.append(list[w]))
-                .show();
-    }
-
     private void sendChat() {
         if (panelInput == null) return;
         String text = panelInput.getText().toString().trim();
@@ -452,7 +459,7 @@ public class NewYearActivity extends Activity {
             body.put("content", text);
         } catch (Exception ignored) {}
         Api.post("/send", body, (json, error) -> {
-            if (error != null) { handler.post(() -> ToastCompat.show(this, "发送失败")); }
+            if (error != null) handler.post(() -> ToastCompat.show(this, "发送失败"));
         });
     }
 

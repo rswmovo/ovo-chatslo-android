@@ -1916,6 +1916,7 @@ public class ChatActivity extends Activity {
         for (int i = 0; i < cardGroups.length(); i++) {
             JSONObject g = cardGroups.optJSONObject(i);
             if (g == null) continue;
+            if (g.optInt("id", g.optInt("gid", 0)) == 14514) continue;
             if (!key.isEmpty() && !g.optString("name", "").toLowerCase().contains(key)) continue;
             gl.add(g);
         }

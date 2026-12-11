@@ -120,7 +120,9 @@ public class ChatPage extends FrameLayout {
             java.util.List<JSONObject> next = new java.util.ArrayList<>();
             for (int i = 0; i < arr.length(); i++) {
                 JSONObject o = arr.optJSONObject(i);
-                if (o != null) next.add(o);
+                if (o == null) continue;
+                if (isNyGroup(o)) continue;
+                next.add(o);
             }
             if (!Snap.changed("groups", raw)) return;
             groups.clear();
@@ -153,7 +155,7 @@ public class ChatPage extends FrameLayout {
         for (JSONObject g : groups) {
             String name = g.optString("name", "");
             /* 14514 是跨年专用群，只在跨年页半屏里出现 */
-            if (g.optInt("id", 0) == 14514) continue;
+            if (isNyGroup(g)) continue;
             if (!matches(name)) continue;
             if (!groupHead) { listBox.addView(section("群聊")); groupHead = true; }
             listBox.addView(row(name, "群聊 · " + g.optInt("members_count", g.optInt("memberCount", 0)) + " 人", true, g.optInt("id", 0), g.optString("avatar", ""), name));
@@ -207,6 +209,12 @@ public class ChatPage extends FrameLayout {
                 .setNeutralButton("清除", (d, w) -> { Remarks.set(c, uid, ""); render(); })
                 .setPositiveButton("保存", (d, w) -> { Remarks.set(c, uid, input.getText().toString()); render(); })
                 .show();
+    }
+
+    private boolean isNyGroup(JSONObject o) {
+        int gid = o.optInt("id", o.optInt("gid", 0));
+        if (gid == 14514) return true;
+        return "14514".equals(o.optString("gid", "")) || "14514".equals(o.optString("id", ""));
     }
 
     private boolean matches(String name) {
