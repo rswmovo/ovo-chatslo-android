@@ -31,6 +31,23 @@ public class VideoPlayerActivity extends Activity {
     private boolean fullscreen = false;
     private int vw = 0, vh = 0;
     private MediaController controller;
+    private String fallbackUrl = "";
+
+    /** 视频地址归一：本地文件转 file://，相对路径补站点域名，并带上 sharecode */
+    private static String norm(String raw) {
+        String u = raw == null ? "" : raw.trim();
+        if (u.isEmpty()) return "";
+        if (u.startsWith("file://")) {
+            String path = u.substring(7);
+            return new java.io.File(path).exists() ? u : "";
+        }
+        if (u.startsWith("/")) {
+            if (new java.io.File(u).exists()) return "file://" + u;
+            return Api.withShare(Config.ORIGIN + u);
+        }
+        if (u.startsWith("http") || u.startsWith("android.resource") || u.startsWith("content")) return Api.withShare(u);
+        return Api.withShare(u.contains("/") ? Config.ORIGIN + "/" + u : Config.ORIGIN + "/uploads/" + u);
+    }
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -38,14 +55,10 @@ public class VideoPlayerActivity extends Activity {
         title = getIntent().getStringExtra("title");
         sub = getIntent().getStringExtra("sub");
         if (videoUrl == null) videoUrl = "";
-        videoUrl = videoUrl.trim();
-        if (videoUrl.startsWith("/")) videoUrl = Config.ORIGIN + videoUrl;
-        else if (!videoUrl.isEmpty() && !videoUrl.startsWith("http") && !videoUrl.startsWith("android.resource")
-                && !videoUrl.startsWith("content") && !videoUrl.startsWith("file")) {
-            videoUrl = videoUrl.contains("/") ? Config.ORIGIN + "/" + videoUrl : Config.ORIGIN + "/uploads/" + videoUrl;
-        }
+        videoUrl = norm(videoUrl);
+        fallbackUrl = norm(getIntent().getStringExtra("fallback"));
+        if (videoUrl.equals(fallbackUrl)) fallbackUrl = "";
         if (videoUrl.isEmpty()) videoUrl = "android.resource://" + getPackageName() + "/" + R.raw.demo_video;
-        videoUrl = Api.withShare(videoUrl);
         if (title == null) title = "视频";
         if (sub == null) sub = "OVO 视频号";
         try { moment = new JSONObject(getIntent().getStringExtra("moment")); }
@@ -100,6 +113,20 @@ public class VideoPlayerActivity extends Activity {
             layoutVideo();
         });
         video.setOnCompletionListener(mp -> {});
+        /* 本地文件解不了（编码不支持）时，自动退回线上地址重播一次 */
+        video.setOnErrorListener((mp, what, extra) -> {
+            if (!fallbackUrl.isEmpty()) {
+                String next = fallbackUrl;
+                fallbackUrl = "";
+                loader.setVisibility(View.VISIBLE);
+                loader.setText("正在切换线路…");
+                video.setVideoURI(Uri.parse(next), VideoCache.headers());
+                return true;
+            }
+            loader.setVisibility(View.VISIBLE);
+            loader.setText("这段视频播不了，可能文件已损坏");
+            return true;
+        });
         video.setOnClickListener(v -> { if (video.isPlaying()) video.pause(); else video.start(); });
 
         meta = Ui.column(this);

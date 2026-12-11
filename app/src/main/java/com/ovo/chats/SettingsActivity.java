@@ -50,23 +50,6 @@ public class SettingsActivity extends Activity {
                         recreate();
                     }).show();
         }));
-        final TextView[] bgValue = new TextView[1];
-        LinearLayout bgRow = Ui.row(this);
-        bgRow.setBackground(Ui.shape(Ui.SOFT, Ui.dp(this, 16)));
-        bgRow.setPadding(Ui.dp(this, 16), Ui.dp(this, 14), Ui.dp(this, 16), Ui.dp(this, 14));
-        LinearLayout.LayoutParams brlp = new LinearLayout.LayoutParams(-1, -2);
-        brlp.bottomMargin = Ui.dp(this, 10);
-        bgRow.setLayoutParams(brlp);
-        bgRow.addView(Ui.text(this, "好友背景", 15, Ui.INK, true), new LinearLayout.LayoutParams(0, -2, 1f));
-        bgValue[0] = Ui.text(this, FriendBg.name(FriendBg.value()), 12, Ui.MUTED, false);
-        bgRow.addView(bgValue[0]);
-        TextView bgArrow = MIcon.make(this, "next", 20, Ui.MUTED);
-        LinearLayout.LayoutParams balp = new LinearLayout.LayoutParams(-2, -2);
-        balp.leftMargin = Ui.dp(this, 8);
-        bgRow.addView(bgArrow, balp);
-        bgRow.setOnClickListener(v -> startActivity(new Intent(this, FriendBgActivity.class)));
-        body.addView(bgRow);
-
         String lang = App.prefs().getString("lg.lang", "zh-Hans");
         body.addView(row("语言", lang.startsWith("en") ? "English" : "简体中文", () -> {
             new AlertDialog.Builder(this)

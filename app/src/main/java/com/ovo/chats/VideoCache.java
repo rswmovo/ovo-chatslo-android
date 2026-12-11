@@ -52,6 +52,15 @@ public final class VideoCache {
      */
     public static void play(final android.widget.VideoView video, final String url, final Runnable onFail) {
         final Context c = video.getContext();
+        /* 本地文件直接播，别再走下载 */
+        if (url != null && url.startsWith("file://")) {
+            File lf = new File(url.substring(7));
+            if (lf.exists() && lf.length() > 0) { video.setVideoPath(lf.getAbsolutePath()); return; }
+        }
+        if (url != null && url.startsWith("/")) {
+            File lf = new File(url);
+            if (lf.exists() && lf.length() > 0) { video.setVideoPath(lf.getAbsolutePath()); return; }
+        }
         File hit = cached(c, url);
         if (hit != null) { video.setVideoPath(hit.getAbsolutePath()); return; }
         if (url != null && (url.startsWith("http") || url.startsWith("/"))) {

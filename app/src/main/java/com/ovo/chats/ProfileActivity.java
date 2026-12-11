@@ -5,6 +5,7 @@ import android.graphics.Color;
 import android.os.Bundle;
 import android.view.Gravity;
 import android.view.View;
+import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -18,7 +19,7 @@ public class ProfileActivity extends Activity {
 
     private int uid;
     private TextView nameLabel, signLabel, pointsLabel, actionBtn;
-    private ImageView avatar;
+    private ImageView avatar, coverPhoto;
     private LinearLayout actionBox, pointsCard;
 
     @Override protected void onCreate(Bundle b) {
@@ -28,18 +29,40 @@ public class ProfileActivity extends Activity {
         getWindow().setStatusBarColor(Color.TRANSPARENT);
         getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);
 
+        FrameLayout root = new FrameLayout(this);
+        root.setBackgroundColor(Ui.CREAM);
+        setContentView(root);
+
+        /* 封面：头像模糊铺底 + 主色叠加 + 底部融进底色 */
+        FrameLayout cover = new FrameLayout(this);
+        cover.setBackgroundColor(Ui.BUBBLE_ME);
+        final ImageView coverPhoto = new ImageView(this);
+        coverPhoto.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        cover.addView(coverPhoto, new FrameLayout.LayoutParams(-1, -1));
+        View coverTint = new View(this);
+        coverTint.setBackgroundColor(0x666D4CC8);
+        cover.addView(coverTint, new FrameLayout.LayoutParams(-1, -1));
+        View coverFade = new View(this);
+        coverFade.setBackground(new android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{0x00F9F6FE, 0xB3F9F6FE, Ui.CREAM}));
+        FrameLayout.LayoutParams flp = new FrameLayout.LayoutParams(-1, Ui.dp(this, 110));
+        flp.gravity = Gravity.BOTTOM;
+        cover.addView(coverFade, flp);
+        root.addView(cover, new FrameLayout.LayoutParams(-1, Ui.dp(this, 232)));
+
         LinearLayout col = Ui.column(this);
-        col.setBackgroundColor(Ui.CREAM);
-        setContentView(col);
+        col.setBackgroundColor(Color.TRANSPARENT);
+        root.addView(col, new FrameLayout.LayoutParams(-1, -1));
 
         LinearLayout head = Ui.row(this);
         head.setPadding(Ui.dp(this, 16), Ui.dp(this, 40), Ui.dp(this, 16), Ui.dp(this, 4));
         col.addView(head);
-        TextView back = MIcon.make(this, "back", 26, Ui.INK);
+        TextView back = MIcon.make(this, "back", 26, 0xFFFFFFFF);
         back.setGravity(Gravity.CENTER);
         head.addView(back, new LinearLayout.LayoutParams(Ui.dp(this, 36), Ui.dp(this, 36)));
         back.setOnClickListener(v -> finish());
-        head.addView(Ui.title(this, "个人主页", 17), new LinearLayout.LayoutParams(0, -2, 1f));
+        head.addView(Ui.text(this, "个人主页", 17, 0xFFFFFFFF, true), new LinearLayout.LayoutParams(0, -2, 1f));
 
         ScrollView scroll = new ScrollView(this);
         scroll.setClipToPadding(false);
@@ -47,13 +70,20 @@ public class ProfileActivity extends Activity {
 
         LinearLayout body = Ui.column(this);
         body.setGravity(Gravity.CENTER_HORIZONTAL);
-        body.setPadding(Ui.dp(this, 24), Ui.dp(this, 26), Ui.dp(this, 24), Ui.dp(this, 32));
+        body.setPadding(Ui.dp(this, 24), 0, Ui.dp(this, 24), Ui.dp(this, 32));
         scroll.addView(body);
 
+        FrameLayout avatarRing = new FrameLayout(this);
+        avatarRing.setBackground(Ui.shape(0xFFFFFFFF, Ui.dp(this, 47)));
         avatar = new ImageView(this);
         avatar.setBackground(Ui.shape(0xFFE7DEFF, Ui.dp(this, 44)));
         Ui.circle(avatar);
-        body.addView(avatar, new LinearLayout.LayoutParams(Ui.dp(this, 88), Ui.dp(this, 88)));
+        FrameLayout.LayoutParams albp = new FrameLayout.LayoutParams(Ui.dp(this, 88), Ui.dp(this, 88));
+        albp.gravity = Gravity.CENTER;
+        avatarRing.addView(avatar, albp);
+        LinearLayout.LayoutParams ringLp = new LinearLayout.LayoutParams(Ui.dp(this, 94), Ui.dp(this, 94));
+        ringLp.topMargin = Ui.dp(this, 152);
+        body.addView(avatarRing, ringLp);
 
         nameLabel = Ui.text(this, "加载中…", 21, Ui.INK, true);
         nameLabel.setGravity(Gravity.CENTER);
@@ -127,7 +157,10 @@ public class ProfileActivity extends Activity {
             String sign = u.optString("signature", "");
             signLabel.setText(sign.isEmpty() ? "这个人很安静" : sign);
             String av = u.optString("avatar", "");
-            if (!av.isEmpty()) ImageLoader.load(av, avatar);
+            if (!av.isEmpty()) {
+                ImageLoader.load(av, avatar);
+                ImageLoader.loadBlurred(av, coverPhoto);
+            }
         });
         if (uid == App.myId()) {
             Api.get("/coin_my", (json, error) -> {

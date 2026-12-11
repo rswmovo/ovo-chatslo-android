@@ -215,7 +215,13 @@ public class ChatActivity extends Activity {
         composerWrap.addView(inputBar, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, 48)));
 
         // 左侧圆形 + 按钮，点开往上列出：图片、视频、名片、骰子
-        FrameLayout plusCircle = iconBox(LineIcon.PLUS, v -> attachMenu());
+        FrameLayout plusCircle = new FrameLayout(this);
+        LineIcon plusGlyph = new LineIcon(this);
+        plusGlyph.setMode(LineIcon.PLUS);
+        plusGlyph.setIconColor(Ui.INK);
+        plusGlyph.setStroke(Ui.dp(this, 2.6f));
+        plusCircle.addView(plusGlyph, new FrameLayout.LayoutParams(Ui.dp(this, 22), Ui.dp(this, 22), Gravity.CENTER));
+        plusCircle.setOnClickListener(v -> attachMenu());
         plusCircle.setBackground(Ui.ripple(Ui.SOFT, Ui.dp(this, 21)));
         inputBar.addView(plusCircle, Ui.lp(Ui.dp(this, 42), Ui.dp(this, 42)));
 
@@ -612,6 +618,15 @@ public class ChatActivity extends Activity {
                     m.put("mine", m.optInt("from", 0) == App.myId());
                     String av = m.optString("from_avatar", "");
                     if (!av.isEmpty()) m.put("avatar", av);
+                    /* 服务端可能把媒体地址塞在 extra 里，提到顶层，气泡和播放才认得到 */
+                    JSONObject ex = m.optJSONObject("extra");
+                    if (ex != null) {
+                        String[] keys = {"video", "image", "audio", "url", "duration", "thumb"};
+                        for (String k : keys) {
+                            if (m.optString(k, "").isEmpty() && !ex.optString(k, "").isEmpty()) m.put(k, ex.opt(k));
+                        }
+                        if (m.optString("type", "").isEmpty() && !m.optString("video", "").isEmpty()) m.put("type", "video");
+                    }
                 } catch (Exception ignored) {}
                 byId.put(id, m);
                 added = true;
@@ -957,25 +972,31 @@ public class ChatActivity extends Activity {
             dur.setPadding(Ui.dp(this, 8), Ui.dp(this, 4), Ui.dp(this, 8), Ui.dp(this, 4));
             vid.addView(dur, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM | Gravity.START));
             bubble.addView(vid, Ui.lp(Ui.dp(this, 210), Ui.dp(this, 132)));
+            vid.setOnClickListener(v -> openVideo(m));
         } else if (type.equals("card")) {
             final JSONObject cardData = m.optJSONObject("card");
             boolean groupCard = cardData != null && "group".equals(cardData.optString("kind"));
             String cname = cardData == null ? "" : cardData.optString("name", "");
             if (cname.isEmpty()) cname = groupCard ? "群名片" : "个人名片";
             String cdesc = cardData == null ? "" : cardData.optString("desc", "");
-            if (cdesc.isEmpty()) cdesc = groupCard ? "点击加入群聊" : "点击查看资料";
+            String ctype = groupCard ? "群名片" : "个人名片";
+            int ccount = cardData == null ? 0 : cardData.optInt("count", 0);
 
             bubble.removeAllViews();
-            /* 跟另一端的卡片一致：白底、粗标题、细说明、底部实心按钮 */
-            bubble.setBackground(Ui.shape(Ui.WHITE, Ui.dp(this, 18)));
-            bubble.setPadding(Ui.dp(this, 14), Ui.dp(this, 12), Ui.dp(this, 14), Ui.dp(this, 12));
+            bubble.setBackground(Ui.stroke(Ui.WHITE, Ui.dp(this, 16), Ui.LINE, 1));
+            bubble.setPadding(0, 0, 0, 0);
 
-            LinearLayout cardRow = Ui.row(this);
-            cardRow.setGravity(Gravity.CENTER_VERTICAL);
+            LinearLayout cc = Ui.column(this);
+            cc.setBackground(Ui.topShape(0, Ui.dp(this, 16)));
+            cc.setPadding(Ui.dp(this, 14), Ui.dp(this, 13), Ui.dp(this, 14), Ui.dp(this, 12));
+
+            LinearLayout top = Ui.row(this);
+            top.setGravity(Gravity.CENTER_VERTICAL);
+
             FrameLayout cav = new FrameLayout(this);
             cav.setBackground(Ui.shape(palette(cardData == null ? 0 : cardData.optInt("id", 0)),
-                    Ui.dp(this, groupCard ? 12 : 20)));
-            TextView cl = Ui.text(this, cname.isEmpty() ? "?" : cname.substring(0, 1), 15, Color.WHITE, true);
+                    Ui.dp(this, groupCard ? 13 : 22)));
+            TextView cl = Ui.text(this, cname.substring(0, 1), 16, Color.WHITE, true);
             cl.setGravity(Gravity.CENTER);
             cav.addView(cl, new FrameLayout.LayoutParams(-1, -1));
             String curl = cardData == null ? "" : cardData.optString("avatar", "");
@@ -986,34 +1007,51 @@ public class ChatActivity extends Activity {
                 cav.addView(cimg, new FrameLayout.LayoutParams(-1, -1));
                 ImageLoader.load(curl, cimg);
             }
-            LinearLayout ccol = Ui.column(this);
-            LinearLayout.LayoutParams cclp = new LinearLayout.LayoutParams(0, -2, 1f);
-            cclp.leftMargin = Ui.dp(this, 10);
-            TextView ctitle = Ui.text(this, cname, 15, Ui.INK, true);
-            ctitle.setSingleLine(true);
-            ctitle.setEllipsize(android.text.TextUtils.TruncateAt.END);
-            ccol.addView(ctitle);
-            TextView ctype = Ui.text(this, groupCard ? "群名片" : "个人名片", 11, Ui.MUTED, false);
-            LinearLayout.LayoutParams ctp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            ctp.topMargin = Ui.dp(this, 2);
-            ccol.addView(ctype, ctp);
-            cardRow.addView(cav, Ui.lp(Ui.dp(this, 40), Ui.dp(this, 40)));
-            cardRow.addView(ccol, cclp);
-            bubble.addView(cardRow, Ui.lp(Ui.dp(this, 220), -2));
 
-            TextView cdescView = Ui.text(this, cdesc, 11.5f, Ui.MUTED, false);
-            cdescView.setMaxLines(2);
-            cdescView.setEllipsize(android.text.TextUtils.TruncateAt.END);
-            LinearLayout.LayoutParams dvlp = new LinearLayout.LayoutParams(-1, -2);
-            dvlp.topMargin = Ui.dp(this, 8);
-            bubble.addView(cdescView, dvlp);
+            LinearLayout txt = Ui.column(this);
+            cname = cname;
+            TextView cnameView = Ui.text(this, cname, 15.5f, Ui.INK, true);
+            cnameView.setSingleLine(true);
+            cnameView.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            txt.addView(cnameView);
+            String sub = ctype + (ccount > 0 ? " · " + ccount + " 人" : "");
+            TextView csub = Ui.text(this, sub, 11, Ui.MUTED, false);
+            csub.setSingleLine(true);
+            txt.addView(csub, Ui.lp(-2, -2));
+            TextView chev = Ui.text(this, "›", 19, Ui.MUTED, false);
+            chev.setGravity(Gravity.CENTER);
 
-            TextView go = Ui.text(this, groupCard ? "查看群资料" : "查看资料", 13, Color.WHITE, true);
-            go.setGravity(Gravity.CENTER);
-            go.setBackground(Ui.shape(Ui.GREEN, Ui.dp(this, 11)));
-            LinearLayout.LayoutParams glp = new LinearLayout.LayoutParams(-1, Ui.dp(this, 34));
-            glp.topMargin = Ui.dp(this, 10);
-            bubble.addView(go, glp);
+            LinearLayout.LayoutParams avlp = Ui.lp(Ui.dp(this, 44), Ui.dp(this, 44));
+            LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(0, -2, 1f);
+            tlp.leftMargin = Ui.dp(this, 11);
+            top.addView(cav, avlp);
+            top.addView(txt, tlp);
+            top.addView(chev, Ui.lp(Ui.dp(this, 16), Ui.dp(this, 24)));
+            cc.addView(top, Ui.lp(-1, -2));
+
+            if (!cdesc.isEmpty()) {
+                TextView cdescView = Ui.text(this, cdesc, 11.5f, Ui.MUTED, false);
+                cdescView.setMaxLines(2);
+                cdescView.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(-1, -2);
+                dlp.topMargin = Ui.dp(this, 10);
+                cc.addView(cdescView, dlp);
+            }
+            bubble.addView(cc, Ui.lp(Ui.dp(this, 236), -2));
+
+            View div = new View(this);
+            div.setBackgroundColor(Ui.LINE);
+            bubble.addView(div, Ui.lp(Ui.dp(this, 236), 1));
+
+            LinearLayout foot = Ui.row(this);
+            foot.setGravity(Gravity.CENTER_VERTICAL);
+            foot.setPadding(Ui.dp(this, 14), 0, Ui.dp(this, 14), 0);
+            TextView go = Ui.text(this, groupCard ? "查看群资料" : "查看资料", 12.5f, Ui.GREEN, true);
+            TextView gchev = Ui.text(this, "›", 15, Ui.GREEN, true);
+            gchev.setGravity(Gravity.CENTER);
+            foot.addView(go, new LinearLayout.LayoutParams(0, -2, 1f));
+            foot.addView(gchev, Ui.lp(Ui.dp(this, 14), Ui.dp(this, 20)));
+            bubble.addView(foot, Ui.lp(Ui.dp(this, 236), Ui.dp(this, 36)));
 
             bubble.setOnClickListener(v -> { if (cardData != null) showCardDetail(cardData); });
         } else if (type.equals("dice")) {
@@ -1222,29 +1260,56 @@ public class ChatActivity extends Activity {
         box.setBackground(Ui.topShape(Ui.WHITE, Ui.dp(this, 24)));
         box.setPadding(Ui.dp(this, 20), Ui.dp(this, 22), Ui.dp(this, 20), Ui.dp(this, 20));
 
-        LinearLayout top = Ui.row(this);
-        top.setGravity(Gravity.CENTER_VERTICAL);
-        FrameLayout av = new FrameLayout(this);
-        av.setBackground(Ui.shape(palette(uid), Ui.dp(this, 30)));
+        // 封面：头像模糊铺底 + 主色叠加，头像压在封面下沿
+        FrameLayout header = new FrameLayout(this);
+        FrameLayout cover = new FrameLayout(this);
+        cover.setBackground(Ui.shape(Ui.BUBBLE_ME, Ui.dp(this, 18)));
+        cover.setClipToOutline(true);
+        final ImageView coverPhoto = new ImageView(this);
+        coverPhoto.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        cover.addView(coverPhoto, new FrameLayout.LayoutParams(-1, -1));
+        View coverTint = new View(this);
+        coverTint.setBackgroundColor(0x666D4CC8);
+        cover.addView(coverTint, new FrameLayout.LayoutParams(-1, -1));
+        header.addView(cover, new FrameLayout.LayoutParams(-1, Ui.dp(this, 96)));
+
+        FrameLayout ring = new FrameLayout(this);
+        ring.setBackground(Ui.shape(0xFFFFFFFF, Ui.dp(this, 40)));
         TextView initial = Ui.text(this, name == null || name.isEmpty() ? "?" : name.substring(0, 1), 22, Color.WHITE, true);
         initial.setGravity(Gravity.CENTER);
-        av.addView(initial, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        top.addView(av, Ui.lp(Ui.dp(this, 60), Ui.dp(this, 60)));
+        ring.addView(initial, new FrameLayout.LayoutParams(-1, -1));
+        final CircleImageView av = new CircleImageView(this);
+        av.setBackground(Ui.shape(palette(uid), Ui.dp(this, 36)));
+        ring.addView(av, new FrameLayout.LayoutParams(-1, -1));
+        String cardAvatar = Avatars.of(uid);
+        if (!cardAvatar.isEmpty()) {
+            ImageLoader.load(cardAvatar, av);
+            ImageLoader.loadBlurred(cardAvatar, coverPhoto);
+        }
+        FrameLayout.LayoutParams ringLp = new FrameLayout.LayoutParams(Ui.dp(this, 76), Ui.dp(this, 76));
+        ringLp.gravity = Gravity.CENTER_HORIZONTAL;
+        ringLp.topMargin = Ui.dp(this, 60);
+        header.addView(ring, ringLp);
 
-        LinearLayout info = Ui.column(this);
         final TextView nameView = Ui.text(this, name == null ? "" : name, 17, Ui.INK, true);
+        nameView.setGravity(Gravity.CENTER);
+        FrameLayout.LayoutParams nlp = new FrameLayout.LayoutParams(-1, -2);
+        nlp.topMargin = Ui.dp(this, 142);
+        header.addView(nameView, nlp);
+
         final TextView signView = Ui.text(this, "加载中…", 12, Ui.MUTED, false);
-        info.addView(nameView);
-        LinearLayout.LayoutParams slp = Ui.lp(-1, -2);
-        slp.topMargin = Ui.dp(this, 4);
-        info.addView(signView, slp);
-        LinearLayout.LayoutParams ulp = Ui.lp(-1, -2);
-        ulp.topMargin = Ui.dp(this, 2);
-        info.addView(Ui.text(this, "UID " + uid, 11, Ui.MUTED, false), ulp);
-        LinearLayout.LayoutParams ilp = Ui.lp(0, -2, 1f);
-        ilp.leftMargin = Ui.dp(this, 14);
-        top.addView(info, ilp);
-        box.addView(top);
+        signView.setGravity(Gravity.CENTER);
+        FrameLayout.LayoutParams slp = new FrameLayout.LayoutParams(-1, -2);
+        slp.topMargin = Ui.dp(this, 168);
+        header.addView(signView, slp);
+
+        TextView uidView = Ui.text(this, "UID " + uid, 11, Ui.MUTED, false);
+        uidView.setGravity(Gravity.CENTER);
+        FrameLayout.LayoutParams ulp = new FrameLayout.LayoutParams(-1, -2);
+        ulp.topMargin = Ui.dp(this, 190);
+        header.addView(uidView, ulp);
+
+        box.addView(header, Ui.lp(-1, Ui.dp(this, 214)));
 
         LinearLayout actions = Ui.row(this);
         LinearLayout.LayoutParams alp = Ui.lp(-1, -2);
@@ -1298,10 +1363,8 @@ public class ChatActivity extends Activity {
             signView.setText(sign.isEmpty() ? "这个人很懒，什么都没写" : sign);
             String url = u.optString("avatar", "");
             if (!url.isEmpty()) {
-                ImageView iv = new ImageView(this);
-                iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
-                av.addView(iv, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-                ImageLoader.load(url, iv);
+                ImageLoader.load(url, av);
+                ImageLoader.loadBlurred(url, coverPhoto);
                 initial.setVisibility(View.GONE);
             }
         });
@@ -1350,10 +1413,25 @@ public class ChatActivity extends Activity {
 
     private void openVideo(JSONObject m) {
         String local = m.optString("local", "");
-        String url = m.optString("video", m.optString("content", ""));
-        if (local.isEmpty() && url.isEmpty()) return;
+        if (!local.isEmpty() && !new File(local).exists()) local = "";
+        /* 视频地址可能落在 video / extra.video / content / url 任一处，逐个兜底 */
+        String url = m.optString("video", "");
+        if (url.isEmpty()) {
+            JSONObject extra = m.optJSONObject("extra");
+            if (extra != null) {
+                url = extra.optString("video", "");
+                if (url.isEmpty()) url = extra.optString("url", "");
+            }
+        }
+        if (url.isEmpty()) url = m.optString("content", "");
+        if (url.isEmpty()) url = m.optString("url", "");
+        if (local.isEmpty() && url.isEmpty()) {
+            ToastCompat.show(this, "这条视频没有可播放的地址");
+            return;
+        }
         Intent i = new Intent(this, VideoPlayerActivity.class);
         i.putExtra("url", local.isEmpty() ? url : local);
+        if (!local.isEmpty() && !url.isEmpty()) i.putExtra("fallback", url);
         i.putExtra("title", titleName);
         i.putExtra("sub", "来自聊天");
         startActivity(i);
