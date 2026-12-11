@@ -133,7 +133,7 @@ public class GroupInfoActivity extends Activity {
         }
         noticeCard.addView(nrow);
         TextView noticeText = Ui.text(this, notice.isEmpty() ? "还没有群公告" : notice, 13, Ui.MUTED, false);
-        noticeText.setMaxLines(3);
+        noticeText.setMaxLines(Integer.MAX_VALUE);
         LinearLayout.LayoutParams ntlp2 = Ui.lp(-1, -2);
         ntlp2.topMargin = Ui.dp(this, 6);
         noticeCard.addView(noticeText, ntlp2);

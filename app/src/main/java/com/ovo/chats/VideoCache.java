@@ -13,6 +13,7 @@ import java.util.Map;
 public final class VideoCache {
     private static final Map<String, File> MEMORY = new HashMap<>();
     private static final Map<String, Boolean> LOADING = new HashMap<>();
+    private static final android.os.Handler MAIN = new android.os.Handler(android.os.Looper.getMainLooper());
 
     private VideoCache() {}
 
@@ -45,19 +46,18 @@ public final class VideoCache {
      * 先直连播，失败再退回“下载到本地再播”。
      * iOS 的 AVPlayer 就是直连，安卓这边也用同样思路，失败了才走缓存。
      */
+    /**
+     * 一律先完整下载到缓存，再用本地文件播放。
+     * 站点有防盗链和 Cookie 挑战，直连经常失败，下载后播最稳。
+     */
     public static void play(final android.widget.VideoView video, final String url, final Runnable onFail) {
         final Context c = video.getContext();
         File hit = cached(c, url);
         if (hit != null) { video.setVideoPath(hit.getAbsolutePath()); return; }
-        if (url != null && url.startsWith("http")) {
-            video.setVideoURI(android.net.Uri.parse(Config.mediaUrl(url)), headers());
-            video.setOnErrorListener((mp, what, extra) -> {
-                video.setOnErrorListener(null);
-                ensure(c, url, (file, err) -> {
-                    if (file != null) video.setVideoPath(file.getAbsolutePath());
-                    else if (onFail != null) onFail.run();
-                });
-                return true;
+        if (url != null && (url.startsWith("http") || url.startsWith("/"))) {
+            ensure(c, url, (file, err) -> {
+                if (file != null) { video.setVideoPath(file.getAbsolutePath()); }
+                else if (onFail != null) { onFail.run(); }
             });
             return;
         }
@@ -69,7 +69,16 @@ public final class VideoCache {
         if (key.isEmpty()) { done.onDone(null, "没有视频地址"); return; }
         File hit = cached(c, key);
         if (hit != null) { done.onDone(hit, null); return; }
-        if (LOADING.containsKey(key)) { done.onDone(null, "正在加载中"); return; }
+        if (LOADING.containsKey(key)) {
+            /* 同一个视频正在下载，等它下完再回调，别重复开任务 */
+            MAIN.postDelayed(() -> {
+                File f = cached(c, key);
+                if (f != null) { done.onDone(f, null); }
+                else if (LOADING.containsKey(key)) { ensure(c, url, done); }
+                else { done.onDone(null, "视频下载失败"); }
+            }, 400);
+            return;
+        }
         LOADING.put(key, true);
         final File out = new File(c.getCacheDir(), "videos/" + Math.abs(key.hashCode()) + ".mp4");
         Api.download(key, out, (ok, file) -> {

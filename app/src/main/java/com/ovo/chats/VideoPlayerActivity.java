@@ -81,11 +81,19 @@ public class VideoPlayerActivity extends Activity {
 
         video = new VideoView(this);
         videoFrame.addView(video, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT, Gravity.CENTER));
+
+        final TextView loader = Ui.text(this, "视频下载中，请稍候…", 13, 0xCCFFFFFF, false);
+        loader.setGravity(Gravity.CENTER);
+        videoFrame.addView(loader, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
         controller = new MediaController(this);
         controller.setAnchorView(video);
         video.setMediaController(controller);
-        VideoCache.play(video, videoUrl, () -> ToastCompat.show(this, "视频加载失败，检查网络或视频地址"));
+        VideoCache.play(video, videoUrl, () -> {
+            loader.setText("视频下载失败，检查网络后重试");
+            ToastCompat.show(this, "视频加载失败，检查网络或视频地址");
+        });
         video.setOnPreparedListener(mp -> {
+            loader.setVisibility(View.GONE);
             vw = mp.getVideoWidth(); vh = mp.getVideoHeight();
             landscapeVideo = vw > 0 && vh > 0 && vw > vh;
             video.start();
