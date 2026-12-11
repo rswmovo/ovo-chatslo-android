@@ -24,8 +24,15 @@ import java.util.List;
 public class ForumPage extends FrameLayout {
 
     private LinearLayout listBox;
+    private ScrollView scroll;
     private final List<JSONObject> posts = new ArrayList<>();
     private boolean loaded = false;
+    private int page = 0;
+    private boolean hasMore = false;
+    private boolean loading = false;
+    private static final int PAGE_SIZE = 9;
+    private View footer;
+    private LinearLayout headRow;
 
     public ForumPage(Context c) {
         super(c);
@@ -40,6 +47,7 @@ public class ForumPage extends FrameLayout {
 
         LinearLayout head = Ui.row(c);
         head.setPadding(Ui.dp(c, 20), Ui.dp(c, 10), Ui.dp(c, 20), Ui.dp(c, 10));
+        headRow = head;
         col.addView(head);
         head.addView(Ui.title(c, "论坛", 24), new LinearLayout.LayoutParams(0, -2, 1f));
         TextView search = MIcon.make(c, "search", 20, Ui.MUTED);
@@ -48,13 +56,20 @@ public class ForumPage extends FrameLayout {
             if (c instanceof android.app.Activity) { c.startActivity(new android.content.Intent(c, SearchActivity.class)); }
         });
 
-        ScrollView scroll = new ScrollView(c);
+        scroll = new ScrollView(c);
         scroll.setClipToPadding(false);
         scroll.setPadding(0, 0, 0, Ui.dp(c, 100));
         col.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1f));
         listBox = Ui.column(c);
         listBox.setPadding(Ui.dp(c, 16), 0, Ui.dp(c, 16), 0);
         scroll.addView(listBox);
+        /* 滑到底部才继续拉下一页，一次只铺 9 条 */
+        scroll.setOnScrollChangeListener((v, x, y, ox, oy) -> {
+            if (loading || !hasMore) return;
+            android.view.View child = scroll.getChildAt(0);
+            if (child == null) return;
+            if (y + scroll.getHeight() >= child.getBottom() - Ui.dp(c, 120)) loadPage(page + 1, true);
+        });
 
         LinearLayout fab = new LinearLayout(c);
         fab.setOrientation(LinearLayout.HORIZONTAL);
@@ -76,23 +91,77 @@ public class ForumPage extends FrameLayout {
         fab.setOnClickListener(v -> compose());
     }
 
-    public void onShow() {
-        if (ForumCache.needReload) { ForumCache.needReload = false; loaded = true; load(); return; }
-        if (!loaded) { loaded = true; load(); }
+    /** 从通讯录整页打开时，返回键放在标题左边，不再浮在标题上面 */
+    public void enableBack(Runnable back) {
+        if (headRow == null || headRow.getChildCount() == 0) return;
+        android.content.Context c = getContext();
+        TextView arrow = MIcon.make(c, "back", 22, Ui.INK);
+        arrow.setGravity(Gravity.CENTER);
+        arrow.setBackground(Ui.ripple(Ui.SOFT, Ui.dp(c, 18)));
+        headRow.addView(arrow, 0, new LinearLayout.LayoutParams(Ui.dp(c, 36), Ui.dp(c, 36)));
+        LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) arrow.getLayoutParams();
+        lp.rightMargin = Ui.dp(c, 6);
+        arrow.setLayoutParams(lp);
+        arrow.setOnClickListener(v -> { if (back != null) back.run(); });
     }
 
-    private void load() {
-        Api.post("/forum_posts", new JSONObject(), (json, error) -> {
-            posts.clear();
-            if (json != null) {
+    public void onShow() {
+        if (ForumCache.needReload) { ForumCache.needReload = false; loaded = true; loadPage(1, false); return; }
+        if (!loaded) { loaded = true; loadPage(1, false); }
+    }
+
+    private void showNetFail() {
+        android.content.Context c = getContext();
+        android.app.Activity act = c instanceof android.app.Activity ? (android.app.Activity) c : null;
+        NetFailDialog.show(c, () -> loadPage(1, false), () -> { if (act != null) act.finish(); });
+    }
+
+    /** page=1 表示重头拉；more=true 表示往下追加，之前的卡片不动 */
+    private void loadPage(int target, boolean more) {
+        if (loading) return;
+        loading = true;
+        showFooter(more);
+        try {
+            JSONObject body = new JSONObject();
+            body.put("page", target);
+            body.put("size", PAGE_SIZE);
+            NetRetry.post("/forum_posts", body, (json, error) -> {
+                loading = false;
+                hideFooter();
+                if (json == null) { showNetFail(); return; }
                 JSONArray arr = json.optJSONArray("posts");
+                if (!more) { posts.clear(); listBox.removeAllViews(); }
+                int before = posts.size();
                 if (arr != null) for (int i = 0; i < arr.length(); i++) {
                     JSONObject o = arr.optJSONObject(i);
                     if (o != null) posts.add(o);
                 }
-            }
-            render();
-        });
+                page = target;
+                hasMore = json.optBoolean("hasMore", false) && posts.size() > before;
+                if (more) {
+                    for (int i = before; i < posts.size(); i++) listBox.addView(card(posts.get(i)));
+                } else {
+                    render();
+                }
+            });
+        } catch (Exception e) { loading = false; hideFooter(); }
+    }
+
+    private void showFooter(boolean more) {
+        android.content.Context c = getContext();
+        if (footer == null) {
+            footer = Ui.text(c, more ? "正在加载…" : "", 12, Ui.MUTED, false);
+            ((TextView) footer).setGravity(Gravity.CENTER);
+            ((TextView) footer).setPadding(0, Ui.dp(c, 12), 0, Ui.dp(c, 12));
+        }
+        if (!more) return;
+        if (footer.getParent() != null) listBox.removeView(footer);
+        ((TextView) footer).setText("正在加载…");
+        listBox.addView(footer, new LinearLayout.LayoutParams(-1, -2));
+    }
+
+    private void hideFooter() {
+        if (footer != null && footer.getParent() != null) listBox.removeView(footer);
     }
 
     private void render() {
@@ -104,6 +173,12 @@ public class ForumPage extends FrameLayout {
             return;
         }
         for (JSONObject p : posts) listBox.addView(card(p));
+        if (hasMore) {
+            TextView tip = Ui.text(getContext(), "继续下滑加载更多", 12, Ui.MUTED, false);
+            tip.setGravity(Gravity.CENTER);
+            tip.setPadding(0, Ui.dp(getContext(), 6), 0, Ui.dp(getContext(), 16));
+            listBox.addView(tip, new LinearLayout.LayoutParams(-1, -2));
+        }
     }
 
     private View card(JSONObject p) {

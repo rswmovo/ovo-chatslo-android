@@ -24,6 +24,11 @@ public class ForumDetailActivity extends Activity {
     private LinearLayout listBox;
     private EditText input;
     private ScrollView scroll;
+    private int page = 0;
+    private boolean hasMore = false;
+    private boolean loading = false;
+    private View footer;
+    private static final int PAGE_SIZE = 9;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -72,14 +77,21 @@ public class ForumDetailActivity extends Activity {
 
         setContentView(root);
         renderPost();
+        /* 缓存也只先铺前 9 条，剩下等滑到底再补 */
         JSONArray cached = ForumCache.replies(PostId());
         if (cached != null) {
-            for (int i = 0; i < cached.length(); i++) {
+            for (int i = 0; i < cached.length() && i < PAGE_SIZE; i++) {
                 JSONObject r = cached.optJSONObject(i);
                 if (r != null) addReplyRow(r);
             }
         }
-        loadReplies();
+        scroll.setOnScrollChangeListener((v, x, y, ox, oy) -> {
+            if (loading || !hasMore) return;
+            View child = scroll.getChildAt(0);
+            if (child == null) return;
+            if (y + scroll.getHeight() >= child.getBottom() - Ui.dp(this, 120)) loadPage(page + 1, true);
+        });
+        loadPage(1, false);
     }
 
     private void renderPost() {
@@ -199,25 +211,50 @@ public class ForumDetailActivity extends Activity {
 
     private int PostId() { return post.optInt("id", 0); }
 
-    private void loadReplies() {
+    private void loadPage(int target, boolean more) {
+        if (loading) return;
+        loading = true;
         try {
             JSONObject body = new JSONObject();
-            body.put("id", post.optInt("id", 0));
-            body.put("page", 1);
-            body.put("size", 50);
-            Api.post("/forum_replies", body, (json, error) -> {
-                if (json == null) return;
+            body.put("id", PostId());
+            body.put("page", target);
+            body.put("size", PAGE_SIZE);
+            NetRetry.post("/forum_replies", body, (json, error) -> {
+                loading = false;
+                hideFooter();
+                if (json == null) {
+                    NetFailDialog.show(this, () -> loadPage(target, more), this::finish);
+                    return;
+                }
                 JSONArray arr = json.optJSONArray("replies");
                 if (arr == null) return;
-                ForumCache.putReplies(PostId(), arr);
-                if (ForumCache.replies(PostId()) != null && listBox.getChildCount() > 1) return;
+                page = target;
+                hasMore = json.optBoolean("hasMore", false);
+                if (!more) {
+                    clearReplies();
+                    JSONArray all = new JSONArray();
+                    for (int i = 0; i < arr.length(); i++) all.put(arr.opt(i));
+                    ForumCache.putReplies(PostId(), all);
+                }
                 for (int i = 0; i < arr.length(); i++) {
                     JSONObject r = arr.optJSONObject(i);
                     if (r != null) addReplyRow(r);
                 }
-                if (arr.length() == 0) showEmptyHint();
+                if (arr.length() == 0 && !more) showEmptyHint();
+                else hideEmptyHint();
             });
-        } catch (Exception ignored) {}
+        } catch (Exception e) { loading = false; hideFooter(); }
+    }
+
+    /** 保留帖子卡片与评论数，清掉旧的评论行 */
+    private void clearReplies() {
+        int keep = 2;
+        while (listBox.getChildCount() > keep) listBox.removeViewAt(listBox.getChildCount() - 1);
+        emptyHint = null;
+    }
+
+    private void hideFooter() {
+        if (footer != null && footer.getParent() != null) listBox.removeView(footer);
     }
 
     /** 没有评论时，提示排在帖子正文下面，不压正文 */
@@ -321,7 +358,7 @@ public class ForumDetailActivity extends Activity {
                 if (error != null || !Api.ok(json)) { ToastCompat.show(this, "置顶失败"); return; }
                 listBox.removeAllViews();
                 renderPost();
-                loadReplies();
+                loadPage(1, false);
                 ToastCompat.show(this, pin ? "已置顶" : "已取消置顶");
             });
         } catch (Exception ignored) {}

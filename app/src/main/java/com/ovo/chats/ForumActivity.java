@@ -23,16 +23,8 @@ public class ForumActivity extends Activity {
         ForumPage page = new ForumPage(this);
         root.addView(page, new FrameLayout.LayoutParams(-1, -1));
 
-        LinearLayout back = Ui.row(this);
-        back.setBackground(Ui.ripple(Ui.SOFT, Ui.dp(this, 20)));
-        FrameLayout.LayoutParams blp = new FrameLayout.LayoutParams(Ui.dp(this, 40), Ui.dp(this, 40));
-        blp.leftMargin = Ui.dp(this, 14);
-        blp.topMargin = Ui.dp(this, 48);
-        root.addView(back, blp);
-        TextView arrow = MIcon.make(this, "back", 22, Ui.INK);
-        arrow.setGravity(Gravity.CENTER);
-        back.addView(arrow, new LinearLayout.LayoutParams(-1, -1));
-        back.setOnClickListener(v -> finish());
+        /* 返回键交给页面标题行，避免和「论坛」两个字重叠 */
+        page.enableBack(this::finish);
 
         setContentView(root);
         page.onShow();
