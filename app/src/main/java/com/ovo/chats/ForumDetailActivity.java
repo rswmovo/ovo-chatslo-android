@@ -14,6 +14,8 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
+import java.util.Locale;
+
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -65,6 +67,19 @@ public class ForumDetailActivity extends Activity {
         LinearLayout bar = Ui.row(this);
         bar.setPadding(Ui.dp(this, 16), Ui.dp(this, 8), Ui.dp(this, 16), Ui.dp(this, 14));
         col.addView(bar);
+        TextView mic = MIcon.make(this, "mic.fill", 18, Ui.GREEN);
+        mic.setGravity(Gravity.CENTER);
+        mic.setBackground(Ui.ripple(Ui.SOFT, Ui.dp(this, 21)));
+        LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(Ui.dp(this, 42), Ui.dp(this, 42));
+        mlp.rightMargin = Ui.dp(this, 8);
+        bar.addView(mic, mlp);
+        mic.setOnTouchListener((v, ev) -> {
+            if (ev.getAction() == android.view.MotionEvent.ACTION_DOWN) { startVoice(); return true; }
+            if (ev.getAction() == android.view.MotionEvent.ACTION_UP
+                    || ev.getAction() == android.view.MotionEvent.ACTION_CANCEL) { finishVoice(); return true; }
+            return false;
+        });
+
         input = Ui.field(this, "写评论…");
         input.setBackground(Ui.shape(Ui.SOFT, Ui.dp(this, 20)));
         input.setTextSize(14);
@@ -353,6 +368,24 @@ public class ForumDetailActivity extends Activity {
         tp.topMargin = Ui.dp(this, 4);
         body.addView(bodyText, tp);
 
+        String audioUrl = "";
+        Object araw = r.opt("audio");
+        if (araw instanceof String) audioUrl = (String) araw;
+        else if (araw instanceof JSONObject) audioUrl = ((JSONObject) araw).optString("url", "");
+        if (audioUrl != null && !audioUrl.isEmpty()) {
+            double dur = 0;
+            if (araw instanceof JSONObject) dur = ((JSONObject) araw).optDouble("duration", 0);
+            TextView voice = Ui.text(this, dur > 0 ? String.format(Locale.US, "▶  语音 %.0f秒", dur) : "▶  语音", 13, Ui.GREEN, true);
+            voice.setGravity(Gravity.CENTER);
+            voice.setBackground(Ui.ripple(Ui.SOFT, Ui.dp(this, 16)));
+            voice.setPadding(Ui.dp(this, 14), Ui.dp(this, 6), Ui.dp(this, 14), Ui.dp(this, 6));
+            LinearLayout.LayoutParams vlp = new LinearLayout.LayoutParams(-2, Ui.dp(this, 32));
+            vlp.topMargin = Ui.dp(this, 6);
+            body.addView(voice, vlp);
+            final String playUrl = audioUrl;
+            voice.setOnClickListener(v -> playVoice(playUrl));
+        }
+
         LinearLayout foot = Ui.row(this);
         LinearLayout.LayoutParams flp = new LinearLayout.LayoutParams(-1, -2);
         flp.topMargin = Ui.dp(this, 6);
@@ -385,6 +418,84 @@ public class ForumDetailActivity extends Activity {
                 ToastCompat.show(this, pin ? "已置顶" : "已取消置顶");
             });
         } catch (Exception ignored) {}
+    }
+
+    private android.media.MediaRecorder recorder;
+    private java.io.File voiceFile;
+    private long voiceStart;
+
+    private void startVoice() {
+        try {
+            if (recorder != null) return;
+            voiceFile = new java.io.File(getCacheDir(), "forum_" + System.currentTimeMillis() + ".m4a");
+            recorder = new android.media.MediaRecorder();
+            recorder.setAudioSource(android.media.MediaRecorder.AudioSource.MIC);
+            recorder.setOutputFormat(android.media.MediaRecorder.OutputFormat.MPEG_4);
+            recorder.setAudioEncoder(android.media.MediaRecorder.AudioEncoder.AAC);
+            recorder.setAudioSamplingRate(22050);
+            recorder.setAudioEncodingBitRate(64000);
+            recorder.setOutputFile(voiceFile.getAbsolutePath());
+            recorder.prepare();
+            recorder.start();
+            voiceStart = System.currentTimeMillis();
+            ToastCompat.show(this, "松开发送语音");
+        } catch (Exception e) {
+            releaseRecorder();
+            ToastCompat.show(this, "麦克风不可用");
+        }
+    }
+
+    private void releaseRecorder() {
+        if (recorder != null) {
+            try { recorder.stop(); } catch (Exception ignored) {}
+            try { recorder.release(); } catch (Exception ignored) {}
+            recorder = null;
+        }
+    }
+
+    private void finishVoice() {
+        if (recorder == null) return;
+        double seconds = (System.currentTimeMillis() - voiceStart) / 1000.0;
+        releaseRecorder();
+        if (voiceFile == null || !voiceFile.exists()) return;
+        if (seconds < 0.6) { ToastCompat.show(this, "说话时间太短"); return; }
+        if (seconds > 60) seconds = 60;
+        java.io.File f = voiceFile;
+        final double voiceSeconds = seconds;
+        ToastCompat.show(this, "语音上传中…");
+        Api.upload(f, (json, error) -> {
+            if (error != null || json == null) { ToastCompat.show(this, "语音上传失败"); return; }
+            String url = json.optString("url", "");
+            if (url.isEmpty()) { ToastCompat.show(this, "语音上传失败"); return; }
+            try {
+                JSONObject body = new JSONObject();
+                body.put("pid", post.optInt("id", 0));
+                body.put("text", "");
+                JSONObject audio = new JSONObject();
+                audio.put("url", url);
+                audio.put("duration", voiceSeconds);
+                body.put("audio", audio);
+                Api.post("/forum_reply", body, (res, err) -> {
+                    if (err != null || res == null || !Api.ok(res)) {
+                        ToastCompat.show(this, Api.error(res, "语音评论失败"));
+                        return;
+                    }
+                    JSONObject fresh = res.optJSONObject("reply");
+                    hideEmptyHint();
+                    if (fresh != null) addReplyRow(fresh);
+                });
+            } catch (Exception ignored) {}
+        });
+    }
+
+    private void playVoice(String url) {
+        try {
+            android.media.MediaPlayer mp = new android.media.MediaPlayer();
+            mp.setDataSource(this, android.net.Uri.parse(Api.withShare(Config.mediaUrl(url))), VideoCache.headers());
+            mp.setOnPreparedListener(android.media.MediaPlayer::start);
+            mp.setOnCompletionListener(p -> { p.release(); });
+            mp.prepareAsync();
+        } catch (Exception e) { ToastCompat.show(this, "语音播放失败"); }
     }
 
     private void submit(boolean reply, int rid) {

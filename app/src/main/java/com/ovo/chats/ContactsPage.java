@@ -35,7 +35,15 @@ public class ContactsPage extends FrameLayout {
         add.setGravity(Gravity.CENTER);
         add.setBackground(Ui.ripple(Ui.SOFT, Ui.dp(c, 18)));
         head.addView(add, new LinearLayout.LayoutParams(Ui.dp(c, 36), Ui.dp(c, 36)));
-        add.setOnClickListener(v -> c.startActivity(new Intent(c, AddFriendActivity.class)));
+        add.setOnClickListener(v -> {
+            String[] items = {"扫一扫加入群聊", "添加好友", "创建群聊"};
+            new android.app.AlertDialog.Builder(c)
+                    .setItems(items, (d, which) -> {
+                        if (which == 0) c.startActivity(new Intent(c, ScanJoinActivity.class));
+                        else if (which == 1) c.startActivity(new Intent(c, AddFriendActivity.class));
+                        else c.startActivity(new Intent(c, GroupCreateActivity.class));
+                    }).show();
+        });
 
         ScrollView scroll = new ScrollView(c);
         scroll.setClipToPadding(false);
