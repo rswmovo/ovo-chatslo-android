@@ -423,15 +423,42 @@ public class NewYearActivity extends Activity {
             String name = m.optString("from_name", "");
             if (name.isEmpty()) name = from.equals(App.myId() + "") ? "我" : ("用户 " + from);
 
-            LinearLayout item = Ui.column(this);
-            item.setPadding(0, Ui.dp(this, 4), 0, Ui.dp(this, 4));
-            item.addView(Ui.text(this, name, 10, 0x66FFFFFF, false));
+            LinearLayout item = Ui.row(this);
+            item.setGravity(Gravity.TOP);
+            item.setPadding(0, Ui.dp(this, 6), 0, Ui.dp(this, 6));
+
+            android.widget.FrameLayout av = new android.widget.FrameLayout(this);
+            av.setBackground(Ui.shape(0x24FFFFFF, Ui.dp(this, 16)));
+            TextView letter = Ui.text(this, name.isEmpty() ? "?" : name.substring(0, 1), 12, Color.WHITE, true);
+            letter.setGravity(Gravity.CENTER);
+            av.addView(letter, new android.widget.FrameLayout.LayoutParams(-1, -1));
+            String aurl = m.optString("from_avatar", m.optString("avatar", ""));
+            if (aurl.isEmpty()) aurl = Avatars.of(m.optInt("from", 0));
+            if (!aurl.isEmpty()) {
+                android.widget.ImageView portrait = new android.widget.ImageView(this);
+                portrait.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
+                portrait.setOutlineProvider(new android.view.ViewOutlineProvider() {
+                    @Override public void getOutline(View v, android.graphics.Outline o) {
+                        o.setOval(0, 0, v.getWidth(), v.getHeight());
+                    }
+                });
+                portrait.setClipToOutline(true);
+                av.addView(portrait, new android.widget.FrameLayout.LayoutParams(-1, -1));
+                ImageLoader.load(aurl, portrait);
+            }
+            LinearLayout.LayoutParams alp = new LinearLayout.LayoutParams(Ui.dp(this, 32), Ui.dp(this, 32));
+            alp.rightMargin = Ui.dp(this, 8);
+            item.addView(av, alp);
+
+            LinearLayout colBox = Ui.column(this);
+            colBox.addView(Ui.text(this, name, 10, 0x66FFFFFF, false));
             TextView body = Ui.text(this, text, 14, Color.WHITE, false);
             body.setBackground(Ui.shape(0x1FFFFFFF, Ui.dp(this, 12)));
             body.setPadding(Ui.dp(this, 12), Ui.dp(this, 7), Ui.dp(this, 12), Ui.dp(this, 7));
             LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(-2, -2);
             blp.topMargin = Ui.dp(this, 3);
-            item.addView(body, blp);
+            colBox.addView(body, blp);
+            item.addView(colBox, new LinearLayout.LayoutParams(0, -2, 1f));
             panelMsgs.addView(item);
         }
         panelScroll.post(() -> panelScroll.fullScroll(View.FOCUS_DOWN));

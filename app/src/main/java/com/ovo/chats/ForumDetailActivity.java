@@ -40,6 +40,7 @@ public class ForumDetailActivity extends Activity {
         try { post = new JSONObject(getIntent().getStringExtra("post")); } catch (Exception e) { post = new JSONObject(); }
 
         FrameLayout root = new FrameLayout(this);
+        rootView = root;
         root.setBackgroundColor(Ui.CREAM);
 
         LinearLayout col = Ui.column(this);
@@ -433,6 +434,11 @@ public class ForumDetailActivity extends Activity {
     }
 
     private android.media.MediaRecorder recorder;
+    private FrameLayout rootView;
+    private LinearLayout voiceHud;
+    private TextView voiceSec;
+    private final android.os.Handler voiceHandler = new android.os.Handler(android.os.Looper.getMainLooper());
+    private Runnable voiceTick;
     private java.io.File voiceFile;
     private long voiceStart;
 
@@ -450,11 +456,75 @@ public class ForumDetailActivity extends Activity {
             recorder.prepare();
             recorder.start();
             voiceStart = System.currentTimeMillis();
-            ToastCompat.show(this, "松开发送语音");
+            showVoiceHud();
         } catch (Exception e) {
             releaseRecorder();
             ToastCompat.show(this, "麦克风不可用");
         }
+    }
+
+    private void showVoiceHud() {
+        hideVoiceHud();
+        if (rootView == null) return;
+        LinearLayout hud = Ui.column(this);
+        hud.setGravity(Gravity.CENTER_HORIZONTAL);
+        hud.setBackground(Ui.shape(0xD1000000, Ui.dp(this, 20)));
+        hud.setPadding(Ui.dp(this, 20), Ui.dp(this, 12), Ui.dp(this, 20), Ui.dp(this, 12));
+
+        voiceSec = Ui.text(this, "0.0\u2033", 17, Color.WHITE, true);
+        voiceSec.setGravity(Gravity.CENTER);
+        hud.addView(voiceSec, new LinearLayout.LayoutParams(-1, Ui.dp(this, 26)));
+
+        final android.widget.FrameLayout bars = new android.widget.FrameLayout(this);
+        hud.addView(bars, new LinearLayout.LayoutParams(Ui.dp(this, 150), Ui.dp(this, 40)));
+        final java.util.List<View> barList = new java.util.ArrayList<>();
+        for (int i = 0; i < 9; i++) {
+            View bar = new View(this);
+            bar.setBackground(Ui.shape(0xFFFFFFFF, Ui.dp(this, 2)));
+            android.widget.FrameLayout.LayoutParams lp =
+                    new android.widget.FrameLayout.LayoutParams(Ui.dp(this, 4), Ui.dp(this, 10));
+            lp.leftMargin = Ui.dp(this, i * 16 + 2);
+            lp.topMargin = Ui.dp(this, 15);
+            bars.addView(bar, lp);
+            barList.add(bar);
+        }
+
+        TextView tip = Ui.text(this, "松开 发送", 11, 0x99FFFFFF, false);
+        tip.setGravity(Gravity.CENTER);
+        hud.addView(tip, new LinearLayout.LayoutParams(-1, Ui.dp(this, 18)));
+
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+        lp.bottomMargin = Ui.dp(this, 150);
+        rootView.addView(hud, lp);
+        voiceHud = hud;
+
+        voiceTick = new Runnable() {
+            @Override public void run() {
+                if (voiceHud == null) return;
+                double sec = (System.currentTimeMillis() - voiceStart) / 1000.0;
+                if (voiceSec != null) {
+                    voiceSec.setText(String.format(Locale.US, "%.1f\u2033", sec));
+                }
+                for (int i = 0; i < barList.size(); i++) {
+                    View bar = barList.get(i);
+                    double k = 0.35 + 0.65 * Math.abs(Math.sin(sec * 6.0 + i * 0.7));
+                    int hh = Ui.dp(ForumDetailActivity.this, (float) (6 + k * 26));
+                    android.widget.FrameLayout.LayoutParams blp =
+                            (android.widget.FrameLayout.LayoutParams) bar.getLayoutParams();
+                    blp.height = hh;
+                    blp.topMargin = (Ui.dp(ForumDetailActivity.this, 40) - hh) / 2;
+                    bar.setLayoutParams(blp);
+                }
+                voiceHandler.postDelayed(this, 80);
+            }
+        };
+        voiceHandler.post(voiceTick);
+    }
+
+    private void hideVoiceHud() {
+        if (voiceTick != null) { voiceHandler.removeCallbacks(voiceTick); voiceTick = null; }
+        if (voiceHud != null && rootView != null) { rootView.removeView(voiceHud); }
+        voiceHud = null;
     }
 
     private void releaseRecorder() {
@@ -466,6 +536,7 @@ public class ForumDetailActivity extends Activity {
     }
 
     private void finishVoice() {
+        hideVoiceHud();
         if (recorder == null) return;
         double seconds = (System.currentTimeMillis() - voiceStart) / 1000.0;
         releaseRecorder();
