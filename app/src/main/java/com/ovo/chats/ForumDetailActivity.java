@@ -279,11 +279,8 @@ public class ForumDetailActivity extends Activity {
     }
 
     private void askCoin(TextView coinBtn) {
-        new android.app.AlertDialog.Builder(this)
-                .setTitle("投币")
-                .setMessage("单次最多投 2 颗")
-                .setItems(new String[]{"投 1 颗", "投 2 颗"}, (d, which) -> sendCoin(coinBtn, which + 1))
-                .show();
+        ForumCoinSheet.show(this, post.optInt("coinCount", 0), post.optInt("myCoins", 0),
+                count -> sendCoin(coinBtn, count));
     }
 
     private void sendCoin(TextView coinBtn, int count) {

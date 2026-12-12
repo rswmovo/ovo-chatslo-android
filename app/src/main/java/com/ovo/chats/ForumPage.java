@@ -317,35 +317,29 @@ public class ForumPage extends FrameLayout {
         LinearLayout.LayoutParams coinlp = new LinearLayout.LayoutParams(-2, -2);
         coinlp.leftMargin = Ui.dp(c, 6);
         foot.addView(coinBtn, coinlp);
-        coinBtn.setOnClickListener(v -> {
-            new android.app.AlertDialog.Builder(c)
-                    .setTitle("投币")
-                    .setMessage("单次最多投 2 颗")
-                    .setItems(new String[]{"投 1 颗", "投 2 颗"}, (d, which) -> {
-                        coinBtn.setEnabled(false);
-                        try {
-                            JSONObject b = new JSONObject();
-                            b.put("pid", p.optInt("id", 0));
-                            b.put("count", which + 1);
-                            Api.post("/forum_coin", b, (json, error) -> {
-                                coinBtn.setEnabled(true);
-                                if (error != null || json == null || !Api.ok(json)) {
-                                    ToastCompat.show(c, Api.error(json, "投币失败"));
-                                    return;
-                                }
-                                int n = json.optInt("coinCount", p.optInt("coinCount", 0));
-                                int mine = json.optInt("myCoins", p.optInt("myCoins", 0));
-                                try {
-                                    p.put("coinCount", n);
-                                    p.put("myCoins", mine);
-                                } catch (Exception ignored) { }
-                                coinBtn.setText(MIcon.glyph("bitcoinsign.circle") + " " + n);
-                                coinBtn.setTextColor(mine > 0 ? Ui.GREEN : Ui.MUTED);
-                            });
-                        } catch (Exception e) { coinBtn.setEnabled(true); }
-                    })
-                    .show();
-        });
+        coinBtn.setOnClickListener(v -> ForumCoinSheet.show(c, p.optInt("coinCount", 0), p.optInt("myCoins", 0), count -> {
+            coinBtn.setEnabled(false);
+            try {
+                JSONObject b = new JSONObject();
+                b.put("pid", p.optInt("id", 0));
+                b.put("count", count);
+                Api.post("/forum_coin", b, (json, error) -> {
+                    coinBtn.setEnabled(true);
+                    if (error != null || json == null || !Api.ok(json)) {
+                        ToastCompat.show(c, Api.error(json, "投币失败"));
+                        return;
+                    }
+                    int n = json.optInt("coinCount", p.optInt("coinCount", 0));
+                    int mine = json.optInt("myCoins", p.optInt("myCoins", 0));
+                    try {
+                        p.put("coinCount", n);
+                        p.put("myCoins", mine);
+                    } catch (Exception ignored) { }
+                    coinBtn.setText(MIcon.glyph("bitcoinsign.circle") + " " + n);
+                    coinBtn.setTextColor(mine > 0 ? Ui.GREEN : Ui.MUTED);
+                });
+            } catch (Exception e) { coinBtn.setEnabled(true); }
+        }));
         final TextView favBtn = MIcon.labeled(c, ForumFav.has(c, p.optInt("id", 0)) ? "bookmark.fill" : "bookmark",
                 ForumFav.has(c, p.optInt("id", 0)) ? "已收藏" : "收藏", 13,
                 ForumFav.has(c, p.optInt("id", 0)) ? Ui.GREEN : Ui.MUTED);
