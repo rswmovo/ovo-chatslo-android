@@ -46,6 +46,10 @@ public class AddFriendActivity extends PageBase {
     private void render() {
         results.removeAllViews();
         String q = search.getText().toString().trim().toLowerCase();
+        if (q.isEmpty()) {
+            results.addView(Ui.text(this, "输入昵称或 UID 搜索用户", 13, Ui.MUTED, false));
+            return;
+        }
         int shown = 0;
         for (int i = 0; i < people.length(); i++) {
             JSONObject u = people.optJSONObject(i);
@@ -58,7 +62,7 @@ public class AddFriendActivity extends PageBase {
             shown++;
             results.addView(rowOf(u, uid, name));
         }
-        if (shown == 0) results.addView(Ui.text(this, q.isEmpty() ? "暂时没有可添加的用户" : "没有匹配的用户", 13, Ui.MUTED, false));
+        if (shown == 0) results.addView(Ui.text(this, "没有匹配的用户", 13, Ui.MUTED, false));
     }
 
     private LinearLayout rowOf(JSONObject u, int uid, String name) {

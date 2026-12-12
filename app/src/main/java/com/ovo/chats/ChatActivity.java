@@ -3333,7 +3333,7 @@ public class ChatActivity extends Activity {
             String notice = Api.str(cached, "notice", "");
             if (!notice.isEmpty()) { App.prefs().edit().putString("notice_" + gid, notice).apply(); refreshNotice(); }
         }
-        String[] items = {"群资料", "修改群名称", "邀请好友进群", "群公告置顶", "群分享", "清空聊天记录"};
+        String[] items = {"群资料", "修改群名称", "邀请好友进群", "群公告置顶", "清空聊天记录"};
         for (String it : items) {
             TextView t = Ui.text(this, it, 14, Ui.INK, false);
             t.setGravity(Gravity.CENTER);
@@ -3349,7 +3349,6 @@ public class ChatActivity extends Activity {
                 else if (it.equals("修改群名称")) renameGroup();
                 else if (it.equals("邀请好友进群")) inviteFriend();
                 else if (it.equals("群公告置顶")) editNotice();
-                else if (it.equals("群分享")) shareGroup();
                 else if (it.equals("清空聊天记录")) clearHistory();
             });
             box.addView(t, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
