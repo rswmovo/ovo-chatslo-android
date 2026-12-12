@@ -51,12 +51,52 @@ public final class Kawaii {
         return round;
     }
 
+    public static boolean soundConfigured(Context c) {
+        return c.getSharedPreferences("ovo", Context.MODE_PRIVATE).contains("kawaii.sound");
+    }
+
+    public static boolean soundEnabled(Context c) {
+        return c.getSharedPreferences("ovo", Context.MODE_PRIVATE).getBoolean("kawaii.sound", true);
+    }
+
+    public static void setSound(Context c, boolean on) {
+        c.getSharedPreferences("ovo", Context.MODE_PRIVATE).edit().putBoolean("kawaii.sound", on).apply();
+    }
+
+    /** 第一次进主界面问一次要不要音效 */
+    public static void askSoundIfNeeded(android.app.Activity act) {
+        if (!ON || act == null || act.isFinishing()) return;
+        if (soundConfigured(act)) return;
+        new android.app.AlertDialog.Builder(act)
+                .setTitle("吉伊卡哇音效")
+                .setMessage("点按钮、发消息的时候要不要出声音？")
+                .setPositiveButton("开启音效", (d, w) -> {
+                    setSound(act, true);
+                    sound(act, "kw_success");
+                })
+                .setNegativeButton("关闭音效", (d, w) -> setSound(act, false))
+                .setCancelable(false)
+                .show();
+    }
+
+    /** 三个小贴纸里按 seed 稳定取一个 */
+    public static Bitmap badge(Context c, String seed) {
+        int pick = 0;
+        if (seed != null && !seed.isEmpty()) {
+            int hash = 0;
+            for (int i = 0; i < seed.length(); i++) hash = hash * 31 + seed.charAt(i);
+            pick = Math.abs(hash) % 3;
+        }
+        return icon(c, pick);
+    }
+
     private static SoundPool pool;
     private static final java.util.HashMap<String, Integer> soundIds = new java.util.HashMap<>();
 
     /** 界面音效：kw_click / kw_send / kw_coin / kw_success */
     public static void sound(Context c, String name) {
         if (!ON || c == null) return;
+        if (!soundEnabled(c)) return;
         try {
             if (pool == null) {
                 AudioAttributes attrs = new AudioAttributes.Builder()

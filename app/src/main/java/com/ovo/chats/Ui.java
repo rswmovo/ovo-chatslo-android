@@ -104,6 +104,10 @@ public final class Ui {
         GradientDrawable d = new GradientDrawable();
         d.setColor(color);
         d.setCornerRadius(radius);
+        if (Kawaii.ON && radius > 0) {
+            Context c = App.get();
+            if (c != null) d.setStroke(dp(c, 2), 0xFFFFFFFF);
+        }
         return d;
     }
 

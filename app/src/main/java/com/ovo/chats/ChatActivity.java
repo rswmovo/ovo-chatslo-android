@@ -1211,7 +1211,23 @@ public class ChatActivity extends Activity {
         }
 
         /* col 是竖向 LinearLayout，默认子宽是 MATCH_PARENT，必须显式给 WRAP_CONTENT，否则气泡被拉满整行 */
-        col.addView(bubble, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        if (Kawaii.ON) {
+            /* 气泡角上趴一只：我的用吉伊，对方的用乌萨奇 */
+            android.widget.FrameLayout wrap = new android.widget.FrameLayout(this);
+            wrap.addView(bubble, new android.widget.FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            ImageView peek = new ImageView(this);
+            peek.setImageBitmap(Kawaii.sticker(this, mine ? "kw_act_chii" : "kw_act_usagi"));
+            peek.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            android.widget.FrameLayout.LayoutParams plp = new android.widget.FrameLayout.LayoutParams(
+                    Ui.dp(this, 22), Ui.dp(this, 22));
+            plp.gravity = (mine ? Gravity.END : Gravity.START) | Gravity.TOP;
+            plp.topMargin = -Ui.dp(this, 13);
+            wrap.addView(peek, plp);
+            col.addView(wrap, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        } else {
+            col.addView(bubble, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        }
 
         String status = m.optString("status", "");
         if (mine) {

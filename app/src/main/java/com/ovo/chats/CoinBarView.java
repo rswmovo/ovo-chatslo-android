@@ -25,7 +25,15 @@ public class CoinBarView extends View {
 
     public void setCap(int value) { cap = Math.max(1, value); invalidate(); }
 
+    private android.graphics.Bitmap peek;
+
+    private void ensurePeek() {
+        if (!Kawaii.ON) return;
+        if (peek == null) peek = Kawaii.sticker(getContext(), "kw_act_usagi");
+    }
+
     @Override protected void onDraw(Canvas canvas) {
+        ensurePeek();
         float w = getWidth();
         float density = getResources().getDisplayMetrics().density;
         float gap = 6 * density;
@@ -54,6 +62,19 @@ public class CoinBarView extends View {
         float startX = Math.min(w, filledW + (filledW > 0 ? gap : 0));
         rect.set(startX, barTop, w, barTop + barH);
         if (rect.right > rect.left) canvas.drawRoundRect(rect, corner, corner, paint);
+
+        /* 吉伊卡哇：乌萨奇趴在条子右端，只露上半身 */
+        if (peek != null && !peek.isRecycled()) {
+            float side = 26 * density;
+            float shown = side * 0.62f;
+            float px = w - side - 2 * density;
+            float py = barTop + 2 * density - shown;
+            android.graphics.Rect src = new android.graphics.Rect(0, 0, peek.getWidth(),
+                    Math.max(1, (int) (peek.getHeight() * 0.62f)));
+            rect.set(px, py, px + side, py + shown);
+            paint.setFilterBitmap(true);
+            canvas.drawBitmap(peek, src, rect, paint);
+        }
     }
 
     @Override protected void onMeasure(int widthSpec, int heightSpec) {

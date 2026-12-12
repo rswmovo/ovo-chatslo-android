@@ -283,7 +283,20 @@ public class CommentsSheet {
         row.setBackground(Ui.ripple(Color.TRANSPARENT, Ui.dp(context, 10)));
         if (isReply) row.addView(new View(context), Ui.lp(Ui.dp(context, 34), 1));
         int size = isReply ? 24 : 30;
-        row.addView(avatarFor(c, size), Ui.lp(Ui.dp(context, size), Ui.dp(context, size)));
+        if (Kawaii.ON) {
+            /* 每条评论挂一个随机小贴纸，同一条评论每次都一样 */
+            android.widget.FrameLayout av = new android.widget.FrameLayout(context);
+            av.addView(avatarFor(c, size), new android.widget.FrameLayout.LayoutParams(Ui.dp(context, size), Ui.dp(context, size)));
+            ImageView badge = new ImageView(context);
+            badge.setImageBitmap(Kawaii.badge(context, id));
+            android.widget.FrameLayout.LayoutParams blp = new android.widget.FrameLayout.LayoutParams(
+                    Ui.dp(context, isReply ? 12 : 15), Ui.dp(context, isReply ? 12 : 15));
+            blp.gravity = Gravity.END | Gravity.TOP;
+            av.addView(badge, blp);
+            row.addView(av, Ui.lp(Ui.dp(context, size), Ui.dp(context, size)));
+        } else {
+            row.addView(avatarFor(c, size), Ui.lp(Ui.dp(context, size), Ui.dp(context, size)));
+        }
 
         LinearLayout col = Ui.column(context);
         col.setPadding(Ui.dp(context, 10), 0, Ui.dp(context, 8), 0);

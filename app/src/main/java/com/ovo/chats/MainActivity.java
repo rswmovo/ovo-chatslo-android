@@ -74,6 +74,7 @@ public class MainActivity extends Activity {
 
         setContentView(root);
         select(0);
+        Kawaii.askSoundIfNeeded(this);
         App.maybeAutoUpdate(this);
     }
 
