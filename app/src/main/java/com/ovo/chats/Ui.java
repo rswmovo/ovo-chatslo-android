@@ -208,6 +208,16 @@ public final class Ui {
         b.setMinimumWidth(0);
         b.setPadding(dp(c, 18), 0, dp(c, 18), 0);
         if (filled) {
+            if (Kawaii.ON) {
+                /* 吉伊卡哇版：主按钮做成贴纸片，浅粉底 + 白描边 */
+                b.setTextColor(Kawaii.INK);
+                b.setBackground(ripple(Kawaii.PINK_SOFT, dp(c, 24)));
+                b.setPadding(dp(c, 18), 0, dp(c, 18), 0);
+                if (b.getBackground() instanceof RippleDrawable) {
+                    b.setBackground(stickerButton(c));
+                }
+                return b;
+            }
             b.setTextColor(Color.WHITE);
             b.setBackground(ripple(GREEN, dp(c, 24)));
         } else {
@@ -215,6 +225,15 @@ public final class Ui {
             b.setBackground(ripple(SOFT, dp(c, 24)));
         }
         return b;
+    }
+
+    /** 贴纸按钮底：浅粉圆角 + 白色描边 */
+    public static GradientDrawable stickerButton(Context c) {
+        GradientDrawable d = new GradientDrawable();
+        d.setCornerRadius(dp(c, 22));
+        d.setColor(Kawaii.PINK_SOFT);
+        d.setStroke(dp(c, 2), 0xFFFFFFFF);
+        return d;
     }
 
     public static EditText field(Context c, String hint) {

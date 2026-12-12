@@ -178,7 +178,7 @@ public class LoginActivity extends Activity {
         logoBox.setBackground(Ui.shape(0xFF9FC2DE, Ui.dp(this, 30)));
         logoBox.setClipToOutline(true);
         if (Kawaii.ON) {
-            logo.setImageBitmap(Kawaii.hero(this));
+            logo.setImageBitmap(Kawaii.sticker(this, "kw_big_hug"));
             logo.setScaleType(ImageView.ScaleType.FIT_CENTER);
             logoBox.setBackground(null);
             logoBox.setClipToOutline(false);

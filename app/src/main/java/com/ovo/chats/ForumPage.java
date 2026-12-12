@@ -335,6 +335,7 @@ public class ForumPage extends FrameLayout {
                         p.put("coinCount", n);
                         p.put("myCoins", mine);
                     } catch (Exception ignored) { }
+                    Kawaii.sound(c, "kw_coin");
                     coinBtn.setText(MIcon.glyph("bitcoinsign.circle") + " " + n);
                     coinBtn.setTextColor(mine > 0 ? Ui.GREEN : Ui.MUTED);
                 });

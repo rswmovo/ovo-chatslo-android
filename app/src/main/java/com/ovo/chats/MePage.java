@@ -41,7 +41,7 @@ public class MePage extends FrameLayout {
         head.addView(Ui.title(c, "我的", 26), new LinearLayout.LayoutParams(0, -2, 1f));
         if (Kawaii.ON) {
             ImageView usagi = new ImageView(c);
-            usagi.setImageBitmap(Kawaii.usagi(c));
+            usagi.setImageBitmap(Kawaii.sticker(c, "kw_peek_usagi"));
             usagi.setScaleType(ImageView.ScaleType.FIT_CENTER);
             LinearLayout.LayoutParams ulp = new LinearLayout.LayoutParams(Ui.dp(c, 34), Ui.dp(c, 34));
             ulp.rightMargin = Ui.dp(c, 6);
@@ -300,6 +300,7 @@ public class MePage extends FrameLayout {
         Api.post("/checkin", new JSONObject(), (json, error) -> {
             if (error != null || !Api.ok(json)) { ToastCompat.show(getContext(), "签到失败"); return; }
             boolean already = "already".equals(json.optString("checkin", ""));
+            if (!already) Kawaii.sound(getContext(), "kw_success");
             ToastCompat.show(getContext(), already ? "今天已经签过了" : "签到成功");
             loadCheckin();
         });

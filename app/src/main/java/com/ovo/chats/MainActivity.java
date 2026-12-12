@@ -96,6 +96,7 @@ public class MainActivity extends Activity {
             if (pages[i] != null) pages[i].setVisibility(i == index ? View.VISIBLE : View.GONE);
         }
         bar.setSelected(index, true);
+        Kawaii.sound(this, "kw_click");
         hideKeyboard();
         View page = pages[index];
         if (page.getParent() == null) content.addView(page, new FrameLayout.LayoutParams(-1, -1));

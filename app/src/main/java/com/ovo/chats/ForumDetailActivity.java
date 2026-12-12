@@ -301,6 +301,7 @@ public class ForumDetailActivity extends Activity {
                     post.put("coinCount", n);
                     post.put("myCoins", mine);
                 } catch (Exception ignored) { }
+                Kawaii.sound(this, "kw_coin");
                 coinBtn.setText(MIcon.glyph("bitcoinsign.circle") + " " + n);
                 coinBtn.setTextColor(mine > 0 ? Ui.GREEN : Ui.MUTED);
             });

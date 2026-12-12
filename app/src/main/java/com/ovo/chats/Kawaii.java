@@ -4,6 +4,9 @@ import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Typeface;
+import android.media.AudioAttributes;
+import android.media.SoundPool;
+import android.util.Log;
 
 /** 吉伊卡哇皮肤：开关 + 配色 + 贴纸资源。资源被删掉即自动关闭，回到常规外观。 */
 public final class Kawaii {
@@ -38,17 +41,50 @@ public final class Kawaii {
 
     public static Typeface typeface(Context c) {
         if (round == null) {
-            round = Typeface.create("sans-serif-rounded", Typeface.NORMAL);
-            if (round == null || round.equals(Typeface.DEFAULT)) round = Typeface.create("sans-serif", Typeface.NORMAL);
+            try {
+                round = Typeface.createFromAsset(c.getAssets(), "zk.ttf");
+            } catch (Exception e) {
+                Log.w("Kawaii", "font missing", e);
+            }
+            if (round == null) round = Typeface.create("sans-serif-rounded", Typeface.NORMAL);
         }
         return round;
     }
+
+    private static SoundPool pool;
+    private static final java.util.HashMap<String, Integer> soundIds = new java.util.HashMap<>();
+
+    /** 界面音效：kw_click / kw_send / kw_coin / kw_success */
+    public static void sound(Context c, String name) {
+        if (!ON || c == null) return;
+        try {
+            if (pool == null) {
+                AudioAttributes attrs = new AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build();
+                pool = new SoundPool.Builder().setMaxStreams(4).setAudioAttributes(attrs).build();
+            }
+            Integer id = soundIds.get(name);
+            if (id == null) {
+                int res = c.getResources().getIdentifier(name, "raw", c.getPackageName());
+                if (res == 0) return;
+                id = pool.load(c, res, 1);
+                soundIds.put(name, id);
+            }
+            pool.play(id, 0.85f, 0.85f, 1, 0, 1f);
+        } catch (Exception e) {
+            Log.w("Kawaii", "sound failed " + name, e);
+        }
+    }
+
+    /** 新贴纸大图（空状态、启动用） */
+    public static Bitmap sticker(Context c, String name) { return load(c, name); }
 
     public static Bitmap icon(Context c, int index) {
         if (index < 0 || index > 2) index = 0;
         if (icons[index] == null) {
             int res = c.getResources().getIdentifier(
-                    index == 0 ? "kw_icon_hachi" : index == 1 ? "kw_icon_chii" : "kw_icon_usagi",
+                    index == 0 ? "kw_act_hachi" : index == 1 ? "kw_act_chii" : "kw_act_usagi",
                     "drawable", c.getPackageName());
             if (res != 0) icons[index] = BitmapFactory.decodeResource(c.getResources(), res);
         }

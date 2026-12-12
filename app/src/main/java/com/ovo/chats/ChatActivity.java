@@ -1868,6 +1868,7 @@ public class ChatActivity extends Activity {
                     else if (!Api.ok(json)) patch.put("status", "failed");
                     else {
                         patch.put("status", "sent");
+                        Kawaii.sound(ChatActivity.this, "kw_send");
                         String id = Api.str(json, "id", "");
                         if (!id.isEmpty()) patch.put("id", id);
                         JSONObject msg = Api.obj(json, "message");
