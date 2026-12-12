@@ -1,6 +1,7 @@
 package com.ovo.chats;
 
 import android.app.Activity;
+import android.content.Intent;
 import android.graphics.Color;
 import android.os.Bundle;
 import android.view.Gravity;
@@ -9,6 +10,8 @@ import android.view.Window;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
+
+import java.util.ArrayList;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -58,20 +61,56 @@ public class NotifActivity extends Activity {
                 list.addView(empty, new LinearLayout.LayoutParams(-1, Ui.dp(this, 200)));
                 return;
             }
+            final ArrayList<String> bodies = new ArrayList<>();
+            final ArrayList<String> timeList = new ArrayList<>();
             for (int i = 0; i < arr.length(); i++) {
                 JSONObject n = arr.optJSONObject(i);
                 if (n == null) continue;
+                String text = body(n);
+                String when = LGTime.string(n.optLong("ts", 0));
+                bodies.add(text);
+                timeList.add(when);
+                final int at = bodies.size() - 1;
+
                 LinearLayout row = Ui.column(this);
                 row.setBackground(Ui.shape(Ui.SOFT, Ui.dp(this, 16)));
                 row.setPadding(Ui.dp(this, 14), Ui.dp(this, 12), Ui.dp(this, 14), Ui.dp(this, 12));
                 LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(-1, -2);
                 rlp.bottomMargin = Ui.dp(this, 10);
                 list.addView(row, rlp);
-                String text = n.optString("text", n.optString("title", "新消息"));
-                row.addView(Ui.text(this, text, 14, Ui.INK, !n.optBoolean("read", false)));
-                row.addView(Ui.text(this, LGTime.string(n.optLong("ts", 0)), 11, Ui.MUTED, false));
+
+                TextView bodyView = Ui.text(this, text, 14, Ui.INK, !n.optBoolean("read", false));
+                bodyView.setMaxLines(3);
+                bodyView.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                bodyView.setLineSpacing(Ui.dp(this, 3), 1f);
+                row.addView(bodyView);
+
+                LinearLayout foot = Ui.row(this);
+                foot.setPadding(0, Ui.dp(this, 8), 0, 0);
+                row.addView(foot);
+                foot.addView(Ui.text(this, when, 11, Ui.MUTED, false), new LinearLayout.LayoutParams(0, -2, 1f));
+                TextView more = Ui.text(this, "查看全文 ›", 11, Ui.GREEN, true);
+                more.setGravity(android.view.Gravity.END);
+                foot.addView(more);
+
+                row.setOnClickListener(v -> {
+                    Intent it = new Intent(this, NotifReaderActivity.class);
+                    it.putStringArrayListExtra("texts", bodies);
+                    it.putStringArrayListExtra("times", timeList);
+                    it.putExtra("index", at);
+                    startActivity(it);
+                });
             }
         });
+    }
+
+    /** 只取消息正文，不再拼「谁评论了你」这类前缀 */
+    private String body(JSONObject n) {
+        for (String key : new String[]{"text", "summary", "content", "body", "title", "message"}) {
+            String v = n.optString(key, "");
+            if (!v.isEmpty()) return v;
+        }
+        return "新消息";
     }
 
     private void markAll() {

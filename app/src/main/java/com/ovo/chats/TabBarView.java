@@ -47,6 +47,13 @@ public class TabBarView extends View {
 
     /** 浅色主题下阴影要收敛，否则胶囊外会有一圈黑边 */
     public void applyPalette() {
+        if (Kawaii.ON) {
+            bgPaint.setColor(0xF2FFFFFF);
+            bgPaint.setShadowLayer(dp(14), 0, dp(5), 0x2EB59090);
+            indPaint.setColor(0x59FFD9E4);
+            invalidate();
+            return;
+        }
         bgPaint.setColor(Ui.SOFT);
         boolean dark = Ui.DARK;
         int shadow = dark ? 0x66000000 : 0x1F2A2140;
@@ -118,6 +125,29 @@ public class TabBarView extends View {
         float top = (h - blockH) / 2f + dp(3);
         float iconBaseline = top + iconSize * 0.78f;
         float labelBaseline = top + iconSize + gap + labelH * 0.78f;
+
+        if (Kawaii.ON) {
+            android.graphics.Paint bp = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG | android.graphics.Paint.FILTER_BITMAP_FLAG);
+            float baseSide = dp(27);
+            textPaint.setTextSize(labelSize);
+            textPaint.setTextAlign(Paint.Align.CENTER);
+            float labelY = labelBaseline + dp(2);
+            for (int i = 0; i < titles.length; i++) {
+                boolean on = i == selected;
+                float cx = slot * i + slot / 2f;
+                android.graphics.Bitmap bm = Kawaii.icon(getContext(), i);
+                float side = on ? baseSide * 1.12f : baseSide * 0.94f;
+                if (bm != null) {
+                    float centerY = top + iconSize * 0.5f;
+                    rect.set(cx - side / 2f, centerY - side / 2f, cx + side / 2f, centerY + side / 2f);
+                    canvas.drawBitmap(bm, null, rect, bp);
+                }
+                textPaint.setTypeface(android.graphics.Typeface.create(Kawaii.typeface(getContext()), on ? android.graphics.Typeface.BOLD : android.graphics.Typeface.NORMAL));
+                textPaint.setColor(on ? Kawaii.INK : Kawaii.MUTED);
+                canvas.drawText(titles[i], cx, labelY, textPaint);
+            }
+            return;
+        }
 
         for (int i = 0; i < titles.length; i++) {
             boolean on = i == selected;

@@ -177,12 +177,19 @@ public class LoginActivity extends Activity {
         logo.setScaleType(ImageView.ScaleType.CENTER_CROP);
         logoBox.setBackground(Ui.shape(0xFF9FC2DE, Ui.dp(this, 30)));
         logoBox.setClipToOutline(true);
+        if (Kawaii.ON) {
+            logo.setImageBitmap(Kawaii.hero(this));
+            logo.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            logoBox.setBackground(null);
+            logoBox.setClipToOutline(false);
+        }
         logoBox.addView(logo, new FrameLayout.LayoutParams(-1, -1));
-        LinearLayout.LayoutParams logoLp = new LinearLayout.LayoutParams(Ui.dp(this, 104), Ui.dp(this, 104));
+        LinearLayout.LayoutParams logoLp = new LinearLayout.LayoutParams(
+                Ui.dp(this, Kawaii.ON ? 148 : 104), Ui.dp(this, Kawaii.ON ? 148 : 104));
         logoLp.gravity = Gravity.CENTER_HORIZONTAL;
         col.addView(logoBox, logoLp);
 
-        TextView title = Ui.text(this, "ovo-chatslo", 32, D_TEXT(), true);
+        TextView title = Ui.text(this, Kawaii.ON ? "ovo-chatslo 吉伊卡哇版" : "ovo-chatslo", Kawaii.ON ? 26 : 32, D_TEXT(), true);
         title.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(-1, -2);
         tlp.topMargin = Ui.dp(this, 18);
@@ -256,6 +263,7 @@ public class LoginActivity extends Activity {
         blp.topMargin = Ui.dp(this, 22);
         col.addView(primary, blp);
         primary.setOnClickListener(v -> submit());
+
 
         LinearLayout links = Ui.row(this);
         links.setGravity(Gravity.CENTER);

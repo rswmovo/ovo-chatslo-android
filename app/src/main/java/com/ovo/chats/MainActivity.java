@@ -35,6 +35,13 @@ public class MainActivity extends Activity {
         FrameLayout root = new FrameLayout(this);
         root.setBackgroundColor(Ui.CREAM);
 
+        if (Kawaii.ON) {
+            android.widget.ImageView wall = new android.widget.ImageView(this);
+            wall.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
+            wall.setImageBitmap(Kawaii.wallpaper(this));
+            root.addView(wall, new FrameLayout.LayoutParams(-1, -1));
+        }
+
         content = new FrameLayout(this);
         root.addView(content, new FrameLayout.LayoutParams(-1, -1));
 
@@ -81,7 +88,10 @@ public class MainActivity extends Activity {
     }
 
     private void select(int index) {
-        if (pages[index] == null) pages[index] = buildPage(index);
+        if (pages[index] == null) {
+            pages[index] = buildPage(index);
+            if (Kawaii.ON) pages[index].setBackgroundColor(0x66FFFDF7);
+        }
         for (int i = 0; i < pages.length; i++) {
             if (pages[i] != null) pages[i].setVisibility(i == index ? View.VISIBLE : View.GONE);
         }

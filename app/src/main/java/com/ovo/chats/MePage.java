@@ -39,6 +39,14 @@ public class MePage extends FrameLayout {
         head.setPadding(Ui.dp(c, 20), Ui.dp(c, 8), Ui.dp(c, 16), Ui.dp(c, 6));
         col.addView(head);
         head.addView(Ui.title(c, "我的", 26), new LinearLayout.LayoutParams(0, -2, 1f));
+        if (Kawaii.ON) {
+            ImageView usagi = new ImageView(c);
+            usagi.setImageBitmap(Kawaii.usagi(c));
+            usagi.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            LinearLayout.LayoutParams ulp = new LinearLayout.LayoutParams(Ui.dp(c, 34), Ui.dp(c, 34));
+            ulp.rightMargin = Ui.dp(c, 6);
+            head.addView(usagi, ulp);
+        }
 
 
         checkinBtn = Ui.text(c, "签到", 12, Ui.GREEN_DARK, true);

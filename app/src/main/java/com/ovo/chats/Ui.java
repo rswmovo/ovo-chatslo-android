@@ -38,6 +38,22 @@ public final class Ui {
 
     /** 主题 + 强调色：由 App 启动时按偏好写入，切换后立即生效 */
     public static void applyPalette(int theme, int accent) {
+        if (Kawaii.ON) {
+            DARK = false;
+            CREAM = Kawaii.BG;
+            INK = Kawaii.INK;
+            MUTED = Kawaii.MUTED;
+            LINE = Kawaii.LINE;
+            WHITE = 0xFFFFFFFF;
+            SOFT = Kawaii.CARD;
+            GREEN = Kawaii.PINK;
+            GREEN_DARK = Kawaii.PINK_DEEP;
+            BUBBLE_ME = Kawaii.BUBBLE_ME;
+            BUBBLE_OTHER = Kawaii.BUBBLE_OTHER;
+            BUBBLE_INK_ME = Kawaii.INK;
+            BUBBLE_INK_OTHER = Kawaii.INK;
+            return;
+        }
         boolean dark = theme == 2;
         if (theme == 0) {
             int mode = android.content.res.Resources.getSystem().getConfiguration().uiMode
@@ -130,12 +146,22 @@ public final class Ui {
         }
     }
 
+    /** 皮肤开启时全局走圆体 */
+    public static Typeface face(boolean bold) {
+        if (Kawaii.ON) {
+            Context c = App.get();
+            Typeface base = c == null ? Typeface.DEFAULT : Kawaii.typeface(c);
+            return Typeface.create(base, bold ? Typeface.BOLD : Typeface.NORMAL);
+        }
+        return Typeface.create("sans-serif", bold ? Typeface.BOLD : Typeface.NORMAL);
+    }
+
     public static TextView text(Context c, String s, float size, int color, boolean bold) {
         TextView t = new TextView(c);
         t.setText(s);
         t.setTextSize(Math.max(9f, size * fontScale(c)));
         t.setTextColor(color);
-        t.setTypeface(Typeface.create("sans-serif", bold ? Typeface.BOLD : Typeface.NORMAL));
+        t.setTypeface(face(bold));
         t.setIncludeFontPadding(false);
         return t;
     }
@@ -174,7 +200,7 @@ public final class Ui {
         b.setText(s);
         b.setAllCaps(false);
         b.setTextSize(15);
-        b.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
+        b.setTypeface(face(true));
         b.setGravity(Gravity.CENTER);
         b.setMinHeight(0);
         b.setMinimumHeight(0);
@@ -197,7 +223,7 @@ public final class Ui {
         e.setHintTextColor(0xFFA2AAA4);
         e.setTextColor(INK);
         e.setTextSize(15);
-        e.setTypeface(Typeface.create("sans-serif", Typeface.NORMAL));
+        e.setTypeface(face(false));
         e.setBackground(shape(WHITE, dp(c, 16)));
         e.setPadding(dp(c, 16), 0, dp(c, 16), 0);
         e.setSingleLine(true);
