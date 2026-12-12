@@ -263,10 +263,11 @@ public class ForumDetailActivity extends Activity {
             } catch (Exception e) { likeBtn.setEnabled(true); }
         });
 
-        final TextView coinBtn = MIcon.labeled(this, "bitcoinsign.circle", String.valueOf(post.optInt("coinCount", 0)), 13,
-                post.optInt("myCoins", 0) > 0 ? Ui.GREEN : Ui.MUTED);
+        final boolean mine0 = post.optInt("myCoins", 0) > 0;
+        final TextView coinBtn = MIcon.labeled(this, mine0 ? "bitcoinsign.circle.fill" : "bitcoinsign.circle",
+                String.valueOf(post.optInt("coinCount", 0)), 13, mine0 ? 0xFFEBA833 : Ui.MUTED);
         coinBtn.setPadding(Ui.dp(this, 12), Ui.dp(this, 6), Ui.dp(this, 12), Ui.dp(this, 6));
-        coinBtn.setBackground(Ui.ripple(Ui.SOFT, Ui.dp(this, 14)));
+        coinBtn.setBackground(Ui.ripple(mine0 ? 0x38EBA833 : 0x1FEBA833, Ui.dp(this, 16)));
         LinearLayout.LayoutParams coinlp = new LinearLayout.LayoutParams(-2, -2);
         coinlp.leftMargin = Ui.dp(this, 8);
         likeRow.addView(coinBtn, coinlp);
@@ -302,8 +303,11 @@ public class ForumDetailActivity extends Activity {
                     post.put("myCoins", mine);
                 } catch (Exception ignored) { }
                 Kawaii.sound(this, "kw_coin");
-                coinBtn.setText(MIcon.glyph("bitcoinsign.circle") + " " + n);
-                coinBtn.setTextColor(mine > 0 ? Ui.GREEN : Ui.MUTED);
+                coinBtn.setText(MIcon.glyph(mine > 0 ? "bitcoinsign.circle.fill" : "bitcoinsign.circle") + " " + n);
+                coinBtn.setTextColor(mine > 0 ? 0xFFEBA833 : Ui.MUTED);
+                coinBtn.setBackground(Ui.ripple(mine > 0 ? 0x38EBA833 : 0x1FEBA833, Ui.dp(this, 16)));
+                coinBtn.animate().scaleX(1.16f).scaleY(1.16f).setDuration(110).withEndAction(() ->
+                        coinBtn.animate().scaleX(1f).scaleY(1f).setDuration(260).start()).start();
             });
         } catch (Exception e) {
             coinBtn.setEnabled(true);

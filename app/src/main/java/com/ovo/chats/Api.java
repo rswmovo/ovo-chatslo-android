@@ -161,22 +161,19 @@ public final class Api {
                 conn.setDoOutput(true);
                 conn.setConnectTimeout(15000);
                 conn.setReadTimeout(60000);
-                conn.setRequestProperty("Content-Type", "multipart/form-data; boundary=" + boundary);
+                String uname = file.getName();
+                conn.setRequestProperty("Content-Type", mimeOf(uname));
+                conn.setRequestProperty("X-File-Name", uname);
                 conn.setRequestProperty("X-OVO-Client", CLIENT_KEY);
                 conn.setRequestProperty("Referer", Config.ORIGIN + "/");
                     String ck = WebGate.cookie();
                     if (!ck.isEmpty()) conn.setRequestProperty("Cookie", ck);
                 if (!App.token.isEmpty()) conn.setRequestProperty("X-Token", App.token);
-                DataOutputStream out = new DataOutputStream(conn.getOutputStream());
-                String name = file.getName();
-                out.writeBytes("--" + boundary + "\r\n");
-                out.writeBytes("Content-Disposition: form-data; name=\"file\"; filename=\"" + name + "\"\r\n");
-                out.writeBytes("Content-Type: " + mimeOf(name) + "\r\n\r\n");
+                java.io.OutputStream out = conn.getOutputStream();
                 try (FileInputStream in = new FileInputStream(file)) {
                     byte[] buf = new byte[8192]; int n;
                     while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
                 }
-                out.writeBytes("\r\n--" + boundary + "--\r\n");
                 out.flush(); out.close();
                 int code = conn.getResponseCode();
                 InputStream stream = code >= 400 ? conn.getErrorStream() : conn.getInputStream();

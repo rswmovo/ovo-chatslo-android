@@ -11,6 +11,7 @@ import android.view.ViewGroup;
 import android.view.Window;
 import android.view.WindowManager;
 import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -65,13 +66,23 @@ public final class ForumCoinSheet {
         header.setGravity(Gravity.CENTER_VERTICAL);
         card.addView(header);
 
-        TextView badge = Ui.text(c, "₿", 22, Color.WHITE, true);
-        badge.setGravity(Gravity.CENTER);
-        GradientDrawable badgeBg = Ui.shape(GOLD, Ui.dp(c, 22));
-        badge.setBackground(badgeBg);
         LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(Ui.dp(c, 44), Ui.dp(c, 44));
         blp.rightMargin = Ui.dp(c, 12);
-        header.addView(badge, blp);
+        android.graphics.Bitmap face = Kawaii.ON ? Kawaii.sticker(c, "kw_btn_usagi") : null;
+        if (face != null) {
+            ImageView iv = new ImageView(c);
+            iv.setImageBitmap(face);
+            iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            iv.setBackground(Ui.shape(0xFFFFFFFF, Ui.dp(c, 22)));
+            iv.setClipToOutline(true);
+            header.addView(iv, blp);
+        } else {
+            TextView badge = Ui.text(c, "₿", 22, Color.WHITE, true);
+            badge.setGravity(Gravity.CENTER);
+            GradientDrawable badgeBg = Ui.shape(GOLD, Ui.dp(c, 22));
+            badge.setBackground(badgeBg);
+            header.addView(badge, blp);
+        }
 
         LinearLayout titles = new LinearLayout(c);
         titles.setOrientation(LinearLayout.VERTICAL);
@@ -82,9 +93,10 @@ public final class ForumCoinSheet {
         subLp.topMargin = Ui.dp(c, 3);
         titles.addView(sub, subLp);
 
+        final int accent = Kawaii.ON ? Kawaii.PINK : Ui.GREEN;
         final TextView confirm = Ui.text(c, "投 1 颗", 15, Color.WHITE, true);
         confirm.setGravity(Gravity.CENTER);
-        confirm.setBackground(Ui.m3Fab(Ui.GREEN, Ui.dp(c, 26)));
+        confirm.setBackground(Ui.m3Fab(accent, Ui.dp(c, 26)));
 
         final TextView[] chips = new TextView[2];
         final int[] picked = {1};
@@ -102,7 +114,12 @@ public final class ForumCoinSheet {
             LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(0, -2, 1f);
             if (i == 0) { clp.rightMargin = Ui.dp(c, 12); }
             chipRow.addView(chip, clp);
-            chip.setOnClickListener(v -> select(chip, chips, picked, count, confirm, c, chipColor));
+            chip.setOnClickListener(v -> {
+                Kawaii.sound(c, "kw_click");
+                select(chip, chips, picked, count, confirm, c, chipColor);
+                chip.animate().scaleX(0.96f).scaleY(0.96f).setDuration(90).withEndAction(() ->
+                        chip.animate().scaleX(1f).scaleY(1f).setDuration(160).start()).start();
+            });
             chips[i] = chip;
         }
 
@@ -118,8 +135,12 @@ public final class ForumCoinSheet {
         cancel.setOnClickListener(v -> dialog.dismiss());
 
         confirm.setOnClickListener(v -> {
-            pick.onPick(picked[0]);
-            dialog.dismiss();
+            Kawaii.sound(c, "kw_coin");
+            confirm.animate().scaleX(0.94f).scaleY(0.94f).setDuration(100).withEndAction(() -> {
+                confirm.animate().scaleX(1f).scaleY(1f).setDuration(200).start();
+                pick.onPick(picked[0]);
+                dialog.dismiss();
+            }).start();
         });
 
         select(chips[0], chips, picked, 1, confirm, c, chipColor);
@@ -142,9 +163,11 @@ public final class ForumCoinSheet {
             TextView t = chips[i];
             if (t == null) { continue; }
             boolean on = (i + 1) == count;
-            t.setTextColor(on ? Ui.GREEN : (Ui.DARK ? 0xFFF2EEF8 : Ui.INK));
-            t.setBackground(Ui.stroke(on ? 0x1F6D4CC8 : chipColor, Ui.dp(c, 18),
-                    on ? Ui.GREEN : 0x40605A72, Ui.dp(c, 1.5f)));
+            int accent = Kawaii.ON ? Kawaii.PINK : Ui.GREEN;
+            int fill = Kawaii.ON ? (on ? 0x33F58BA8 : Kawaii.HIGH) : (on ? 0x1F6D4CC8 : chipColor);
+            int line = Kawaii.ON ? (on ? Kawaii.PINK : 0x55C9B6AE) : (on ? Ui.GREEN : 0x40605A72);
+            t.setTextColor(on ? accent : (Kawaii.ON ? Kawaii.INK : (Ui.DARK ? 0xFFF2EEF8 : Ui.INK)));
+            t.setBackground(Ui.stroke(fill, Ui.dp(c, 18), line, Ui.dp(c, 1.5f)));
         }
         confirm.setText("投 " + count + " 颗");
     }

@@ -21,6 +21,7 @@ import java.util.List;
 
 /** 论坛列表 */
 public class ForumPage extends FrameLayout {
+    private static final int GOLD = 0xFFEBA833;
 
     private LinearLayout listBox;
     private ScrollView scroll;
@@ -310,10 +311,11 @@ public class ForumPage extends FrameLayout {
             } catch (Exception e) { likeBtn.setEnabled(true); }
         });
         foot.addView(likeBtn);
-        final TextView coinBtn = MIcon.labeled(c, "bitcoinsign.circle", String.valueOf(p.optInt("coinCount", 0)), 13,
-                p.optInt("myCoins", 0) > 0 ? Ui.GREEN : Ui.MUTED);
-        coinBtn.setPadding(Ui.dp(c, 10), Ui.dp(c, 4), Ui.dp(c, 10), Ui.dp(c, 4));
-        coinBtn.setBackground(Ui.ripple(Ui.SOFT, Ui.dp(c, 12)));
+        final boolean tipped0 = p.optInt("myCoins", 0) > 0;
+        final TextView coinBtn = MIcon.labeled(c, tipped0 ? "bitcoinsign.circle.fill" : "bitcoinsign.circle",
+                String.valueOf(p.optInt("coinCount", 0)), 13, tipped0 ? GOLD : Ui.MUTED);
+        coinBtn.setPadding(Ui.dp(c, 10), Ui.dp(c, 5), Ui.dp(c, 10), Ui.dp(c, 5));
+        coinBtn.setBackground(Ui.ripple(tipped0 ? 0x38EBA833 : 0x1FEBA833, Ui.dp(c, 16)));
         LinearLayout.LayoutParams coinlp = new LinearLayout.LayoutParams(-2, -2);
         coinlp.leftMargin = Ui.dp(c, 6);
         foot.addView(coinBtn, coinlp);
@@ -336,8 +338,11 @@ public class ForumPage extends FrameLayout {
                         p.put("myCoins", mine);
                     } catch (Exception ignored) { }
                     Kawaii.sound(c, "kw_coin");
-                    coinBtn.setText(MIcon.glyph("bitcoinsign.circle") + " " + n);
-                    coinBtn.setTextColor(mine > 0 ? Ui.GREEN : Ui.MUTED);
+                    coinBtn.setText(MIcon.glyph(mine > 0 ? "bitcoinsign.circle.fill" : "bitcoinsign.circle") + " " + n);
+                    coinBtn.setTextColor(mine > 0 ? GOLD : Ui.MUTED);
+                    coinBtn.setBackground(Ui.ripple(mine > 0 ? 0x38EBA833 : 0x1FEBA833, Ui.dp(c, 16)));
+                    coinBtn.animate().scaleX(1.16f).scaleY(1.16f).setDuration(110).withEndAction(() ->
+                            coinBtn.animate().scaleX(1f).scaleY(1f).setDuration(260).start()).start();
                 });
             } catch (Exception e) { coinBtn.setEnabled(true); }
         }));
