@@ -1573,7 +1573,8 @@ public class ChatActivity extends Activity {
     /** 转发：选一位好友，直接把这条消息的文字发过去 */
     private void forwardMessage(JSONObject m) {
         String text = m.optString("content", "");
-        if (text.isEmpty()) { ToastCompat.show(this, "这条消息没有可转发的文字"); return; }
+        String fwdType = m.optString("type", "text");
+        if (text.isEmpty() && "text".equals(fwdType)) { ToastCompat.show(this, "这条消息没有可转发的内容"); return; }
         final Dialog d = new Dialog(this);
         final LinearLayout box = Ui.column(this);
         box.setBackgroundColor(Ui.WHITE);
@@ -1602,12 +1603,24 @@ public class ChatActivity extends Activity {
                 row.setOnClickListener(v -> {
                     d.dismiss();
                     JSONObject body = new JSONObject();
-                    try { body.put("to", uid); body.put("content", text); body.put("type", "text"); } catch (Exception ignored) {}
+                    try {
+                        body.put("to", uid);
+                        body.put("content", text);
+                        body.put("type", fwdType);
+                        for (String k : new String[]{"image","video","audio","card","file","sticker_sid","sticker_url","sid","sticker_type"}) {
+                            if (m.has(k) && m.opt(k) != null && !JSONObject.NULL.equals(m.opt(k))) body.put(k, m.opt(k));
+                        }
+                    } catch (Exception ignored) {}
                     Api.post("/send", body, (j2, e2) -> {
                         boolean ok = e2 == null && Api.ok(j2);
                         ToastCompat.show(this, ok ? "已转发" : "转发失败");
                         if (ok) {
-                            JSONObject nm = MessageStore.make(text, "text", true);
+                            JSONObject nm = MessageStore.make(text, fwdType, true);
+                            try {
+                                for (String k : new String[]{"image","video","audio","card","file","sticker_sid","sticker_url","sid","sticker_type"}) {
+                                    if (m.has(k) && m.opt(k) != null) nm.put(k, m.opt(k));
+                                }
+                            } catch (Exception ignored) {}
                             try { nm.put("from", App.myId()); nm.put("from_name", App.myName()); } catch (Exception ignored) {}
                             MessageStore.append(uid, 0, nm);
                         }
@@ -2010,8 +2023,7 @@ public class ChatActivity extends Activity {
         box.setTranslationY(Ui.dp(this, 30));
         box.animate().alpha(1f).translationY(0f).setDuration(190)
                 .setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
-        if (plusGlyph != null) plusGlyph.animate().rotation(45f).setDuration(170).start();
-        d.setOnDismissListener(x -> { if (plusGlyph != null) plusGlyph.animate().rotation(0f).setDuration(170).start(); });
+        d.setOnDismissListener(x -> { });
     }
 
     /** 发送名片：整页选择器，群聊和好友分组，带搜索，点一行发到当前会话 */
@@ -2365,15 +2377,42 @@ public class ChatActivity extends Activity {
         });
     }
 
+    /** 从 content:// 读原始文件名与体积，不碰文件内容 */
+    private String[] queryNameSize(Uri uri) {
+        String[] out = new String[]{"", "0"};
+        try (android.database.Cursor c = getContentResolver().query(uri, null, null, null, null)) {
+            if (c != null && c.moveToFirst()) {
+                int ni = c.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME);
+                int si = c.getColumnIndex(android.provider.OpenableColumns.SIZE);
+                if (ni >= 0) out[0] = c.getString(ni) == null ? "" : c.getString(ni);
+                if (si >= 0) out[1] = String.valueOf(c.getLong(si));
+            }
+        } catch (Exception ignored) {}
+        if (out[0].isEmpty()) out[0] = "file_" + System.currentTimeMillis();
+        return out;
+    }
+
     private void uploadFile(Uri uri) {
+        /* 先看体积再动手，GB 级文件拷到缓存目录会把进程撑爆 */
+        String[] meta = queryNameSize(uri);
+        String name = meta[0];
+        long size = 0;
+        try { size = Long.parseLong(meta[1]); } catch (Exception ignored) {}
+        if (size <= 0) {
+            try (android.content.res.AssetFileDescriptor afd = getContentResolver().openAssetFileDescriptor(uri, "r")) {
+                if (afd != null) size = afd.getLength();
+            } catch (Exception ignored) {}
+        }
+        if (size > 100L * 1024 * 1024) { ToastCompat.show(this, "文件不能超过 100MB"); return; }
         File f = copyUri(uri, "file");
         if (f == null) { ToastCompat.show(this, "读取文件失败"); return; }
         if (f.length() > 100L * 1024 * 1024) { ToastCompat.show(this, "文件不能超过 100MB"); return; }
-        String name = f.getName();
+        if (size <= 0) size = f.length();
+        final long fsize = size;
         String mime = getContentResolver().getType(uri);
         if (mime == null || mime.isEmpty()) mime = "application/octet-stream";
         JSONObject file = new JSONObject();
-        try { file.put("name", name); file.put("size", f.length()); file.put("mime", mime); } catch (Exception ignored) {}
+        try { file.put("name", name); file.put("size", fsize); file.put("mime", mime); } catch (Exception ignored) {}
         JSONObject m = MessageStore.make("[文件] " + name, "file", true);
         try { m.put("from", App.myId()); m.put("from_name", App.myName()); m.put("file", file); } catch (Exception ignored) {}
         MessageStore.append(peer, gid, m);
@@ -2390,7 +2429,7 @@ public class ChatActivity extends Activity {
                 renderMessages(); return;
             }
             JSONObject fd = new JSONObject();
-            try { fd.put("url", url); fd.put("name", fname); fd.put("size", f.length()); fd.put("mime", fmime); } catch (Exception ignored) {}
+            try { fd.put("url", url); fd.put("name", fname); fd.put("size", fsize); fd.put("mime", fmime); } catch (Exception ignored) {}
             JSONObject patch = new JSONObject();
             try { patch.put("file", fd); patch.put("status", "sending"); } catch (Exception ignored) {}
             MessageStore.update(peer, gid, m.optString("id"), patch);
