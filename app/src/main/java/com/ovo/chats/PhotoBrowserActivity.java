@@ -51,7 +51,7 @@ public class PhotoBrowserActivity extends Activity {
             } catch (Throwable ignored) {}
             if (bmp == null) { ToastCompat.show(this, "图片还没加载好"); return true; }
             final Bitmap target = bmp;
-            new android.app.AlertDialog.Builder(this)
+            new AlertDialog.Builder(this)
                     .setTitle("保存图片")
                     .setMessage("保存到系统相册？")
                     .setNegativeButton("取消", null)

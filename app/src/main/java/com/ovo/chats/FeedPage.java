@@ -281,7 +281,7 @@ public class FeedPage extends FrameLayout {
             btn.setOnClickListener(v -> {
                 final android.widget.EditText input = new android.widget.EditText(c);
                 input.setHint("发一条弹幕…");
-                new android.app.AlertDialog.Builder(c)
+                new AlertDialog.Builder(c)
                         .setTitle("弹幕")
                         .setView(input)
                         .setNegativeButton("取消", null)

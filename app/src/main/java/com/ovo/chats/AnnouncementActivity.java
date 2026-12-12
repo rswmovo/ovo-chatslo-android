@@ -1,6 +1,5 @@
 package com.ovo.chats;
 
-import android.app.AlertDialog;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.TextView;

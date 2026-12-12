@@ -73,18 +73,20 @@ public class ImageLoader {
         for (String u : urls) { if (n++ >= limit) break; prefetch(u); }
     }
 
-    public static void load(String url, ImageView view) {
+    public static void load(String url, ImageView view) { load(url, view, null); }
+
+    public static void load(String url, ImageView view, Runnable done) {
         if (url == null || url.trim().isEmpty()) return;
         final String key = Config.mediaUrl(url);
         if (key.isEmpty()) return;
         Bitmap hit = CACHE.get(key);
-        if (hit != null) { view.setImageBitmap(hit); return; }
+        if (hit != null) { view.setImageBitmap(hit); if (done != null) MAIN.post(done); return; }
         view.setTag(key);
         POOL.execute(() -> {
             Bitmap cached = fromDisk(key);
             if (cached != null) {
                 CACHE.put(key, cached);
-                MAIN.post(() -> { if (key.equals(view.getTag())) view.setImageBitmap(cached); });
+                MAIN.post(() -> { if (key.equals(view.getTag())) { view.setImageBitmap(cached); if (done != null) done.run(); } });
                 return;
             }
             Bitmap bitmap = null;
@@ -102,7 +104,7 @@ public class ImageLoader {
             } catch (Exception ignored) {}
             final Bitmap b = bitmap;
             MAIN.post(() -> {
-                if (b != null && key.equals(view.getTag())) view.setImageBitmap(b);
+                if (b != null && key.equals(view.getTag())) { view.setImageBitmap(b); if (done != null) done.run(); }
             });
         });
     }

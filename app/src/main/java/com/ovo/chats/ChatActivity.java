@@ -1,7 +1,6 @@
 package com.ovo.chats;
 
 import android.app.Activity;
-import android.app.AlertDialog;
 import android.app.Dialog;
 import android.content.Intent;
 import android.database.Cursor;
@@ -911,8 +910,12 @@ public class ChatActivity extends Activity {
             img.setBackground(Ui.shape(Ui.SOFT, Ui.dp(this, 10)));
             String local = m.optString("local", "");
             String url = m.optString("image", m.optString("content", ""));
-            if (!local.isEmpty() && new File(local).exists()) img.setImageBitmap(BitmapFactory.decodeFile(local));
-            else ImageLoader.load(url, img);
+            if (!local.isEmpty() && new File(local).exists()) {
+                img.setImageBitmap(BitmapFactory.decodeFile(local));
+                sizeImage(img);
+            } else {
+                ImageLoader.load(url, img, () -> sizeImage(img));
+            }
             final String fUrl = url, fLocal = local;
             img.setOnClickListener(v -> {
                 Intent it = new Intent(ChatActivity.this, ImageViewerActivity.class);
@@ -1414,6 +1417,21 @@ public class ChatActivity extends Activity {
         } catch (Exception e) { return null; }
     }
 
+    /** 图片气泡按原图比例排，最宽 220dp，最高 260dp，不再固定 210×170 把图压小 */
+    private void sizeImage(ImageView img) {
+        if (img.getDrawable() == null) return;
+        int iw = img.getDrawable().getIntrinsicWidth();
+        int ih = img.getDrawable().getIntrinsicHeight();
+        if (iw <= 0 || ih <= 0) return;
+        int maxW = Ui.dp(this, 220), maxH = Ui.dp(this, 260), minH = Ui.dp(this, 90);
+        float ratio = (float) ih / (float) iw;
+        int w2 = maxW, h2 = Math.round(maxW * ratio);
+        if (h2 > maxH) { h2 = maxH; w2 = Math.round(maxH / ratio); }
+        if (h2 < minH) { h2 = minH; }
+        ViewGroup.LayoutParams lp = img.getLayoutParams();
+        if (lp != null) { lp.width = w2; lp.height = h2; img.setLayoutParams(lp); }
+    }
+
     private void openVideo(JSONObject m) {
         String local = m.optString("local", "");
         if (!local.isEmpty() && !new File(local).exists()) local = "";
@@ -1587,7 +1605,7 @@ public class ChatActivity extends Activity {
         labels.add("加表情"); actions.add(() -> toggleReaction(m));
         labels.add("转发"); actions.add(() -> forwardMessage(m));
         labels.add("多选删除"); actions.add(this::multiSelectDelete);
-        labels.add("删除本条"); actions.add(() -> new android.app.AlertDialog.Builder(this)
+        labels.add("删除本条"); actions.add(() -> new AlertDialog.Builder(this)
                 .setTitle("删除这条消息")
                 .setMessage("只从本机删除，对方那边不受影响。")
                 .setNegativeButton("取消", null)
@@ -2313,6 +2331,28 @@ public class ChatActivity extends Activity {
         try {
             String name = "media_" + System.currentTimeMillis() + (type.equals("image") ? ".jpg" : ".mp4");
             File out = new File(getCacheDir(), name);
+            if (type.equals("image")) {
+                BitmapFactory.Options opts = new BitmapFactory.Options();
+                opts.inJustDecodeBounds = true;
+                InputStream probe = getContentResolver().openInputStream(uri);
+                BitmapFactory.decodeStream(probe, null, opts);
+                if (probe != null) probe.close();
+                int sample = 1;
+                int maxSide = Math.max(opts.outWidth, opts.outHeight);
+                while (maxSide / sample > 1600) sample *= 2;
+                BitmapFactory.Options dec = new BitmapFactory.Options();
+                dec.inSampleSize = sample;
+                InputStream src = getContentResolver().openInputStream(uri);
+                Bitmap bmp = BitmapFactory.decodeStream(src, null, dec);
+                if (src != null) src.close();
+                if (bmp != null) {
+                    FileOutputStream pic = new FileOutputStream(out);
+                    bmp.compress(Bitmap.CompressFormat.JPEG, 88, pic);
+                    pic.flush(); pic.close();
+                    bmp.recycle();
+                    return out;
+                }
+            }
             InputStream in = getContentResolver().openInputStream(uri);
             FileOutputStream fos = new FileOutputStream(out);
             byte[] buf = new byte[8192]; int n;
@@ -2335,7 +2375,7 @@ public class ChatActivity extends Activity {
         float cur = voiceRate();
         String[] items = {"1.0x（原速）", "1.5x", "2.0x"};
         int checked = cur >= 2f ? 2 : (cur >= 1.5f ? 1 : 0);
-        new android.app.AlertDialog.Builder(this)
+        new AlertDialog.Builder(this)
                 .setTitle("语音播放语速")
                 .setSingleChoiceItems(items, checked, (dl, which) -> {
                     float r = which == 2 ? 2f : (which == 1 ? 1.5f : 1f);
@@ -2570,7 +2610,7 @@ public class ChatActivity extends Activity {
         box.addView(block);
         block.setOnClickListener(v -> {
             d.dismiss();
-            new android.app.AlertDialog.Builder(this)
+            new AlertDialog.Builder(this)
                     .setTitle("拉入黑名单")
                     .setMessage("拉黑后对方无法再给你发消息，可在「黑名单」里解除。")
                     .setNegativeButton("取消", null)
@@ -2601,7 +2641,7 @@ public class ChatActivity extends Activity {
         FrameLayout wrap = new FrameLayout(this);
         wrap.setPadding(pad, Ui.dp(this, 8), pad, 0);
         wrap.addView(input, new FrameLayout.LayoutParams(-1, Ui.dp(this, 48)));
-        new android.app.AlertDialog.Builder(this)
+        new AlertDialog.Builder(this)
                 .setTitle("备注 " + titleName)
                 .setView(wrap)
                 .setNegativeButton("取消", null)
@@ -2708,7 +2748,7 @@ public class ChatActivity extends Activity {
         FrameLayout wrap = new FrameLayout(this);
         wrap.setPadding(pad, Ui.dp(this, 8), pad, 0);
         wrap.addView(input, new FrameLayout.LayoutParams(-1, Ui.dp(this, 48)));
-        new android.app.AlertDialog.Builder(this)
+        new AlertDialog.Builder(this)
                 .setTitle("修改群名称")
                 .setView(wrap)
                 .setNegativeButton("取消", null)
@@ -2964,7 +3004,7 @@ public class ChatActivity extends Activity {
                 ids.add(u.optInt("id", 0));
                 names.add(u.optString("name", "好友"));
             }
-            new android.app.AlertDialog.Builder(this)
+            new AlertDialog.Builder(this)
                     .setTitle("选择好友分享")
                     .setItems(names.toArray(new String[0]), (d, which) -> {
                         JSONObject card = new JSONObject();
@@ -2994,7 +3034,7 @@ public class ChatActivity extends Activity {
     }
 
     private void clearHistory() {
-        new android.app.AlertDialog.Builder(this)
+        new AlertDialog.Builder(this)
                 .setTitle("清除全部聊天记录")
                 .setMessage("只清空本机记录，对方那边不受影响")
                 .setNegativeButton("取消", null)

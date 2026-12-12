@@ -469,7 +469,7 @@ public class ForumDetailActivity extends Activity {
 
     private void confirmDeleteReply(int rid) {
         if (rid <= 0) return;
-        new android.app.AlertDialog.Builder(this)
+        new AlertDialog.Builder(this)
                 .setTitle("删除这条评论？")
                 .setMessage("删除后其他人也看不到，不能恢复。")
                 .setNegativeButton("取消", null)

@@ -117,7 +117,7 @@ public class FriendsActivity extends PageBase {
         FrameLayout wrap = new FrameLayout(this);
         wrap.setPadding(Ui.dp(this, 20), Ui.dp(this, 8), Ui.dp(this, 20), 0);
         wrap.addView(input, new FrameLayout.LayoutParams(-1, Ui.dp(this, 48)));
-        new android.app.AlertDialog.Builder(this)
+        new AlertDialog.Builder(this)
                 .setTitle("备注 " + original)
                 .setView(wrap)
                 .setNegativeButton("取消", null)

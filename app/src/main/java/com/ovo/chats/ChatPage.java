@@ -52,7 +52,7 @@ public class ChatPage extends FrameLayout {
         add.setGravity(Gravity.CENTER);
         add.setBackground(Ui.ripple(Ui.SOFT, Ui.dp(c, 18)));
         head.addView(add, new LinearLayout.LayoutParams(Ui.dp(c, 36), Ui.dp(c, 36)));
-        add.setOnClickListener(v -> new android.app.AlertDialog.Builder(c)
+        add.setOnClickListener(v -> new AlertDialog.Builder(c)
                 .setItems(new String[]{"搜索联系人", "搜索聊天记录", "创建群聊", "加好友"}, (d, w) -> {
                     if (w == 0) c.startActivity(new Intent(c, SearchActivity.class));
                     else if (w == 1) c.startActivity(new Intent(c, MsgSearchActivity.class));
@@ -202,7 +202,7 @@ public class ChatPage extends FrameLayout {
         FrameLayout wrap = new FrameLayout(c);
         wrap.setPadding(pad, Ui.dp(c, 8), pad, 0);
         wrap.addView(input, new FrameLayout.LayoutParams(-1, Ui.dp(c, 48)));
-        new android.app.AlertDialog.Builder(c)
+        new AlertDialog.Builder(c)
                 .setTitle("备注 " + original)
                 .setView(wrap)
                 .setNegativeButton("取消", null)
@@ -279,7 +279,7 @@ public class ChatPage extends FrameLayout {
         });
         r.setOnLongClickListener(v -> {
             if (group) return true;
-            new android.app.AlertDialog.Builder(c)
+            new AlertDialog.Builder(c)
                     .setItems(new String[]{"设置备注", "标记未读"}, (d, w) -> {
                         if (w == 0) askRemark(id, original);
                         else { Unread.mark(convKey, true); render(); ToastCompat.show(c, "已标记未读"); }

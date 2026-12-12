@@ -350,7 +350,7 @@ public class GroupInfoActivity extends Activity {
             if ("member".equals(role)) items = new String[]{"设为管理员", "移出群聊"};
             else if ("admin".equals(role)) items = new String[]{"取消管理员", "移出群聊"};
             else items = new String[]{"移出群聊"};
-            new android.app.AlertDialog.Builder(this)
+            new AlertDialog.Builder(this)
                     .setTitle(name)
                     .setItems(items, (d, which) -> {
                         String label = items[which];
@@ -383,7 +383,7 @@ public class GroupInfoActivity extends Activity {
         LinearLayout box = Ui.column(this);
         box.setPadding(Ui.dp(this, 18), Ui.dp(this, 8), Ui.dp(this, 18), 0);
         box.addView(input, Ui.lp(-1, Ui.dp(this, 52)));
-        new android.app.AlertDialog.Builder(this)
+        new AlertDialog.Builder(this)
                 .setTitle("修改群名称")
                 .setView(box)
                 .setNegativeButton("取消", null)
@@ -410,7 +410,7 @@ public class GroupInfoActivity extends Activity {
         LinearLayout box = Ui.column(this);
         box.setPadding(Ui.dp(this, 18), Ui.dp(this, 8), Ui.dp(this, 18), 0);
         box.addView(input, Ui.lp(-1, Ui.dp(this, 96)));
-        new android.app.AlertDialog.Builder(this)
+        new AlertDialog.Builder(this)
                 .setTitle("修改群公告")
                 .setView(box)
                 .setNegativeButton("取消", null)
@@ -463,7 +463,7 @@ public class GroupInfoActivity extends Activity {
                 names.add(u.optString("name", "用户"));
             }
             if (names.isEmpty()) { ToastCompat.show(this, "还没有好友"); return; }
-            new android.app.AlertDialog.Builder(this)
+            new AlertDialog.Builder(this)
                     .setTitle("邀请谁进群")
                     .setItems(names.toArray(new String[0]), (d, which) -> {
                         JSONObject body = new JSONObject();
@@ -486,7 +486,7 @@ public class GroupInfoActivity extends Activity {
     }
 
     private void quit() {
-        new android.app.AlertDialog.Builder(this)
+        new AlertDialog.Builder(this)
                 .setTitle("退出群聊")
                 .setMessage("退出后将不再接收该群消息")
                 .setNegativeButton("取消", null)
@@ -503,7 +503,7 @@ public class GroupInfoActivity extends Activity {
     }
 
     private void dismiss() {
-        new android.app.AlertDialog.Builder(this)
+        new AlertDialog.Builder(this)
                 .setTitle("解散群聊")
                 .setMessage("解散后所有成员都会被移出，无法恢复")
                 .setNegativeButton("取消", null)

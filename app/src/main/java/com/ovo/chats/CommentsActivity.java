@@ -153,7 +153,7 @@ public class CommentsActivity extends Activity {
         if (authorId > 0 && authorId == App.myId()) {
             row.setOnLongClickListener(v -> {
                 boolean pinned = target.optBoolean("pinned", false);
-                new android.app.AlertDialog.Builder(this)
+                new AlertDialog.Builder(this)
                         .setItems(new String[]{pinned ? "取消置顶" : "置顶评论"}, (d, w) -> pinComment(target, !pinned))
                         .show();
                 return true;
