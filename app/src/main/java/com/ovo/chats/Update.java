@@ -134,6 +134,17 @@ public final class Update {
                     if (p != null) MAIN.post(() -> p.on(d, t));
                 }
                 fos.flush();
+                fos.close();
+                fos = null;
+                /* 半截包装不上，先在这里拦住 */
+                long got = out.length();
+                if (total > 0 && got != total) {
+                    throw new RuntimeException("下载不完整 " + (got / 1024) + "KB / " + (total / 1024) + "KB");
+                }
+                try (java.io.RandomAccessFile raf = new java.io.RandomAccessFile(out, "r")) {
+                    int b1 = raf.read(), b2 = raf.read();
+                    if (b1 != 'P' || b2 != 'K') throw new RuntimeException("文件不是有效的安装包");
+                }
             } catch (Exception e) {
                 error = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
             } finally {
