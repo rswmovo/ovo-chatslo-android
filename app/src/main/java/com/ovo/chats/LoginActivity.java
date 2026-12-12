@@ -29,6 +29,7 @@ public class LoginActivity extends Activity {
         FrameLayout host = new FrameLayout(this);
         host.setBackgroundColor(Ui.CREAM);
         setContentView(host);
+        if (Kawaii.ON) { addKawaiiFriends(host); }
 
         FrameLayout loginLayer = new FrameLayout(this);
         host.addView(loginLayer, new FrameLayout.LayoutParams(-1, -1));
@@ -448,5 +449,36 @@ public class LoginActivity extends Activity {
                 canvas.drawArc(arc, 180, 180, false, paint);
             }
         }
+    }
+
+    /** 登录页角落放几只飘着的角色 */
+    private void addKawaiiFriends(final android.widget.FrameLayout host) {
+        host.post(new Runnable() {
+            @Override public void run() {
+                int w = host.getWidth(), h = host.getHeight();
+                if (w <= 0 || h <= 0) return;
+                placeFriend(host, "kw_act_usagi", w - Ui.dp(LoginActivity.this, 74), Ui.dp(LoginActivity.this, 92), Ui.dp(LoginActivity.this, 54), 0);
+                placeFriend(host, "kw_act_hachi", w - Ui.dp(LoginActivity.this, 60), h - Ui.dp(LoginActivity.this, 150), Ui.dp(LoginActivity.this, 46), 260);
+            }
+        });
+    }
+
+    private void placeFriend(android.widget.FrameLayout host, String name, int x, int y, int side, long delay) {
+        android.graphics.Bitmap bm = Kawaii.sticker(this, name);
+        if (bm == null) return;
+        ImageView view = new ImageView(this);
+        view.setImageBitmap(bm);
+        view.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        view.setAlpha(0.95f);
+        android.widget.FrameLayout.LayoutParams lp = new android.widget.FrameLayout.LayoutParams(side, side);
+        lp.leftMargin = x;
+        lp.topMargin = y;
+        host.addView(view, lp);
+        android.animation.ObjectAnimator float1 = android.animation.ObjectAnimator.ofFloat(view, "translationY", 0f, Ui.dp(this, 7));
+        float1.setDuration(1500);
+        float1.setStartDelay(delay);
+        float1.setRepeatCount(android.animation.ValueAnimator.INFINITE);
+        float1.setRepeatMode(android.animation.ValueAnimator.REVERSE);
+        float1.start();
     }
 }

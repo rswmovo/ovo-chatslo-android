@@ -41,8 +41,6 @@ public class SettingsActivity extends Activity {
         int theme = App.prefs().getInt("lg.theme", 0);
         body.addView(row("外观", theme == 0 ? "跟随系统" : (theme == 1 ? "浅色" : "深色"),
                 () -> startActivity(new android.content.Intent(this, AppearanceActivity.class))));
-        body.addView(row("多账号管理", "切换、添加、移除账号",
-                () -> startActivity(new android.content.Intent(this, AccountsActivity.class))));
         String lang = App.prefs().getString("lg.lang", "zh-Hans");
         body.addView(row("语言", lang.startsWith("en") ? "English" : "简体中文", () -> {
             new AlertDialog.Builder(this)
@@ -57,6 +55,15 @@ public class SettingsActivity extends Activity {
             App.prefs().edit().putBoolean("lg.dynamicColor", !on).apply();
             ToastCompat.show(this, on ? "已关闭" : "已开启");
         }));
+        if (Kawaii.ON) {
+            TextView soundValue = Ui.text(this, Kawaii.soundEnabled(this) ? "开" : "关", 12, Ui.MUTED, false);
+            body.addView(row("吉伊卡哇音效", "", () -> {
+                boolean next = !Kawaii.soundEnabled(this);
+                Kawaii.setSound(this, next);
+                soundValue.setText(next ? "开" : "关");
+                if (next) Kawaii.sound(this, "kw_click");
+            }, soundValue));
+        }
         body.addView(row("清除图片缓存", "", () -> {
             long freed = clearCache();
             ToastCompat.show(this, freed > 0 ? "已清理 " + Math.max(1, freed / 1024 / 1024) + " MB 缓存" : "缓存已经是空的");
@@ -118,6 +125,24 @@ public class SettingsActivity extends Activity {
             if (list != null) for (java.io.File c : list) deleteRec(c);
         }
         f.delete();
+    }
+
+    private View row(String title, String value, Runnable tap, TextView valueView) {
+        LinearLayout r = Ui.row(this);
+        r.setBackground(Ui.shape(Ui.SOFT, Ui.dp(this, 16)));
+        r.setPadding(Ui.dp(this, 16), Ui.dp(this, 14), Ui.dp(this, 16), Ui.dp(this, 14));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+        lp.bottomMargin = Ui.dp(this, 10);
+        r.setLayoutParams(lp);
+        r.addView(Ui.text(this, title, 15, Ui.INK, true), new LinearLayout.LayoutParams(0, -2, 1f));
+        if (valueView != null) r.addView(valueView);
+        else if (!value.isEmpty()) r.addView(Ui.text(this, value, 12, Ui.MUTED, false));
+        TextView arrow = MIcon.make(this, "next", 20, Ui.MUTED);
+        LinearLayout.LayoutParams alp = new LinearLayout.LayoutParams(-2, -2);
+        alp.leftMargin = Ui.dp(this, 8);
+        r.addView(arrow, alp);
+        r.setOnClickListener(v -> tap.run());
+        return r;
     }
 
     private View row(String title, String value, Runnable tap) {
