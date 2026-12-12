@@ -3,6 +3,7 @@ package com.ovo.chats;
 import android.content.Context;
 import android.content.Intent;
 import android.view.Gravity;
+import android.widget.ImageView;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -57,6 +58,12 @@ public class ContactsPage extends FrameLayout {
                 LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(0, Ui.dp(c, 44), 1f);
                 llp.leftMargin = Ui.dp(c, 8);
                 row.addView(label, llp);
+                if (Kawaii.ON) {
+                    ImageView friend = new ImageView(c);
+                    friend.setImageBitmap(Kawaii.sticker(c, new String[]{"kw_act_usagi", "kw_act_hachi", "kw_act_chii"}[i]));
+                    friend.setScaleType(ImageView.ScaleType.FIT_CENTER);
+                    row.addView(friend, new LinearLayout.LayoutParams(Ui.dp(c, 26), Ui.dp(c, 24)));
+                }
                 row.setOnClickListener(x -> {
                     if (holder[0] != null) holder[0].dismiss();
                     if (which == 0) c.startActivity(new Intent(c, QrScanActivity.class));
@@ -66,7 +73,7 @@ public class ContactsPage extends FrameLayout {
                 card.addView(row, new LinearLayout.LayoutParams(-1, Ui.dp(c, 44)));
             }
             android.widget.PopupWindow pw = new android.widget.PopupWindow(card,
-                    Ui.dp(c, 200), android.widget.LinearLayout.LayoutParams.WRAP_CONTENT, true);
+                    Ui.dp(c, 216), android.widget.LinearLayout.LayoutParams.WRAP_CONTENT, true);
             holder[0] = pw;
             pw.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT));
             pw.setOutsideTouchable(true);

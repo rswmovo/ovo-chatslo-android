@@ -31,6 +31,9 @@ public class TabBarView extends View {
     private final RectF rect = new RectF();
     private final List<Float> animPos = new ArrayList<>();
     private int selected = 0;
+    private final int[] badges = {0, 0, 0};
+    private final Paint badgePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint badgeText = new Paint(Paint.ANTI_ALIAS_FLAG);
     private float indicatorX;
     private OnSelect listener;
 
@@ -60,6 +63,32 @@ public class TabBarView extends View {
         bgPaint.setShadowLayer(dp(dark ? 14 : 10), 0, dp(dark ? 6 : 4), shadow);
         indPaint.setColor(Ui.BUBBLE_ME);
         invalidate();
+    }
+
+    public void setBadge(int index, int count) {
+        if (index < 0 || index >= badges.length) return;
+        if (badges[index] == count) return;
+        badges[index] = count;
+        invalidate();
+    }
+
+    private void drawBadges(Canvas canvas, float slot, float top) {
+        for (int i = 0; i < badges.length; i++) {
+            int n = badges[i];
+            if (n <= 0) continue;
+            String text = n > 99 ? "99+" : String.valueOf(n);
+            float cx = slot * i + slot / 2f + dp(12);
+            float cy = top + dp(3);
+            badgePaint.setColor(0xFFF0303D);
+            badgeText.setTextAlign(Paint.Align.CENTER);
+            badgeText.setTypeface(android.graphics.Typeface.create("sans-serif-medium", 0));
+            badgeText.setTextSize(dp(9));
+            badgeText.setColor(Color.WHITE);
+            float halfW = dp(text.length() > 1 ? 9.5f : 7.5f);
+            rect.set(cx - halfW, cy - dp(7), cx + halfW, cy + dp(7));
+            canvas.drawRoundRect(rect, dp(7), dp(7), badgePaint);
+            canvas.drawText(text, cx, cy + dp(3.4f), badgeText);
+        }
     }
 
     public void setOnSelect(OnSelect l) { listener = l; }
@@ -146,6 +175,7 @@ public class TabBarView extends View {
                 textPaint.setColor(on ? Kawaii.INK : Kawaii.MUTED);
                 canvas.drawText(titles[i], cx, labelY, textPaint);
             }
+            drawBadges(canvas, slot, top);
             return;
         }
 
@@ -159,6 +189,7 @@ public class TabBarView extends View {
             textPaint.setTextAlign(Paint.Align.CENTER);
             canvas.drawText(titles[i], cx, labelBaseline, textPaint);
         }
+        drawBadges(canvas, slot, top);
     }
 
     public int indexAt(float x) {

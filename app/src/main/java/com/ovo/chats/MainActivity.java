@@ -74,8 +74,29 @@ public class MainActivity extends Activity {
 
         setContentView(root);
         select(0);
+        refreshBadge();
         Kawaii.askSoundIfNeeded(this);
         App.maybeAutoUpdate(this);
+    }
+
+    private final android.os.Handler badgeHandler = new android.os.Handler(android.os.Looper.getMainLooper());
+    private final Runnable badgeTask = new Runnable() {
+        @Override public void run() {
+            refreshBadge();
+            badgeHandler.postDelayed(this, 2000);
+        }
+    };
+
+    /** 底栏「好友」红点：本地未读会话有几个 */
+    private void refreshBadge() {
+        if (bar == null) return;
+        int unread = 0;
+        try {
+            for (java.util.Map.Entry<String, ?> e : App.prefs().getAll().entrySet()) {
+                if (e.getKey().startsWith("unread_") && Boolean.TRUE.equals(e.getValue())) unread++;
+            }
+        } catch (Exception ignored) {}
+        bar.setBadge(0, unread);
     }
 
     private void hideKeyboard() {
@@ -127,6 +148,8 @@ public class MainActivity extends Activity {
 
     @Override protected void onResume() {
         super.onResume();
+        badgeHandler.removeCallbacks(badgeTask);
+        badgeHandler.post(badgeTask);
         MessageService.appForeground = true;
         MessageService.start(this);
         getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE);
@@ -140,6 +163,7 @@ public class MainActivity extends Activity {
 
     @Override protected void onPause() {
         super.onPause();
+        badgeHandler.removeCallbacks(badgeTask);
         MessageService.appForeground = false;
         if (App.prefs().getBoolean("ovo_privacy_blur", true)) {
             getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
