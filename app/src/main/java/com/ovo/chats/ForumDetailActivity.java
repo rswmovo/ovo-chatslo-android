@@ -263,10 +263,53 @@ public class ForumDetailActivity extends Activity {
             } catch (Exception e) { likeBtn.setEnabled(true); }
         });
 
+        final TextView coinBtn = MIcon.labeled(this, "bitcoinsign.circle", String.valueOf(post.optInt("coinCount", 0)), 13,
+                post.optInt("myCoins", 0) > 0 ? Ui.GREEN : Ui.MUTED);
+        coinBtn.setPadding(Ui.dp(this, 12), Ui.dp(this, 6), Ui.dp(this, 12), Ui.dp(this, 6));
+        coinBtn.setBackground(Ui.ripple(Ui.SOFT, Ui.dp(this, 14)));
+        LinearLayout.LayoutParams coinlp = new LinearLayout.LayoutParams(-2, -2);
+        coinlp.leftMargin = Ui.dp(this, 8);
+        likeRow.addView(coinBtn, coinlp);
+        coinBtn.setOnClickListener(v -> askCoin(coinBtn));
+
         TextView count = Ui.text(this, post.optInt("replyCount", 0) + " 条评论", 12, Ui.MUTED, false);
         LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(-1, -2);
         clp.topMargin = Ui.dp(this, 16);
         listBox.addView(count, clp);
+    }
+
+    private void askCoin(TextView coinBtn) {
+        new android.app.AlertDialog.Builder(this)
+                .setTitle("投币")
+                .setMessage("单次最多投 2 颗")
+                .setItems(new String[]{"投 1 颗", "投 2 颗"}, (d, which) -> sendCoin(coinBtn, which + 1))
+                .show();
+    }
+
+    private void sendCoin(TextView coinBtn, int count) {
+        coinBtn.setEnabled(false);
+        try {
+            JSONObject b = new JSONObject();
+            b.put("pid", PostId());
+            b.put("count", count);
+            Api.post("/forum_coin", b, (json, error) -> {
+                coinBtn.setEnabled(true);
+                if (error != null || json == null || !Api.ok(json)) {
+                    ToastCompat.show(this, Api.error(json, "投币失败"));
+                    return;
+                }
+                int n = json.optInt("coinCount", post.optInt("coinCount", 0));
+                int mine = json.optInt("myCoins", post.optInt("myCoins", 0));
+                try {
+                    post.put("coinCount", n);
+                    post.put("myCoins", mine);
+                } catch (Exception ignored) { }
+                coinBtn.setText(MIcon.glyph("bitcoinsign.circle") + " " + n);
+                coinBtn.setTextColor(mine > 0 ? Ui.GREEN : Ui.MUTED);
+            });
+        } catch (Exception e) {
+            coinBtn.setEnabled(true);
+        }
     }
 
     private int PostId() { return post.optInt("id", 0); }

@@ -50,6 +50,8 @@ public final class MIcon {
         MAP.put("square.and.arrow.down", 0x0f090);
         MAP.put("square.and.pencil", 0x0e150);
         MAP.put("square.grid.2x2.fill", 0x0e9b0);
+        MAP.put("bitcoinsign.circle", 0x0ebc5);
+        MAP.put("bitcoinsign", 0x0ebc5);
         MAP.put("heart", 0x0e07f);
         MAP.put("heart.fill", 0x0e87d);
         MAP.put("info.circle", 0x0e88e);
