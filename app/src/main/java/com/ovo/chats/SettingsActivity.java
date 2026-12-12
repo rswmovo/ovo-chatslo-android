@@ -41,6 +41,8 @@ public class SettingsActivity extends Activity {
         int theme = App.prefs().getInt("lg.theme", 0);
         body.addView(row("外观", theme == 0 ? "跟随系统" : (theme == 1 ? "浅色" : "深色"),
                 () -> startActivity(new android.content.Intent(this, AppearanceActivity.class))));
+        body.addView(row("多账号管理", "切换、添加、移除账号",
+                () -> startActivity(new android.content.Intent(this, AccountsActivity.class))));
         String lang = App.prefs().getString("lg.lang", "zh-Hans");
         body.addView(row("语言", lang.startsWith("en") ? "English" : "简体中文", () -> {
             new AlertDialog.Builder(this)

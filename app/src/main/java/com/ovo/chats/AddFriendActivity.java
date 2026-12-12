@@ -1,63 +1,112 @@
 package com.ovo.chats;
 
+import android.text.Editable;
+import android.text.TextWatcher;
+import android.view.Gravity;
+import android.view.ViewGroup;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import org.json.JSONArray;
 import org.json.JSONObject;
 
-/** 加好友：整页表单，UID + 验证消息 + 发送请求（与 iOS 2.5.4 一致） */
+/** 加好友：搜索昵称或 UID，下方实时出结果，点添加发请求 */
 public class AddFriendActivity extends PageBase {
-    private EditText uidField;
-    private EditText msgField;
+    private EditText search;
+    private LinearLayout results;
+    private JSONArray people = new JSONArray();
+    private java.util.HashSet<Integer> sent = new java.util.HashSet<>();
 
     @Override protected void onBuild() {
         setTitle2("添加好友");
-
-        LinearLayout card = Ui.column(this);
-        card.setBackground(Ui.shape(Ui.WHITE, Ui.dp(this, 20)));
-        card.setPadding(Ui.dp(this, 16), Ui.dp(this, 16), Ui.dp(this, 16), Ui.dp(this, 16));
-        body.addView(card, Ui.lp(-1, -2));
-
-        uidField = Ui.field(this, "对方 UID");
-        uidField.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
-        uidField.setSingleLine(true);
-        card.addView(uidField, Ui.lp(-1, Ui.dp(this, 46)));
-
-        LinearLayout.LayoutParams gap = Ui.lp(-1, Ui.dp(this, 46));
-        gap.topMargin = Ui.dp(this, 12);
-        msgField = Ui.field(this, "验证消息（可留空）");
-        msgField.setSingleLine(true);
-        card.addView(msgField, gap);
-
-        TextView hint = Ui.text(this, "输入对方 UID 即可发送好友请求，对方同意后出现在好友列表。",
-                11.5f, Ui.MUTED, false);
-        LinearLayout.LayoutParams hlp = Ui.lp(-1, -2);
-        hlp.topMargin = Ui.dp(this, 12);
-        card.addView(hint, hlp);
-
-        TextView send = Ui.text(this, "发送好友请求", 15, 0xFFFFFFFF, true);
-        send.setGravity(android.view.Gravity.CENTER);
-        send.setBackground(Ui.shape(Ui.GREEN, Ui.dp(this, 24)));
-        LinearLayout.LayoutParams slp = Ui.lp(-1, Ui.dp(this, 48));
-        slp.topMargin = Ui.dp(this, 20);
-        body.addView(send, slp);
-        send.setOnClickListener(v -> sendRequest());
+        search = Ui.field(this, "搜索昵称或 UID");
+        body.addView(search, Ui.lp(-1, Ui.dp(this, 46)));
+        results = Ui.column(this);
+        LinearLayout.LayoutParams rlp = Ui.lp(-1, -2);
+        rlp.topMargin = Ui.dp(this, 12);
+        body.addView(results, rlp);
+        search.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) {}
+            @Override public void onTextChanged(CharSequence s, int a, int b, int c) { render(); }
+            @Override public void afterTextChanged(Editable s) {}
+        });
+        load();
     }
 
-    private void sendRequest() {
-        String uid = uidField.getText().toString().trim();
-        if (uid.isEmpty()) { ToastCompat.show(this, "先填对方 UID"); return; }
-        int target;
-        try { target = Integer.parseInt(uid); }
-        catch (Exception e) { ToastCompat.show(this, "UID 只填数字"); return; }
+    private void load() {
+        Api.get("/users", (json, error) -> {
+            if (json == null) return;
+            JSONArray arr = Api.arr(json, "users");
+            if (arr.length() == 0) arr = Api.arr(json, "data");
+            people = arr;
+            render();
+        });
+    }
+
+    private void render() {
+        results.removeAllViews();
+        String q = search.getText().toString().trim().toLowerCase();
+        int shown = 0;
+        for (int i = 0; i < people.length(); i++) {
+            JSONObject u = people.optJSONObject(i);
+            if (u == null) continue;
+            int uid = u.optInt("id", 0);
+            if (uid <= 0 || uid == App.myId()) continue;
+            String name = u.optString("name", "");
+            if (!q.isEmpty() && !name.toLowerCase().contains(q) && !String.valueOf(uid).contains(q)) continue;
+            if (shown >= 40) break;
+            shown++;
+            results.addView(rowOf(u, uid, name));
+        }
+        if (shown == 0) results.addView(Ui.text(this, q.isEmpty() ? "暂时没有可添加的用户" : "没有匹配的用户", 13, Ui.MUTED, false));
+    }
+
+    private LinearLayout rowOf(JSONObject u, int uid, String name) {
+        LinearLayout row = Ui.row(this);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(Ui.dp(this, 4), Ui.dp(this, 8), Ui.dp(this, 4), Ui.dp(this, 8));
+
+        CircleImageView av = new CircleImageView(this);
+        av.setBackground(Ui.shape(0xFFEDE7FF, Ui.dp(this, 20)));
+        String avUrl = u.optString("avatar", "");
+        if (avUrl.isEmpty()) avUrl = Avatars.of(uid);
+        if (!avUrl.isEmpty()) ImageLoader.load(avUrl, av);
+        row.addView(av, Ui.lp(Ui.dp(this, 40), Ui.dp(this, 40)));
+
+        LinearLayout col = Ui.column(this);
+        col.addView(Ui.text(this, name.isEmpty() ? ("用户 " + uid) : name, 15, Ui.INK, true));
+        col.addView(Ui.text(this, "UID " + uid, 11, Ui.MUTED, false));
+        LinearLayout.LayoutParams clp = Ui.lp(0, -2, 1f);
+        clp.leftMargin = Ui.dp(this, 10);
+        row.addView(col, clp);
+
+        boolean already = sent.contains(uid);
+        TextView add = Ui.text(this, already ? "已发送" : "添加", 12.5f, already ? Ui.MUTED : 0xFFFFFFFF, true);
+        add.setGravity(Gravity.CENTER);
+        add.setBackground(Ui.shape(already ? Ui.SOFT : Ui.GREEN, Ui.dp(this, 16)));
+        add.setPadding(Ui.dp(this, 14), Ui.dp(this, 7), Ui.dp(this, 14), Ui.dp(this, 7));
+        add.setOnClickListener(v -> {
+            if (sent.contains(uid)) return;
+            send(uid, add);
+        });
+        row.addView(add);
+        return row;
+    }
+
+    private void send(int uid, TextView btn) {
         try {
             JSONObject b = new JSONObject();
-            b.put("to", target);
-            b.put("msg", msgField.getText().toString().trim());
+            b.put("to", uid);
+            b.put("msg", "");
             Api.post("/friend_req", b, (json, error) -> {
                 boolean ok = error == null && Api.ok(json);
                 ToastCompat.show(this, ok ? "请求已发送" : Api.error(json, "发送失败"));
-                if (ok) finish();
+                if (ok) {
+                    sent.add(uid);
+                    btn.setText("已发送");
+                    btn.setBackground(Ui.shape(Ui.SOFT, Ui.dp(this, 16)));
+                    btn.setTextColor(Ui.MUTED);
+                }
             });
         } catch (Exception ignored) {}
     }

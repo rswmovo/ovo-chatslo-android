@@ -1086,15 +1086,33 @@ public class ChatActivity extends Activity {
             LinearLayout.LayoutParams clp = Ui.lp(0, -2, 1f);
             clp.leftMargin = Ui.dp(this, 10);
             frow.addView(fcol, clp);
-            TextView dl = MIcon.make(this, "arrow.down.circle", 20, Ui.GREEN);
-            dl.setGravity(Gravity.CENTER);
-            frow.addView(dl, Ui.lp(Ui.dp(this, 24), Ui.dp(this, 24)));
+            boolean gone = m.optBoolean("expired", false);
+            View tail;
+            if (gone) {
+                TextView bang = Ui.text(this, "!", 13, 0xFFFFFFFF, true);
+                bang.setGravity(Gravity.CENTER);
+                bang.setBackground(Ui.shape(0xFFD93530, Ui.dp(this, 11)));
+                tail = bang;
+            } else {
+                TextView ic = MIcon.make(this, "arrow.down.circle", 20, Ui.GREEN);
+                ic.setGravity(Gravity.CENTER);
+                tail = ic;
+            }
+            frow.addView(tail, Ui.lp(Ui.dp(this, 24), Ui.dp(this, 24)));
             bubble.addView(frow, Ui.lp(Ui.dp(this, 236), Ui.dp(this, 64)));
             final String furl = fd == null ? "" : Api.withShare(fd.optString("url", ""));
+            final boolean isGone = gone;
             frow.setOnClickListener(v -> {
+                if (isGone) {
+                    new AlertDialog.Builder(this)
+                            .setTitle("文件已过期")
+                            .setMessage("这个文件在服务器上的保留期已过，无法再次下载")
+                            .setPositiveButton("知道了", null)
+                            .show();
+                    return;
+                }
                 if (furl.isEmpty()) return;
-                try { startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(furl))); }
-                catch (Exception e) { ToastCompat.show(this, "没有能打开这个文件的应用"); }
+                downloadFile(furl, fname, m);
             });
         } else if (type.equals("dice")) {
             String face = "⚀⚁⚂⚃⚄⚅";
@@ -2342,6 +2360,16 @@ public class ChatActivity extends Activity {
 
     @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == REQ_SAVE_FILE && resultCode == RESULT_OK && data != null && pendingSavedFile != null) {
+            try (java.io.InputStream in = new java.io.FileInputStream(pendingSavedFile);
+                 java.io.OutputStream os = getContentResolver().openOutputStream(data.getData())) {
+                byte[] buf = new byte[8192]; int n;
+                while ((n = in.read(buf)) > 0) os.write(buf, 0, n);
+                ToastCompat.show(this, "已保存");
+            } catch (Exception e) {
+                ToastCompat.show(this, "保存失败");
+            }
+        }
         if (resultCode != RESULT_OK || data == null || data.getData() == null) return;
         Uri uri = data.getData();
         if (requestCode == REQ_IMAGE) uploadMedia(uri, "image");
@@ -2438,6 +2466,66 @@ public class ChatActivity extends Activity {
             sendToServer(m, "file", "", extra);
         });
     }
+
+    /** 应用内下载：进度圈 → 过期识别 → 保存到文件 / 用其他程序打开 */
+    private void downloadFile(String url, String name, JSONObject m) {
+        File out = new File(getCacheDir(), name == null || name.isEmpty() ? "file" : name);
+        ToastCompat.show(this, "开始下载");
+        Api.download(url, out, (ok, file) -> {
+            if (!ok || file == null) {
+                ToastCompat.show(this, Api.lastDownloadError.isEmpty() ? "下载失败" : Api.lastDownloadError);
+                return;
+            }
+            /* 服务端过期会回一段 JSON，不是真文件 */
+            boolean gone = false;
+            try (java.io.FileInputStream in = new java.io.FileInputStream(file)) {
+                byte[] head = new byte[512];
+                int n = in.read(head);
+                if (n > 0) {
+                    String txt = new String(head, 0, n, "UTF-8");
+                    if (txt.contains("\"gone\":true")) gone = true;
+                }
+            } catch (Exception ignored) {}
+            if (gone) {
+                file.delete();
+                JSONObject patch = new JSONObject();
+                try { patch.put("expired", true); } catch (Exception ignored) {}
+                MessageStore.update(peer, gid, m.optString("id"), patch);
+                renderMessages();
+                new AlertDialog.Builder(this)
+                        .setTitle("文件已过期")
+                        .setMessage("这个文件在服务器上的保留期已过，无法再次下载")
+                        .setPositiveButton("知道了", null)
+                        .show();
+                return;
+            }
+            new AlertDialog.Builder(this)
+                    .setTitle(file.getName())
+                    .setMessage("文件已下载")
+                    .setPositiveButton("保存到文件", (d, w) -> {
+                        android.content.Intent it = new android.content.Intent(android.content.Intent.ACTION_CREATE_DOCUMENT);
+                        it.addCategory(android.content.Intent.CATEGORY_OPENABLE);
+                        it.setType("*/*");
+                        it.putExtra(android.content.Intent.EXTRA_TITLE, file.getName());
+                        pendingSavedFile = file;
+                        startActivityForResult(it, REQ_SAVE_FILE);
+                    })
+                    .setNeutralButton("用其他程序打开", (d, w) -> {
+                        ApkProvider.pending = file.getAbsolutePath();
+                        android.net.Uri uri = android.net.Uri.parse("content://" + ApkProvider.AUTHORITY + "/" + android.net.Uri.encode(file.getName()));
+                        android.content.Intent share = new android.content.Intent(android.content.Intent.ACTION_VIEW);
+                        share.setDataAndType(uri, getContentResolver().getType(uri) == null ? "*/*" : getContentResolver().getType(uri));
+                        share.addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                        try { startActivity(share); }
+                        catch (Exception e) { ToastCompat.show(this, "没有能打开这个文件的应用"); }
+                    })
+                    .setNegativeButton("取消", null)
+                    .show();
+        });
+    }
+
+    private File pendingSavedFile;
+    private static final int REQ_SAVE_FILE = 21;
 
     private File copyUri(Uri uri, String type) {
         try {

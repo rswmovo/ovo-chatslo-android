@@ -395,6 +395,7 @@ public class LoginActivity extends Activity {
                 JSONObject user = json.optJSONObject("user");
                 if (token.isEmpty()) { status.setText("登录响应缺少 token"); return; }
                 App.saveSession(token, user);
+                AccountStore.remember();
                 if (json.optBoolean("is_new", register)) {
                     App.prefs().edit().putBoolean("lg.pendingOnboarding", true).apply();
                 }
