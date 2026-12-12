@@ -7,20 +7,25 @@ import android.widget.TextView;
 public class AppearanceActivity extends PageBase {
     private LinearLayout body2;
 
+    /** 主题色是静态常量，页面在创建时就把颜色拷走了，改完必须重开整个界面 */
+    private void restartApp() {
+        android.content.Intent i = getPackageManager().getLaunchIntentForPackage(getPackageName());
+        if (i == null) { recreate(); return; }
+        i.addFlags(android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP | android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+        startActivity(i);
+        finishAffinity();
+    }
+
     @Override protected void onBuild() {
-        setTitle2("界面美化");
+        setTitle2("外观");
         body2 = body;
         render();
     }
 
     private void render() {
         body2.removeAllViews();
-        body2.addView(section("底栏样式"));
-        String bar = App.prefs().getString("lg.barStyle", "capsule");
-        body2.addView(card(row("悬浮胶囊", bar.equals("capsule") ? "使用中" : "圆角悬浮，左右留白", () -> setBar("capsule"))));
-        body2.addView(card(row("全宽贴底", bar.equals("full") ? "使用中" : "贴底通栏，经典样式", () -> setBar("full"))));
-
-        body2.addView(section("主题"));
+        body2.addView(section("深浅模式"));
+        body2.addView(section("深浅模式"));
         int theme = App.prefs().getInt("lg.theme", 0);
         String[] names = {"跟随系统", "浅色", "深色"};
         for (int i = 0; i < 3; i++) {
@@ -29,9 +34,14 @@ public class AppearanceActivity extends PageBase {
                 App.prefs().edit().putInt("lg.theme", idx).apply();
                 Ui.applyPalette(idx, App.prefs().getInt("lg.accent", 0xFF6D4CC8));
                 ToastCompat.show(this, "已切换主题");
-                recreate();
+                restartApp();
             })));
         }
+
+        body2.addView(section("底栏样式"));
+        String bar = App.prefs().getString("lg.barStyle", "capsule");
+        body2.addView(card(row("悬浮胶囊", bar.equals("capsule") ? "使用中" : "圆角悬浮，左右留白", () -> setBar("capsule"))));
+        body2.addView(card(row("全宽贴底", bar.equals("full") ? "使用中" : "贴底通栏，经典样式", () -> setBar("full"))));
 
         body2.addView(section("强调色"));
         LinearLayout colors = Ui.row(this);
@@ -49,7 +59,7 @@ public class AppearanceActivity extends PageBase {
                 App.prefs().edit().putInt("lg.accent", c).apply();
                 Ui.applyPalette(App.prefs().getInt("lg.theme", 0), c);
                 ToastCompat.show(this, "已切换强调色");
-                recreate();
+                restartApp();
             });
         }
         body2.addView(colors);

@@ -11,7 +11,7 @@ import android.view.View;
 public class LineIcon extends View {
     public static final int CHAT = 1, CONTACTS = 2, COMPASS = 3, PERSON = 4, PLUS = 5,
         SEARCH = 6, BACK = 7, MORE = 8, PLAY = 9, SEND = 10, EMOJI = 11, VIDEO = 12,
-        CAMERA = 13, COMMENT = 14, CLOSE = 15, EDIT = 16, CHECK = 17, BELL = 18, LOCK = 19, GRID = 20;
+        CAMERA = 13, COMMENT = 14, CLOSE = 15, EDIT = 16, CHECK = 17, BELL = 18, LOCK = 19, GRID = 20, DOC = 21;
     private int mode = CHAT;
     private int color = Ui.INK;
     private float stroke = 2f;
@@ -47,6 +47,7 @@ public class LineIcon extends View {
             case BELL: return "bell.fill";
             case LOCK: return "lock.fill";
             case GRID: return "square.grid.2x2.fill";
+            case DOC: return "doc.fill";
             default: return "info.circle";
         }
     }

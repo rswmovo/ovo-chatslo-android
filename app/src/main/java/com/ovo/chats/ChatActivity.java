@@ -78,7 +78,7 @@ public class ChatActivity extends Activity {
         String c = m.optString("content", "");
         return c.isEmpty() ? "[消息]" : c;
     }
-    private static final int REQ_IMAGE = 11, REQ_VIDEO = 12;
+    private static final int REQ_IMAGE = 11, REQ_VIDEO = 12, REQ_FILE = 13;
     private Runnable typingRunnable;
 
     private TextView titleView;
@@ -259,9 +259,9 @@ public class ChatActivity extends Activity {
             if (imm != null) imm.hideSoftInputFromWindow(input.getWindowToken(), 0);
         });
 
-        TextView send = Ui.text(this, "↑", 18, Color.WHITE, true);
+        TextView send = Ui.text(this, "↑", 18, Ui.INK, true);
         send.setGravity(Gravity.CENTER);
-        send.setBackground(Ui.ripple(Ui.GREEN, Ui.dp(this, 21)));
+        send.setBackground(Ui.ripple(0xFFE4DEF9, Ui.dp(this, 21)));
         send.setPadding(0, 0, 0, 0);
         send.setAlpha(0.45f);
         inputBar.addView(send, Ui.lp(Ui.dp(this, 42), Ui.dp(this, 42)));
@@ -1060,6 +1060,42 @@ public class ChatActivity extends Activity {
             bubble.addView(foot, Ui.lp(Ui.dp(this, 236), Ui.dp(this, 36)));
 
             bubble.setOnClickListener(v -> { if (cardData != null) showCardDetail(cardData); });
+        } else if (type.equals("file")) {
+            bubble.removeAllViews();
+            bubble.setBackground(Ui.stroke(Ui.WHITE, Ui.dp(this, 16), Ui.LINE, 1));
+            bubble.setPadding(0, 0, 0, 0);
+            JSONObject fd = m.optJSONObject("file");
+            String fname = fd == null ? "文件" : fd.optString("name", "文件");
+            long fsize = fd == null ? 0 : fd.optLong("size", 0);
+            String fsizeText = fsize >= 1048576 ? String.format("%.1f MB", fsize / 1048576.0)
+                              : (fsize >= 1024 ? String.format("%.0f KB", fsize / 1024.0) : fsize + " B");
+            LinearLayout frow = Ui.row(this);
+            frow.setGravity(Gravity.CENTER_VERTICAL);
+            frow.setPadding(Ui.dp(this, 13), Ui.dp(this, 13), Ui.dp(this, 13), Ui.dp(this, 13));
+            FrameLayout ib = new FrameLayout(this);
+            ib.setBackground(Ui.shape(0xFFEDE7FF, Ui.dp(this, 11)));
+            LineIcon doc = new LineIcon(this); doc.setMode(LineIcon.DOC); doc.setIconColor(Ui.GREEN_DARK);
+            ib.addView(doc, new FrameLayout.LayoutParams(Ui.dp(this, 22), Ui.dp(this, 22), Gravity.CENTER));
+            frow.addView(ib, Ui.lp(Ui.dp(this, 38), Ui.dp(this, 38)));
+            LinearLayout fcol = Ui.column(this);
+            TextView nm = Ui.text(this, fname, 13.5f, Ui.INK, true);
+            nm.setSingleLine(true);
+            nm.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);
+            fcol.addView(nm);
+            fcol.addView(Ui.text(this, fsizeText, 11, Ui.MUTED, false));
+            LinearLayout.LayoutParams clp = Ui.lp(0, -2, 1f);
+            clp.leftMargin = Ui.dp(this, 10);
+            frow.addView(fcol, clp);
+            TextView dl = MIcon.make(this, "arrow.down.circle", 20, Ui.GREEN);
+            dl.setGravity(Gravity.CENTER);
+            frow.addView(dl, Ui.lp(Ui.dp(this, 24), Ui.dp(this, 24)));
+            bubble.addView(frow, Ui.lp(Ui.dp(this, 236), Ui.dp(this, 64)));
+            final String furl = fd == null ? "" : Api.withShare(fd.optString("url", ""));
+            frow.setOnClickListener(v -> {
+                if (furl.isEmpty()) return;
+                try { startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(furl))); }
+                catch (Exception e) { ToastCompat.show(this, "没有能打开这个文件的应用"); }
+            });
         } else if (type.equals("dice")) {
             String face = "⚀⚁⚂⚃⚄⚅";
             int n = Math.max(1, Math.min(6, m.optInt("dice", m.optInt("content", 1))));
@@ -1939,8 +1975,8 @@ public class ChatActivity extends Activity {
         box.addView(title);
         LinearLayout grid = Ui.row(this);
         grid.setGravity(Gravity.CENTER);
-        String[] labels = {"图片", "视频", "名片", "骰子"};
-        int[] icons = {LineIcon.CAMERA, LineIcon.PLAY, LineIcon.PERSON, LineIcon.GRID};
+        String[] labels = {"图片", "视频", "名片", "骰子", "文件"};
+        int[] icons = {LineIcon.CAMERA, LineIcon.PLAY, LineIcon.PERSON, LineIcon.GRID, LineIcon.DOC};
         for (int i = 0; i < labels.length; i++) {
             final int which = i;
             LinearLayout item = Ui.column(this); item.setGravity(Gravity.CENTER);
@@ -1955,7 +1991,8 @@ public class ChatActivity extends Activity {
                 if (which == 0) pickMedia("image/*", REQ_IMAGE);
                 else if (which == 1) pickMedia("video/*", REQ_VIDEO);
                 else if (which == 2) pickCard();
-                else sendDice();
+                else if (which == 3) sendDice();
+                else pickMedia("*/*", REQ_FILE);
             });
             grid.addView(item, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
         }
@@ -2297,6 +2334,7 @@ public class ChatActivity extends Activity {
         Uri uri = data.getData();
         if (requestCode == REQ_IMAGE) uploadMedia(uri, "image");
         else if (requestCode == REQ_VIDEO) uploadMedia(uri, "video");
+        else if (requestCode == REQ_FILE) uploadFile(uri);
     }
 
     private void uploadMedia(Uri uri, String type) {
@@ -2324,6 +2362,41 @@ public class ChatActivity extends Activity {
             MessageStore.update(peer, gid, m.optString("id"), patch);
             JSONObject extra = new JSONObject(); try { extra.put(type.equals("image") ? "image" : "video", url); } catch (Exception ignored) {}
             sendToServer(m, type, "", extra);
+        });
+    }
+
+    private void uploadFile(Uri uri) {
+        File f = copyUri(uri, "file");
+        if (f == null) { ToastCompat.show(this, "读取文件失败"); return; }
+        if (f.length() > 100L * 1024 * 1024) { ToastCompat.show(this, "文件不能超过 100MB"); return; }
+        String name = f.getName();
+        String mime = getContentResolver().getType(uri);
+        if (mime == null || mime.isEmpty()) mime = "application/octet-stream";
+        JSONObject file = new JSONObject();
+        try { file.put("name", name); file.put("size", f.length()); file.put("mime", mime); } catch (Exception ignored) {}
+        JSONObject m = MessageStore.make("[文件] " + name, "file", true);
+        try { m.put("from", App.myId()); m.put("from_name", App.myName()); m.put("file", file); } catch (Exception ignored) {}
+        MessageStore.append(peer, gid, m);
+        renderMessages();
+        final String fname = name, fmime = mime;
+        Api.upload(f, (json, error) -> {
+            String url = Api.str(json, "url", "");
+            JSONObject data = Api.obj(json, "data");
+            if (url.isEmpty() && data != null) url = Api.str(data, "url", Api.str(data, "path", ""));
+            if (error != null || url.isEmpty()) {
+                JSONObject patch = new JSONObject();
+                try { patch.put("status", "failed"); } catch (Exception ignored) {}
+                MessageStore.update(peer, gid, m.optString("id"), patch);
+                renderMessages(); return;
+            }
+            JSONObject fd = new JSONObject();
+            try { fd.put("url", url); fd.put("name", fname); fd.put("size", f.length()); fd.put("mime", fmime); } catch (Exception ignored) {}
+            JSONObject patch = new JSONObject();
+            try { patch.put("file", fd); patch.put("status", "sending"); } catch (Exception ignored) {}
+            MessageStore.update(peer, gid, m.optString("id"), patch);
+            JSONObject extra = new JSONObject();
+            try { extra.put("file", fd); } catch (Exception ignored) {}
+            sendToServer(m, "file", "", extra);
         });
     }
 

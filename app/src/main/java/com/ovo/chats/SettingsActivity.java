@@ -39,16 +39,8 @@ public class SettingsActivity extends Activity {
         scroll.addView(body);
 
         int theme = App.prefs().getInt("lg.theme", 0);
-        body.addView(row("主题", theme == 0 ? "跟随系统" : (theme == 1 ? "浅色" : "深色"), () -> {
-            new AlertDialog.Builder(this)
-                    .setTitle("主题")
-                    .setItems(new String[]{"跟随系统", "浅色", "深色"}, (d, which) -> {
-                        App.prefs().edit().putInt("lg.theme", which).apply();
-                        Ui.applyPalette(which, App.prefs().getInt("lg.accent", 0xFF6D4CC8));
-                        ToastCompat.show(this, "已切换主题");
-                        recreate();
-                    }).show();
-        }));
+        body.addView(row("外观", theme == 0 ? "跟随系统" : (theme == 1 ? "浅色" : "深色"),
+                () -> startActivity(new android.content.Intent(this, AppearanceActivity.class))));
         String lang = App.prefs().getString("lg.lang", "zh-Hans");
         body.addView(row("语言", lang.startsWith("en") ? "English" : "简体中文", () -> {
             new AlertDialog.Builder(this)

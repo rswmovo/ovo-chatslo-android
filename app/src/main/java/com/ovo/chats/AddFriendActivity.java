@@ -3,85 +3,62 @@ package com.ovo.chats;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.TextView;
-import org.json.JSONArray;
 import org.json.JSONObject;
 
+/** 加好友：整页表单，UID + 验证消息 + 发送请求（与 iOS 2.5.4 一致） */
 public class AddFriendActivity extends PageBase {
-    private EditText search;
-    private LinearLayout result;
-    private JSONArray all = new JSONArray();
+    private EditText uidField;
+    private EditText msgField;
 
     @Override protected void onBuild() {
-        setTitle2("加好友");
-        search = new EditText(this);
-        search.setHint("搜索昵称或 UID");
-        search.setSingleLine(true);
-        search.setTextSize(14);
-        search.setBackground(Ui.shape(Ui.SOFT, Ui.dp(this, 14)));
-        search.setPadding(Ui.dp(this, 16), Ui.dp(this, 12), Ui.dp(this, 16), Ui.dp(this, 12));
-        body.addView(search, Ui.lp(-1, Ui.dp(this, 48)));
-        search.addTextChangedListener(new android.text.TextWatcher() {
-            public void afterTextChanged(android.text.Editable s) { render(); }
-            public void beforeTextChanged(CharSequence s, int a, int b, int c) {}
-            public void onTextChanged(CharSequence s, int a, int b, int c) {}
-        });
-        result = Ui.column(this);
-        body.addView(result);
-        Api.get("/users", (json, error) -> {
-            if (json == null) return;
-            all = Api.arr(json, "users");
-            render();
-        });
+        setTitle2("添加好友");
+
+        LinearLayout card = Ui.column(this);
+        card.setBackground(Ui.shape(Ui.WHITE, Ui.dp(this, 20)));
+        card.setPadding(Ui.dp(this, 16), Ui.dp(this, 16), Ui.dp(this, 16), Ui.dp(this, 16));
+        body.addView(card, Ui.lp(-1, -2));
+
+        uidField = Ui.field(this, "对方 UID");
+        uidField.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+        uidField.setSingleLine(true);
+        card.addView(uidField, Ui.lp(-1, Ui.dp(this, 46)));
+
+        LinearLayout.LayoutParams gap = Ui.lp(-1, Ui.dp(this, 46));
+        gap.topMargin = Ui.dp(this, 12);
+        msgField = Ui.field(this, "验证消息（可留空）");
+        msgField.setSingleLine(true);
+        card.addView(msgField, gap);
+
+        TextView hint = Ui.text(this, "输入对方 UID 即可发送好友请求，对方同意后出现在好友列表。",
+                11.5f, Ui.MUTED, false);
+        LinearLayout.LayoutParams hlp = Ui.lp(-1, -2);
+        hlp.topMargin = Ui.dp(this, 12);
+        card.addView(hint, hlp);
+
+        TextView send = Ui.text(this, "发送好友请求", 15, 0xFFFFFFFF, true);
+        send.setGravity(android.view.Gravity.CENTER);
+        send.setBackground(Ui.shape(Ui.GREEN, Ui.dp(this, 24)));
+        LinearLayout.LayoutParams slp = Ui.lp(-1, Ui.dp(this, 48));
+        slp.topMargin = Ui.dp(this, 20);
+        body.addView(send, slp);
+        send.setOnClickListener(v -> sendRequest());
     }
 
-    private void render() {
-        result.removeAllViews();
-        String q = search.getText().toString().trim().toLowerCase();
-        int shown = 0;
-        for (int i = 0; i < all.length(); i++) {
-            JSONObject u = all.optJSONObject(i);
-            if (u == null) continue;
-            String name = u.optString("name", "");
-            int uid = u.optInt("id", 0);
-            if (!q.isEmpty() && !name.toLowerCase().contains(q) && !String.valueOf(uid).contains(q)) continue;
-            if (seen(uid)) continue;
-            shown++;
-            if (shown > 40) break;
-            LinearLayout row = Ui.row(this);
-            row.setPadding(Ui.dp(this, 14), Ui.dp(this, 12), Ui.dp(this, 14), Ui.dp(this, 12));
-            row.setBackground(Ui.shape(Ui.SOFT, Ui.dp(this, 14)));
-            LinearLayout.LayoutParams lp = Ui.lp(-1, -2);
-            lp.bottomMargin = Ui.dp(this, 8);
-            row.setLayoutParams(lp);
-            CircleImageView av = new CircleImageView(this);
-            av.setBackground(Ui.shape(Ui.GREEN, Ui.dp(this, 20)));
-            row.addView(av, Ui.lp(Ui.dp(this, 40), Ui.dp(this, 40)));
-            ImageLoader.load(u.optString("avatar", ""), av);
-            LinearLayout col = Ui.column(this);
-            col.addView(Ui.text(this, name, 14, Ui.INK, true));
-            col.addView(Ui.text(this, "UID " + uid, 11, Ui.MUTED, false));
-            LinearLayout.LayoutParams clp = Ui.lp(0, -2, 1f);
-            clp.leftMargin = Ui.dp(this, 10);
-            row.addView(col, clp);
-            row.setOnClickListener(v -> startActivity(new android.content.Intent(this, ProfileActivity.class).putExtra("uid", uid)));
-            if (!isMe(u)) {
-                TextView add = Ui.text(this, "添加", 13, Ui.GREEN_DARK, true);
-                row.addView(add);
-                final int target = uid;
-                add.setOnClickListener(v -> {
-                    try {
-                        JSONObject b = new JSONObject();
-                        b.put("to", target);
-                        Api.post("/friend_req", b, (j2, e2) -> ToastCompat.show(this,
-                                e2 == null && Api.ok(j2) ? "请求已发送" : Api.error(j2, "发送失败")));
-                    } catch (Exception ignored) {}
-                });
-            }
-            result.addView(row);
-        }
-        if (shown == 0) result.addView(hint("没有找到这个人"));
+    private void sendRequest() {
+        String uid = uidField.getText().toString().trim();
+        if (uid.isEmpty()) { ToastCompat.show(this, "先填对方 UID"); return; }
+        int target;
+        try { target = Integer.parseInt(uid); }
+        catch (Exception e) { ToastCompat.show(this, "UID 只填数字"); return; }
+        try {
+            JSONObject b = new JSONObject();
+            b.put("to", target);
+            b.put("msg", msgField.getText().toString().trim());
+            Api.post("/friend_req", b, (json, error) -> {
+                boolean ok = error == null && Api.ok(json);
+                ToastCompat.show(this, ok ? "请求已发送" : Api.error(json, "发送失败"));
+                if (ok) finish();
+            });
+        } catch (Exception ignored) {}
     }
-
-    private boolean seen(int uid) { return uid == App.myId(); }
-    private boolean isMe(JSONObject u) { return u.optInt("id", 0) == App.myId(); }
 }

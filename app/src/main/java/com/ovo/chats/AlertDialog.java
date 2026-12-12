@@ -9,6 +9,8 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
+import android.view.inputmethod.InputMethodManager;
+import android.widget.EditText;
 import android.view.WindowManager;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -31,6 +33,18 @@ public class AlertDialog extends Dialog {
         this.contentBox = contentBox;
     }
 
+    private static EditText firstEditText(View v) {
+        if (v instanceof EditText) return (EditText) v;
+        if (v instanceof ViewGroup) {
+            ViewGroup g = (ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) {
+                EditText found = firstEditText(g.getChildAt(i));
+                if (found != null) return found;
+            }
+        }
+        return null;
+    }
+
     public TextView getButton(int which) {
         if (which == BUTTON_POSITIVE) return posView;
         if (which == BUTTON_NEGATIVE) return negView;
@@ -40,7 +54,6 @@ public class AlertDialog extends Dialog {
 
     @Override
     public void show() {
-        requestWindowFeature(Window.FEATURE_NO_TITLE);
         super.show();
         Window w = getWindow();
         if (w != null) {
@@ -49,7 +62,19 @@ public class AlertDialog extends Dialog {
             w.setGravity(Gravity.CENTER);
             w.setDimAmount(0.35f);
             w.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
+            w.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
+                    | WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE);
             setCanceledOnTouchOutside(true);
+            EditText field = firstEditText(contentBox);
+            if (field != null) {
+                field.setFocusableInTouchMode(true);
+                field.requestFocus();
+                final EditText target = field;
+                contentBox.postDelayed(() -> {
+                    InputMethodManager imm = (InputMethodManager) getContext().getSystemService(Context.INPUT_METHOD_SERVICE);
+                    if (imm != null) imm.showSoftInput(target, InputMethodManager.SHOW_IMPLICIT);
+                }, 180);
+            }
         }
     }
 
