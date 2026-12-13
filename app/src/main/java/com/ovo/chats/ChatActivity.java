@@ -208,6 +208,7 @@ public class ChatActivity extends Activity {
 
         // 对应 iOS ChatViewController 的 composer：左加号、中间输入、右侧语音与发送
         FrameLayout composerWrap = new FrameLayout(this);
+        composerWrap.setTag(9410);
         composerWrap.setPadding(Ui.dp(this, 12), Ui.dp(this, 6), Ui.dp(this, 12), Ui.dp(this, 8));
         inputBar = Ui.row(this);
         inputBar.setGravity(Gravity.CENTER_VERTICAL);
@@ -453,7 +454,15 @@ public class ChatActivity extends Activity {
             JSONObject g = Api.obj(json, "group");
             if (g == null) return;
             GroupCache.put(gid, g);
-            boolean muted = g.optBoolean("mute_all", false);
+            if (g.optBoolean("i_am_kicked", false)) {
+                ToastCompat.show(this, "你已被剔除出该群");
+                GroupCache.clear(gid);
+                MessageStore.save(peer, gid, new JSONArray());
+                finish();
+                return;
+            }
+            boolean muted = g.optBoolean("mute_all", false)
+                    || g.optBoolean("i_am_muted", false) || g.optBoolean("muted", false);
             boolean allowed = true;
             if (muted) {
                 String me = String.valueOf(App.myId());
@@ -471,7 +480,30 @@ public class ChatActivity extends Activity {
                 }
             }
             selfMuted = !allowed;
+            applyMuteState();
         });
+    }
+
+    /** 被禁言时收起输入栏，改成一条提示 */
+    private void applyMuteState() {
+        if (root == null) return;
+        View composer = root.findViewWithTag(9410);
+        if (composer != null) composer.setVisibility(selfMuted ? View.GONE : View.VISIBLE);
+        TextView tip = root.findViewWithTag(9411);
+        if (!selfMuted) {
+            if (tip != null) tip.setVisibility(View.GONE);
+            return;
+        }
+        if (tip == null) {
+            tip = Ui.text(this, "你已被禁言，暂时不能发言", 12.5f, Ui.MUTED, false);
+            tip.setTag(9411);
+            tip.setGravity(Gravity.CENTER);
+            tip.setBackground(Ui.shape(Ui.SOFT, Ui.dp(this, 18)));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, Ui.dp(this, 40));
+            lp.setMargins(Ui.dp(this, 12), 0, Ui.dp(this, 12), Ui.dp(this, 8));
+            root.addView(tip, lp);
+        }
+        tip.setVisibility(View.VISIBLE);
     }
 
     @Override protected void onPause() {
@@ -828,6 +860,16 @@ public class ChatActivity extends Activity {
         String type = m.optString("type", "text");
         int fromId = m.optInt("from", mine ? App.myId() : 0);
         boolean ownerSender = gid > 0 && ("owner".equals(m.optString("from_role", "")) || isGroupOwner(fromId));
+        if (!ownerSender && mine && gid > 0) {
+            JSONObject own = GroupCache.get(gid);
+            if (own != null && "owner".equals(own.optString("my_role", ""))) ownerSender = true;
+        }
+        boolean adminSender = false;
+        if (!ownerSender && gid > 0) {
+            JSONObject own = GroupCache.get(gid);
+            if (mine && own != null) adminSender = "admin".equals(own.optString("my_role", ""));
+            else adminSender = "admin".equals(m.optString("from_role", ""));
+        }
         boolean showHeader = true;
         if (prev != null) {
             int prevFrom = prev.optBoolean("mine", false) ? App.myId() : prev.optInt("from", 0);
@@ -860,9 +902,9 @@ public class ChatActivity extends Activity {
                 nameRow.setGravity(mine ? Gravity.END : Gravity.START);
                 TextView who = Ui.text(this, m.optString("from_name", mine ? App.myName() : titleName), 10, Ui.MUTED, false);
                 nameRow.addView(who);
-                if (ownerSender) {
-                    TextView badge = Ui.text(this, "群主", 9, Color.WHITE, true);
-                    badge.setBackground(Ui.shape(Ui.GREEN, Ui.dp(this, 999)));
+                if (ownerSender || adminSender) {
+                    TextView badge = Ui.text(this, ownerSender ? "群主" : "管理员", 9, Color.WHITE, true);
+                    badge.setBackground(Ui.shape(ownerSender ? Ui.GREEN : 0xFF7A8AA8, Ui.dp(this, 999)));
                     badge.setPadding(Ui.dp(this, 5), Ui.dp(this, 1), Ui.dp(this, 5), Ui.dp(this, 1));
                     LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
                     blp.leftMargin = Ui.dp(this, 4);
@@ -1862,6 +1904,19 @@ public class ChatActivity extends Activity {
                 }
             } catch (Exception ignored) {}
             Api.post("/send", body, (json, error) -> {
+                String denial = Api.error(json, "");
+                if (denial.contains("剔除")) {
+                    ToastCompat.show(this, "你已被剔除出该群");
+                    MessageStore.save(peer, gid, new JSONArray());
+                    GroupCache.clear(gid);
+                    finish();
+                    return;
+                }
+                if (denial.contains("禁言")) {
+                    selfMuted = true;
+                    applyMuteState();
+                    ToastCompat.show(this, "你已被禁言");
+                }
                 JSONObject patch = new JSONObject();
                 try {
                     if (error != null) patch.put("status", "failed");

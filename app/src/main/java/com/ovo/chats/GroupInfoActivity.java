@@ -65,6 +65,12 @@ public class GroupInfoActivity extends Activity {
             if (g == null) return;
             group = g;
             GroupCache.put(gid, g);
+            if (g.optBoolean("i_am_kicked", false)) {
+                ToastCompat.show(this, "你已被剔除出该群");
+                GroupCache.clear(gid);
+                finish();
+                return;
+            }
             render();
         });
     }
@@ -171,6 +177,16 @@ public class GroupInfoActivity extends Activity {
             mv.setBackground(Ui.shape(Ui.SOFT, Ui.dp(this, 22)));
             cell.addView(mv, Ui.lp(Ui.dp(this, 44), Ui.dp(this, 44)));
             ImageLoader.load(m.optString("avatar", ""), mv);
+            boolean mMuted = m.optBoolean("muted", false) || m.optBoolean("mute", false);
+            boolean mKicked = m.optBoolean("kicked", false);
+            if (mKicked || mMuted) {
+                TextView flag = Ui.pill(this, mKicked ? "已移除" : "已禁言",
+                        mKicked ? 0xFFB7B7BC : 0xFFF2994A, Color.WHITE);
+                flag.setTextSize(8.5f);
+                LinearLayout.LayoutParams flp = Ui.lp(-2, -2);
+                flp.topMargin = Ui.dp(this, 3);
+                cell.addView(flag, flp);
+            }
             if ("owner".equals(role)) {
                 TextView badge = Ui.pill(this, "群主", Ui.GREEN, Color.WHITE);
                 badge.setTextSize(8.5f);
@@ -185,7 +201,9 @@ public class GroupInfoActivity extends Activity {
             LinearLayout.LayoutParams llp = Ui.lp(-1, -2);
             llp.topMargin = Ui.dp(this, 3);
             cell.addView(label, llp);
-            cell.setOnClickListener(v -> memberTap(uid, mname, role));
+            final boolean fMuted = mMuted;
+            final boolean fKicked = mKicked;
+            cell.setOnClickListener(v -> memberTap(uid, mname, role, fMuted, fKicked));
             gridRow.addView(cell, Ui.lp(0, -2, 1f));
             used++;
         }
@@ -199,6 +217,10 @@ public class GroupInfoActivity extends Activity {
             ops.addView(opRow("邀请好友入群", false, v -> pickInvite()));
             ops.addView(opRow("设置群头像", false, v -> avatarHint()));
         }
+        JSONArray kickedList = group.optJSONArray("kicked");
+        if (canManage() && kickedList != null && kickedList.length() > 0) {
+            ops.addView(opRow("已移出成员 (" + kickedList.length() + ")", false, v -> showKicked(kickedList)));
+        }
         ops.addView(opRow("群二维码", false, v -> {
             Intent it = new Intent(this, GroupQrActivity.class);
             it.putExtra("gid", gid);
@@ -209,6 +231,33 @@ public class GroupInfoActivity extends Activity {
         ops.addView(opRow("退出群聊", true, v -> quit()));
         if (isOwner()) ops.addView(opRow("解散群聊", true, v -> dismiss()));
         body.addView(ops);
+    }
+
+    private void showKicked(JSONArray kickedList) {
+        java.util.ArrayList<String> items = new java.util.ArrayList<>();
+        final java.util.ArrayList<Integer> uids = new java.util.ArrayList<>();
+        for (int i = 0; i < kickedList.length() && i < 8; i++) {
+            Object one = kickedList.opt(i);
+            int uid = 0;
+            String nm = "";
+            if (one instanceof JSONObject) {
+                JSONObject o = (JSONObject) one;
+                uid = o.optInt("id", 0);
+                nm = o.optString("name", "");
+            } else if (one != null) {
+                try { uid = Integer.parseInt(String.valueOf(one)); } catch (Exception ignored) { }
+            }
+            if (uid <= 0) continue;
+            items.add("恢复 " + (nm.isEmpty() ? ("UID " + uid) : nm));
+            uids.add(uid);
+        }
+        if (items.isEmpty()) { ToastCompat.show(this, "没有被移出的成员"); return; }
+        final String[] arr = items.toArray(new String[0]);
+        new AlertDialog.Builder(this)
+                .setTitle("已移出成员")
+                .setItems(arr, (d, which) -> groupOp("/group_unkick", uids.get(which)))
+                .setNegativeButton("关闭", null)
+                .show();
     }
 
     private View opRow(String title, boolean danger, View.OnClickListener click) {
@@ -223,7 +272,7 @@ public class GroupInfoActivity extends Activity {
     }
 
     /** 底部弹出成员资料：头像、名字、签名、TA 的动态 */
-    private void memberTap(final int uid, final String name, final String role) {
+    private void memberTap(final int uid, final String name, final String role, final boolean muted, final boolean kicked) {
         if (uid == 0) return;
         if (uid == App.myId()) return;
 
@@ -290,7 +339,11 @@ public class GroupInfoActivity extends Activity {
                 sheet.dismiss();
             });
         });
-        if (canManage()) {
+        boolean myOwner = isOwner();
+        boolean targetOwner = "owner".equals(role);
+        boolean targetAdmin = "admin".equals(role);
+        boolean canTouch = myOwner ? !targetOwner : (canManage() && !targetOwner && !targetAdmin);
+        if (canTouch) {
             TextView manage = Ui.text(this, "管理", 13, Ui.DANGER, true);
             manage.setGravity(Gravity.CENTER);
             manage.setBackground(Ui.ripple(Ui.SOFT, Ui.dp(this, 12)));
@@ -299,7 +352,7 @@ public class GroupInfoActivity extends Activity {
             actions.addView(manage, mlp);
             manage.setOnClickListener(v -> {
                 sheet.dismiss();
-                manageMember(uid, name, role);
+                manageMember(uid, name, role, muted, kicked);
             });
         }
 
@@ -344,23 +397,47 @@ public class GroupInfoActivity extends Activity {
         });
     }
 
-    private void manageMember(int uid, String name, String role) {
-        {
-            String[] items;
-            if ("member".equals(role)) items = new String[]{"设为管理员", "移出群聊"};
-            else if ("admin".equals(role)) items = new String[]{"取消管理员", "移出群聊"};
-            else items = new String[]{"移出群聊"};
-            new AlertDialog.Builder(this)
-                    .setTitle(name)
-                    .setItems(items, (d, which) -> {
-                        String label = items[which];
-                        if (label.equals("设为管理员")) groupOp("/group_set_admin", uid);
-                        else if (label.equals("取消管理员")) groupOp("/group_unset_admin", uid);
-                        else groupOp("/group_remove", uid);
-                    })
-                    .setNegativeButton("取消", null)
-                    .show();
+    private void manageMember(int uid, String name, String role, boolean muted, boolean kicked) {
+        java.util.ArrayList<String> items = new java.util.ArrayList<>();
+        boolean myOwner = isOwner();
+        if (myOwner && "member".equals(role)) items.add("设为管理员");
+        if (myOwner && "admin".equals(role)) items.add("取消管理员");
+        if (kicked) {
+            items.add("恢复成员");
+        } else {
+            items.add(muted ? "解除禁言" : "禁言");
+            items.add("移出群聊");
         }
+        if (myOwner) items.add("转让群主");
+        final String[] arr = items.toArray(new String[0]);
+        new AlertDialog.Builder(this)
+                .setTitle(name)
+                .setItems(arr, (d, which) -> {
+                    String label = arr[which];
+                    if (label.equals("设为管理员")) groupOp("/group_set_admin", uid);
+                    else if (label.equals("取消管理员")) groupOp("/group_unset_admin", uid);
+                    else if (label.equals("禁言")) muteMember(uid, true);
+                    else if (label.equals("解除禁言")) muteMember(uid, false);
+                    else if (label.equals("移出群聊")) groupOp("/group_kick", uid);
+                    else if (label.equals("恢复成员")) groupOp("/group_unkick", uid);
+                    else if (label.equals("转让群主")) groupOp("/group_transfer", uid);
+                })
+                .setNegativeButton("取消", null)
+                .show();
+    }
+
+    private void muteMember(int uid, boolean on) {
+        JSONObject body = new JSONObject();
+        try { body.put("gid", gid).put("uid", uid).put("on", on); } catch (Exception ignored) {}
+        Api.post("/group_mute_member", body, (json, error) -> {
+            if (error != null || json == null || !Api.ok(json)) {
+                ToastCompat.show(this, Api.error(json, error != null ? error : "设置失败"));
+                return;
+            }
+            ToastCompat.show(this, on ? "已禁言该成员" : "已解除禁言");
+            GroupCache.clear(gid);
+            load();
+        });
     }
 
     private void groupOp(String path, int uid) {
