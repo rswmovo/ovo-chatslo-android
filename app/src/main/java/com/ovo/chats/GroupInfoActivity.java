@@ -84,13 +84,31 @@ public class GroupInfoActivity extends Activity {
         return c;
     }
 
+    /** my_role 缺失时用 owner 字段和成员表兜底，避免管理入口消失 */
+    private String myRole() {
+        if (group == null) return "member";
+        String role = group.optString("my_role", "");
+        if (!role.isEmpty()) return role;
+        String me = String.valueOf(App.myId());
+        if (me.equals(group.optString("owner", ""))) return "owner";
+        JSONArray mem = Api.arr(group, "members");
+        for (int i = 0; i < mem.length(); i++) {
+            JSONObject one = mem.optJSONObject(i);
+            if (one != null && me.equals(one.optString("id", ""))) {
+                role = one.optString("role", "member");
+                break;
+            }
+        }
+        return role.isEmpty() ? "member" : role;
+    }
+
     private boolean canManage() {
-        String role = group == null ? "" : group.optString("my_role", "");
+        String role = myRole();
         return "owner".equals(role) || "admin".equals(role);
     }
 
     private boolean isOwner() {
-        return group != null && "owner".equals(group.optString("my_role", ""));
+        return "owner".equals(myRole());
     }
 
     private void render() {
