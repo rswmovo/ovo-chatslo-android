@@ -58,6 +58,14 @@ public class GroupManageActivity extends Activity {
         mlp.setMargins(Ui.dp(this, 14), Ui.dp(this, 6), Ui.dp(this, 14), 0);
         col.addView(muteCard, mlp);
 
+        TextView clearAll = Ui.text(this, "解除全部成员禁言", 13, Ui.GREEN_DARK, true);
+        clearAll.setGravity(Gravity.CENTER);
+        clearAll.setBackground(Ui.ripple(Ui.WHITE, Ui.dp(this, 20)));
+        LinearLayout.LayoutParams calp = Ui.lp(-1, Ui.dp(this, 40));
+        calp.setMargins(Ui.dp(this, 14), Ui.dp(this, 6), Ui.dp(this, 14), 0);
+        col.addView(clearAll, calp);
+        clearAll.setOnClickListener(v -> clearAllMutes());
+
         // 搜索
         EditText search = Ui.field(this, "搜索昵称或 UID");
         LinearLayout.LayoutParams slp = Ui.lp(-1, Ui.dp(this, 44));
@@ -250,10 +258,12 @@ public class GroupManageActivity extends Activity {
             LinearLayout actions = Ui.row(this);
             actions.setPadding(Ui.dp(this, 70), 0, Ui.dp(this, 14), Ui.dp(this, 8));
             if (kicked) {
-                actions.addView(smallButton("恢复", 0xFF9A9AA0, v -> groupOp("/group_unkick", uid)));
+                actions.addView(smallButton("恢复成员", 0xFF9A9AA0, v -> groupOp("/group_unkick", uid)));
             } else {
-                actions.addView(smallButton(muted ? "解除禁言" : "禁言", muted ? 0xFF9A9AA0 : 0xFFF2994A,
-                        v -> muteMember(uid, !muted)));
+                actions.addView(smallButton("禁言", 0xFFF2994A, v -> muteMember(uid, true)));
+                LinearLayout.LayoutParams gap0 = Ui.lp(-2, -2);
+                gap0.leftMargin = Ui.dp(this, 8);
+                actions.addView(smallButton("解除禁言", 0xFF9A9AA0, v -> muteMember(uid, false)), gap0);
                 LinearLayout.LayoutParams gap = Ui.lp(-2, -2);
                 gap.leftMargin = Ui.dp(this, 8);
                 actions.addView(smallButton("移出", 0xFFE86A6A, v -> groupOp("/group_kick", uid)), gap);
@@ -280,6 +290,40 @@ public class GroupManageActivity extends Activity {
         button.setPadding(Ui.dp(this, 10), Ui.dp(this, 4), Ui.dp(this, 10), Ui.dp(this, 4));
         button.setOnClickListener(click);
         return button;
+    }
+
+    /** 把这群所有被单人禁言的人一次性放开 */
+    private void clearAllMutes() {
+        if (group == null) return;
+        java.util.ArrayList<Integer> targets = new java.util.ArrayList<>();
+        JSONArray all = Api.arr(group, "members");
+        for (int i = 0; i < all.length(); i++) {
+            JSONObject one = all.optJSONObject(i);
+            if (one == null) continue;
+            String role = one.optString("role", "member");
+            if ("owner".equals(role) || "admin".equals(role)) continue;
+            if (one.optBoolean("muted", false) || one.optBoolean("mute", false)) {
+                int uid = one.optInt("id", 0);
+                if (uid > 0) targets.add(uid);
+            }
+        }
+        if (targets.isEmpty()) {
+            ToastCompat.show(this, "当前没有单人禁言");
+            return;
+        }
+        ToastCompat.show(this, "正在解除 " + targets.size() + " 人…");
+        final int[] left = {targets.size()};
+        for (int uid : targets) {
+            JSONObject b = new JSONObject();
+            try { b.put("gid", gid).put("uid", uid).put("on", false); } catch (Exception ignored) { }
+            Api.post("/group_mute_member", b, (json, error) -> {
+                left[0]--;
+                if (left[0] <= 0) {
+                    ToastCompat.show(this, "已解除全部禁言");
+                    load();
+                }
+            });
+        }
     }
 
     private void muteMember(int uid, boolean on) {
