@@ -88,7 +88,9 @@ public class GroupInfoActivity extends Activity {
     private String myRole() {
         if (group == null) return "member";
         String role = group.optString("my_role", "");
-        if (!role.isEmpty()) return role;
+        if (!role.isEmpty()) { GroupCache.setMyRole(this, gid, role); return role; }
+        String stored = GroupCache.myRole(this, gid);
+        if (!stored.isEmpty()) return stored;
         String me = String.valueOf(App.myId());
         if (me.equals(group.optString("owner", ""))) return "owner";
         JSONArray mem = Api.arr(group, "members");
@@ -231,6 +233,11 @@ public class GroupInfoActivity extends Activity {
         LinearLayout ops = card();
         ops.setPadding(0, Ui.dp(this, 4), 0, Ui.dp(this, 4));
         if (canManage()) {
+            ops.addView(opRow("群成员管理", false, v -> {
+                Intent it = new Intent(this, GroupManageActivity.class);
+                it.putExtra("gid", gid);
+                startActivity(it);
+            }));
             ops.addView(opRow("修改群名称", false, v -> rename()));
             ops.addView(opRow("邀请好友入群", false, v -> pickInvite()));
             ops.addView(opRow("设置群头像", false, v -> avatarHint()));

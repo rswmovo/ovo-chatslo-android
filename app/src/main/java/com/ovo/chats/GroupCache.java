@@ -1,5 +1,8 @@
 package com.ovo.chats;
 
+import android.content.Context;
+import android.content.SharedPreferences;
+
 import org.json.JSONObject;
 
 import java.util.HashMap;
@@ -49,6 +52,21 @@ public final class GroupCache {
         AT.put(gid, System.currentTimeMillis());
         Runnable r = onLoaded;
         if (r != null) r.run();
+    }
+
+    /** 我在这个群里的角色：持久化，群资料没回来时也能亮群主标 */
+    public static void setMyRole(Context c, int gid, String role) {
+        if (c == null || gid <= 0 || role == null || role.isEmpty()) return;
+        prefs(c).edit().putString("role_" + gid, role).apply();
+    }
+
+    public static String myRole(Context c, int gid) {
+        if (c == null || gid <= 0) return "";
+        return prefs(c).getString("role_" + gid, "");
+    }
+
+    private static SharedPreferences prefs(Context c) {
+        return c.getApplicationContext().getSharedPreferences("ovo_group_role", Context.MODE_PRIVATE);
     }
 
     public static void clear(int gid) {

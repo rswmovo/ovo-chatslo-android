@@ -479,8 +479,22 @@ public class ChatActivity extends Activity {
                     allowed = "admin".equals(role) || "owner".equals(role);
                 }
             }
+            String roleNow = Api.str(g, "my_role", "");
+            if (roleNow.isEmpty()) {
+                String me2 = String.valueOf(App.myId());
+                if (me2.equals(g.optString("owner", ""))) roleNow = "owner";
+                else {
+                    JSONArray mem2 = Api.arr(g, "members");
+                    for (int i = 0; i < mem2.length(); i++) {
+                        JSONObject u2 = mem2.optJSONObject(i);
+                        if (u2 != null && me2.equals(u2.optString("id", ""))) { roleNow = u2.optString("role", ""); break; }
+                    }
+                }
+            }
+            if (!roleNow.isEmpty()) GroupCache.setMyRole(this, gid, roleNow);
             selfMuted = !allowed;
             applyMuteState();
+            renderMessages();
         });
     }
 
@@ -862,12 +876,14 @@ public class ChatActivity extends Activity {
         boolean ownerSender = gid > 0 && ("owner".equals(m.optString("from_role", "")) || isGroupOwner(fromId));
         if (!ownerSender && mine && gid > 0) {
             JSONObject own = GroupCache.get(gid);
-            if (own != null && "owner".equals(own.optString("my_role", ""))) ownerSender = true;
+            String cachedRole = GroupCache.myRole(this, gid);
+            if ("owner".equals(cachedRole)) ownerSender = true;
+            else if (own != null && "owner".equals(own.optString("my_role", ""))) ownerSender = true;
         }
         boolean adminSender = false;
         if (!ownerSender && gid > 0) {
             JSONObject own = GroupCache.get(gid);
-            if (mine && own != null) adminSender = "admin".equals(own.optString("my_role", ""));
+            if (mine) adminSender = "admin".equals(GroupCache.myRole(this, gid)) || (own != null && "admin".equals(own.optString("my_role", "")));
             else adminSender = "admin".equals(m.optString("from_role", ""));
         }
         boolean showHeader = true;
