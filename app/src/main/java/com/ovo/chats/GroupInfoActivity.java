@@ -165,6 +165,23 @@ public class GroupInfoActivity extends Activity {
         noticeCard.addView(noticeText, ntlp2);
         body.addView(noticeCard);
 
+        // 3. 全体禁言
+        LinearLayout muteCard = card();
+        muteCard.setPadding(Ui.dp(this, 16), Ui.dp(this, 10), Ui.dp(this, 16), Ui.dp(this, 10));
+        LinearLayout muteRow = Ui.row(this);
+        muteRow.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout muteTexts = Ui.column(this);
+        muteTexts.addView(Ui.text(this, "全体禁言", 14.5f, Ui.INK, true));
+        muteTexts.addView(Ui.text(this, canManage() ? "开启后仅群主/管理员可发言" : "仅群主/管理员可设置", 10.5f, Ui.MUTED, false));
+        muteRow.addView(muteTexts, Ui.lp(0, -2, 1f));
+        Switch muteSwitch = new Switch(this);
+        muteSwitch.setChecked(group.optBoolean("mute_all", false));
+        muteSwitch.setEnabled(canManage());
+        muteSwitch.setOnCheckedChangeListener((btn, checked) -> setMute(checked, btn));
+        muteRow.addView(muteSwitch);
+        muteCard.addView(muteRow);
+        body.addView(muteCard);
+
         // 4. 成员网格
         LinearLayout memberCard = card();
         memberCard.setPadding(Ui.dp(this, 10), Ui.dp(this, 12), Ui.dp(this, 10), Ui.dp(this, 14));
@@ -527,7 +544,7 @@ public class GroupInfoActivity extends Activity {
                 .show();
     }
 
-    private void setMute(boolean on, Switch toggle) {
+    private void setMute(boolean on, android.widget.CompoundButton toggle) {
         if (!canManage()) {
             toggle.setChecked(!on);
             ToastCompat.show(this, "仅群主/管理员可设置");

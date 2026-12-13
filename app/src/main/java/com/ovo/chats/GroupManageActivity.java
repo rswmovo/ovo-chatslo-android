@@ -4,22 +4,28 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.graphics.Color;
 import android.os.Bundle;
+import android.text.Editable;
+import android.text.TextWatcher;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
+import android.widget.Switch;
 import android.widget.TextView;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
 
-/** 群成员管理：只有群主/管理员能进，逐人禁言、移出、恢复、设/取消管理员 */
+/** 群成员管理：搜索 + 全体禁言 + 逐人禁言/解禁/移出/恢复/设管理员，全部按钮直露 */
 public class GroupManageActivity extends Activity {
 
     private int gid;
     private LinearLayout body;
     private JSONObject group;
+    private String keyword = "";
+    private Switch muteSwitch;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -40,13 +46,40 @@ public class GroupManageActivity extends Activity {
         head.addView(Ui.title(this, "群成员管理", 17), Ui.lp(0, -2, 1f));
         col.addView(head);
 
+        // 全体禁言
+        LinearLayout muteCard = Ui.row(this);
+        muteCard.setGravity(Gravity.CENTER_VERTICAL);
+        muteCard.setBackground(Ui.shape(Ui.WHITE, Ui.dp(this, 18)));
+        muteCard.setPadding(Ui.dp(this, 16), Ui.dp(this, 8), Ui.dp(this, 16), Ui.dp(this, 8));
+        muteCard.addView(Ui.text(this, "全体禁言", 14.5f, Ui.INK, true), Ui.lp(0, -2, 1f));
+        muteSwitch = new Switch(this);
+        muteCard.addView(muteSwitch);
+        LinearLayout.LayoutParams mlp = Ui.lp(-1, -2);
+        mlp.setMargins(Ui.dp(this, 14), Ui.dp(this, 6), Ui.dp(this, 14), 0);
+        col.addView(muteCard, mlp);
+
+        // 搜索
+        EditText search = Ui.field(this, "搜索昵称或 UID");
+        LinearLayout.LayoutParams slp = Ui.lp(-1, Ui.dp(this, 44));
+        slp.setMargins(Ui.dp(this, 14), Ui.dp(this, 8), Ui.dp(this, 14), Ui.dp(this, 8));
+        col.addView(search, slp);
+        search.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) { }
+            @Override public void onTextChanged(CharSequence s, int a, int b, int c) { }
+            @Override public void afterTextChanged(Editable s) {
+                keyword = s == null ? "" : s.toString().trim();
+                render();
+            }
+        });
+
         ScrollView scroll = new ScrollView(this);
         col.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1f));
         body = Ui.column(this);
-        body.setPadding(Ui.dp(this, 14), Ui.dp(this, 8), Ui.dp(this, 14), Ui.dp(this, 28));
+        body.setPadding(Ui.dp(this, 14), Ui.dp(this, 4), Ui.dp(this, 14), Ui.dp(this, 28));
         scroll.addView(body, new ScrollView.LayoutParams(-1, -2));
 
         group = GroupCache.getAny(gid);
+        bindMuteSwitch();
         render();
         load();
     }
@@ -71,6 +104,41 @@ public class GroupManageActivity extends Activity {
                 }
             }
             if (!role.isEmpty()) GroupCache.setMyRole(this, gid, role);
+            bindMuteSwitch();
+            render();
+        });
+    }
+
+    private void bindMuteSwitch() {
+        if (muteSwitch == null || group == null) return;
+        boolean on = group.optBoolean("mute_all", false);
+        muteSwitch.setOnCheckedChangeListener(null);
+        muteSwitch.setChecked(on);
+        muteSwitch.setEnabled(canManage());
+        muteSwitch.setOnCheckedChangeListener((btn, checked) -> setMuteAll(checked));
+    }
+
+    private void setMuteAll(boolean on) {
+        if (!canManage()) {
+            bindMuteSwitch();
+            ToastCompat.show(this, "仅群主/管理员可设置");
+            return;
+        }
+        JSONObject b = new JSONObject();
+        try { b.put("gid", gid).put("on", on); } catch (Exception ignored) { }
+        Api.post("/group_mute", b, (json, error) -> {
+            if (error != null || json == null || !Api.ok(json)) {
+                bindMuteSwitch();
+                ToastCompat.show(this, Api.error(json, error != null ? error : "设置失败"));
+                return;
+            }
+            try {
+                JSONObject patched = new JSONObject(group.toString());
+                patched.put("mute_all", on);
+                group = patched;
+                GroupCache.put(gid, patched);
+            } catch (Exception ignored) { }
+            ToastCompat.show(this, on ? "已开启全体禁言" : "已关闭全体禁言");
             render();
         });
     }
@@ -92,109 +160,126 @@ public class GroupManageActivity extends Activity {
     }
 
     private boolean isOwner() { return "owner".equals(myRole()); }
+    private boolean canManage() { String r = myRole(); return "owner".equals(r) || "admin".equals(r); }
 
     private void render() {
+        if (body == null) return;
         body.removeAllViews();
         if (group == null) { body.addView(Ui.text(this, "加载中…", 13, Ui.MUTED, false)); return; }
-        JSONArray members = Api.arr(group, "members");
-        JSONArray kicked = group.optJSONArray("kicked");
-        TextView tip = Ui.text(this, isOwner() ? "群主：可管所有人（群主除外）" : "管理员：只能管普通成员",
+
+        TextView tip = Ui.text(this, isOwner() ? "你是群主：可管所有人（自己除外）" : "你是管理员：只能管普通成员",
                 11.5f, Ui.MUTED, false);
         body.addView(tip);
-        LinearLayout.LayoutParams tlp = (LinearLayout.LayoutParams) tip.getLayoutParams();
-        if (tlp != null) { tlp.bottomMargin = Ui.dp(this, 8); body.addView(tip); }
+
+        JSONArray members = Api.arr(group, "members");
+        JSONArray kicked = group.optJSONArray("kicked");
+        String kw = keyword.toLowerCase();
 
         LinearLayout card = Ui.column(this);
         card.setBackground(Ui.shape(Ui.WHITE, Ui.dp(this, 20)));
-        body.addView(card, Ui.lp(-1, -2));
+        LinearLayout.LayoutParams clp = Ui.lp(-1, -2);
+        clp.topMargin = Ui.dp(this, 8);
+        body.addView(card, clp);
 
+        int shown = 0;
         for (int i = 0; i < members.length(); i++) {
             JSONObject one = members.optJSONObject(i);
-            if (one != null) card.addView(memberRow(one, false));
+            if (one == null) continue;
+            if (!match(one, kw)) continue;
+            card.addView(memberRow(one, false));
+            shown++;
         }
         if (kicked != null) {
             for (int i = 0; i < kicked.length(); i++) {
                 JSONObject one = kicked.optJSONObject(i);
-                if (one != null) card.addView(memberRow(one, true));
+                if (one == null) continue;
+                if (!match(one, kw)) continue;
+                card.addView(memberRow(one, true));
+                shown++;
             }
         }
+        if (shown == 0) {
+            card.addView(Ui.text(this, kw.isEmpty() ? "还没有成员" : "没有匹配的成员", 13, Ui.MUTED, false));
+        }
+    }
+
+    private boolean match(JSONObject one, String kw) {
+        if (kw == null || kw.isEmpty()) return true;
+        String name = one.optString("name", "").toLowerCase();
+        String uid = one.optString("id", "");
+        return name.contains(kw) || uid.contains(kw);
     }
 
     private View memberRow(JSONObject one, boolean fromKicked) {
         final int uid = one.optInt("id", 0);
         final String name = one.optString("name", "UID " + uid);
         final String role = one.optString("role", "member");
-        boolean kicked = fromKicked || one.optBoolean("kicked", false);
-        boolean muted = one.optBoolean("muted", false) || one.optBoolean("mute", false);
-        boolean meOwn = uid == App.myId();
+        final boolean kicked = fromKicked || one.optBoolean("kicked", false);
+        final boolean muted = one.optBoolean("muted", false) || one.optBoolean("mute", false);
+        final boolean isMe = uid == App.myId();
+        boolean targetOwner = "owner".equals(role) || String.valueOf(uid).equals(group.optString("owner", ""));
+        boolean targetAdmin = "admin".equals(role);
 
+        LinearLayout wrap = Ui.column(this);
+        wrap.setPadding(0, Ui.dp(this, 4), 0, Ui.dp(this, 4));
         LinearLayout row = Ui.row(this);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPadding(Ui.dp(this, 14), Ui.dp(this, 10), Ui.dp(this, 14), Ui.dp(this, 10));
+        row.setPadding(Ui.dp(this, 14), Ui.dp(this, 8), Ui.dp(this, 14), Ui.dp(this, 4));
 
         CircleImageView av = new CircleImageView(this);
-        av.setBackground(Ui.shape(Ui.SOFT, Ui.dp(this, 20)));
-        row.addView(av, Ui.lp(Ui.dp(this, 40), Ui.dp(this, 40)));
+        av.setBackground(Ui.shape(Ui.SOFT, Ui.dp(this, 22)));
+        row.addView(av, Ui.lp(Ui.dp(this, 44), Ui.dp(this, 44)));
         ImageLoader.load(one.optString("avatar", ""), av);
 
         LinearLayout info = Ui.column(this);
         LinearLayout.LayoutParams ilp = Ui.lp(0, -2, 1f);
-        ilp.leftMargin = Ui.dp(this, 10);
-        info.addView(Ui.text(this, name, 14.5f, Ui.INK, true));
+        ilp.leftMargin = Ui.dp(this, 12);
+        info.addView(Ui.text(this, name, 15, Ui.INK, true));
         StringBuilder tags = new StringBuilder();
-        if ("owner".equals(role) || (meOwn && isOwner())) tags.append("群主");
-        else if ("admin".equals(role)) tags.append("管理员");
+        if (targetOwner || (isMe && isOwner())) tags.append("群主");
+        else if (targetAdmin) tags.append("管理员");
         if (kicked) { if (tags.length() > 0) tags.append(" · "); tags.append("已移除"); }
         else if (muted) { if (tags.length() > 0) tags.append(" · "); tags.append("已禁言"); }
-        info.addView(Ui.text(this, tags.length() == 0 ? "普通成员" : tags.toString(), 11, Ui.MUTED, false));
+        if (isMe) { if (tags.length() > 0) tags.append(" · "); tags.append("我"); }
+        info.addView(Ui.text(this, tags.length() == 0 ? "普通成员" : tags.toString(), 11.5f, Ui.MUTED, false));
         row.addView(info, ilp);
+        wrap.addView(row);
 
-        if (meOwn || "owner".equals(role)) return row;
+        boolean canTouch = canManage() && !isMe && (isOwner() ? !targetOwner : (!targetOwner && !targetAdmin));
+        if (canTouch) {
+            LinearLayout actions = Ui.row(this);
+            actions.setPadding(Ui.dp(this, 70), 0, Ui.dp(this, 14), Ui.dp(this, 8));
+            if (kicked) {
+                actions.addView(smallButton("恢复", 0xFF9A9AA0, v -> groupOp("/group_unkick", uid)));
+            } else {
+                actions.addView(smallButton(muted ? "解除禁言" : "禁言", muted ? 0xFF9A9AA0 : 0xFFF2994A,
+                        v -> muteMember(uid, !muted)));
+                LinearLayout.LayoutParams gap = Ui.lp(-2, -2);
+                gap.leftMargin = Ui.dp(this, 8);
+                actions.addView(smallButton("移出", 0xFFE86A6A, v -> groupOp("/group_kick", uid)), gap);
+                if (isOwner()) {
+                    LinearLayout.LayoutParams gap2 = Ui.lp(-2, -2);
+                    gap2.leftMargin = Ui.dp(this, 8);
+                    actions.addView(smallButton(targetAdmin ? "取消管理员" : "设为管理员", 0xFF2A70F0,
+                            v -> groupOp(targetAdmin ? "/group_unset_admin" : "/group_set_admin", uid)), gap2);
+                }
+            }
+            wrap.addView(actions);
+        }
 
-        final boolean fKicked = kicked;
-        final boolean fMuted = muted;
-        String label = kicked ? "恢复" : (muted ? "解禁" : "禁言");
-        TextView action = Ui.text(this, label, 12, Color.WHITE, true);
-        action.setGravity(Gravity.CENTER);
-        action.setBackground(Ui.shape(kicked ? Ui.GREEN : (muted ? 0xFF9A9AA0 : 0xFFF2994A), Ui.dp(this, 15)));
-        action.setPadding(Ui.dp(this, 12), Ui.dp(this, 5), Ui.dp(this, 12), Ui.dp(this, 5));
-        action.setOnClickListener(v -> {
-            if (fKicked) groupOp("/group_unkick", uid);
-            else muteMember(uid, !fMuted);
-        });
-        row.addView(action);
-
-        row.setOnClickListener(v -> memberMenu(uid, name, role, fMuted, fKicked));
-        return row;
+        View line = new View(this);
+        line.setBackgroundColor(Ui.LINE);
+        wrap.addView(line, Ui.lp(-1, 1));
+        return wrap;
     }
 
-    private void memberMenu(int uid, String name, String role, boolean muted, boolean kicked) {
-        java.util.ArrayList<String> items = new java.util.ArrayList<>();
-        boolean owner = isOwner();
-        boolean targetAdmin = "admin".equals(role);
-        if (owner) {
-            if (targetAdmin) items.add("取消管理员");
-            else items.add("设为管理员");
-        }
-        if (kicked) items.add("恢复成员");
-        else {
-            items.add(muted ? "解除禁言" : "禁言");
-            items.add("移出群聊");
-        }
-        final String[] arr = items.toArray(new String[0]);
-        new AlertDialog.Builder(this)
-                .setTitle(name)
-                .setItems(arr, (d, which) -> {
-                    String label = arr[which];
-                    if (label.equals("取消管理员")) groupOp("/group_unset_admin", uid);
-                    else if (label.equals("设为管理员")) groupOp("/group_set_admin", uid);
-                    else if (label.equals("禁言")) muteMember(uid, true);
-                    else if (label.equals("解除禁言")) muteMember(uid, false);
-                    else if (label.equals("移出群聊")) groupOp("/group_kick", uid);
-                    else if (label.equals("恢复成员")) groupOp("/group_unkick", uid);
-                })
-                .setNegativeButton("取消", null)
-                .show();
+    private TextView smallButton(String text, int color, View.OnClickListener click) {
+        TextView button = Ui.text(this, text, 11.5f, Color.WHITE, true);
+        button.setGravity(Gravity.CENTER);
+        button.setBackground(Ui.ripple(color, Ui.dp(this, 11)));
+        button.setPadding(Ui.dp(this, 10), Ui.dp(this, 4), Ui.dp(this, 10), Ui.dp(this, 4));
+        button.setOnClickListener(click);
+        return button;
     }
 
     private void muteMember(int uid, boolean on) {
