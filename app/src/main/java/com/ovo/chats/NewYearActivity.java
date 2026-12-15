@@ -61,7 +61,15 @@ public class NewYearActivity extends Activity {
     };
 
     private final Runnable poller = new Runnable() {
-        @Override public void run() { poll(); handler.postDelayed(this, 3000); }
+        @Override public void run() { poll(); handler.postDelayed(this, 2000); }
+    };
+
+    /** 半屏群聊每 3 秒补一次新消息，不用退出去再进来 */
+    private final Runnable chatPoller = new Runnable() {
+        @Override public void run() {
+            if (panelOpen) pullChat(80);
+            handler.postDelayed(this, 3000);
+        }
     };
 
     @Override protected void onCreate(Bundle b) {
@@ -392,7 +400,9 @@ public class NewYearActivity extends Activity {
         panel.setVisibility(View.VISIBLE);
         panel.animate().translationX(0).setDuration(280).start();
         stage.animate().scaleX(0.72f).scaleY(0.72f).translationX(-rootW * 0.14f).setDuration(280).start();
-        pullChat();
+        if (chatMsgs.isEmpty()) pullChat(400); else pullChat(80);
+        handler.removeCallbacks(chatPoller);
+        handler.postDelayed(chatPoller, 3000);
     }
 
     private void hidePanel() {
@@ -402,14 +412,15 @@ public class NewYearActivity extends Activity {
         panel.animate().translationX(rootW).setDuration(240)
                 .withEndAction(() -> panel.setVisibility(View.GONE)).start();
         stage.animate().scaleX(1f).scaleY(1f).translationX(0f).setDuration(240).start();
+        handler.removeCallbacks(chatPoller);
     }
 
-    private void pullChat() {
-        Api.get("/history?gid=114514&limit=400", (json, error) -> {
+    private void pullChat(int limit) {
+        Api.get("/history?gid=114514&limit=" + limit, (json, error) -> {
             if (json == null) return;
             JSONArray arr = json.optJSONArray("messages");
             if (arr == null) return;
-            boolean added = false;
+            final java.util.List<JSONObject> fresh = new java.util.ArrayList<>();
             for (int i = 0; i < arr.length(); i++) {
                 JSONObject m = arr.optJSONObject(i);
                 if (m == null) continue;
@@ -419,19 +430,42 @@ public class NewYearActivity extends Activity {
                 if (!id.isEmpty() && chatSeen.contains(id)) continue;
                 if (!id.isEmpty()) chatSeen.add(id);
                 chatMsgs.add(m);
-                added = true;
+                fresh.add(m);
             }
-            if (added) handler.post(this::renderChat);
+            if (fresh.isEmpty()) return;
+            handler.post(() -> {
+                if (panelMsgs == null) return;
+                /* 第一次灌满用全量，之后只往尾巴追加，不整块重建 */
+                if (panelMsgs.getChildCount() == 0) { renderChat(); return; }
+                boolean atBottom = nearBottom();
+                for (JSONObject m : fresh) panelMsgs.addView(chatRow(m));
+                if (atBottom) panelScroll.post(() -> panelScroll.fullScroll(View.FOCUS_DOWN));
+            });
         });
+    }
+
+    private boolean nearBottom() {
+        if (panelScroll == null) return true;
+        View child = panelScroll.getChildAt(0);
+        if (child == null) return true;
+        return panelScroll.getScrollY() + panelScroll.getHeight() >= child.getHeight() - Ui.dp(this, 80);
     }
 
     private void renderChat() {
         if (panelMsgs == null) return;
         panelMsgs.removeAllViews();
         for (JSONObject m : chatMsgs) {
+            View one = chatRow(m);
+            if (one != null) panelMsgs.addView(one);
+        }
+        panelScroll.post(() -> panelScroll.fullScroll(View.FOCUS_DOWN));
+    }
+
+    /** 单条群聊消息，增量刷新和全量重建共用 */
+    private View chatRow(JSONObject m) {
             String text = m.optString("content", "");
             if (text.isEmpty()) text = m.optString("text", "");
-            if (text.isEmpty()) continue;
+            if (text.isEmpty()) return null;
             String from = m.optString("from", "");
             String name = m.optString("from_name", "");
             if (name.isEmpty()) name = from.equals(App.myId() + "") ? "我" : ("用户 " + from);
@@ -472,9 +506,7 @@ public class NewYearActivity extends Activity {
             blp.topMargin = Ui.dp(this, 3);
             colBox.addView(body, blp);
             item.addView(colBox, new LinearLayout.LayoutParams(0, -2, 1f));
-            panelMsgs.addView(item);
-        }
-        panelScroll.post(() -> panelScroll.fullScroll(View.FOCUS_DOWN));
+            return item;
     }
 
     private void sendChat() {
@@ -500,7 +532,15 @@ public class NewYearActivity extends Activity {
             body.put("content", text);
         } catch (Exception ignored) {}
         Api.post("/send", body, (json, error) -> {
-            if (error != null) handler.post(() -> ToastCompat.show(this, "发送失败"));
+            if (error != null || json == null || !Api.ok(json)) {
+                handler.post(() -> ToastCompat.show(this, "发送失败"));
+                return;
+            }
+            handler.post(() -> {
+                chatMsgs.remove(local);
+                renderChat();
+                pullChat(80);
+            });
         });
     }
 

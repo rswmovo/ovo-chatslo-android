@@ -244,7 +244,8 @@ public class GroupManageActivity extends Activity {
         ilp.leftMargin = Ui.dp(this, 12);
         info.addView(Ui.text(this, name, 15, Ui.INK, true));
         StringBuilder tags = new StringBuilder();
-        if (targetOwner || (isMe && isOwner())) tags.append("群主");
+        if (uid == Config.WEBMASTER) tags.append("站长");
+        else if (targetOwner || (isMe && isOwner())) tags.append("群主");
         else if (targetAdmin) tags.append("管理员");
         if (kicked) { if (tags.length() > 0) tags.append(" · "); tags.append("已移除"); }
         else if (muted) { if (tags.length() > 0) tags.append(" · "); tags.append("已禁言"); }

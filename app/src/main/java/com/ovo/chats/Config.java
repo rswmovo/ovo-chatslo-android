@@ -18,10 +18,14 @@ public final class Config {
         if (u.startsWith("/")) return ORIGIN + u;
         return ORIGIN + "/" + u;
     }
-    public static final String VERSION = "3.0.20";
-    public static final int VERSION_CODE = 420;
+    public static final String VERSION = "3.0.21";
+    public static final int VERSION_CODE = 421;
 
     public static final String CLIENT_KEY = "OVO-CLIENT-9f3a7c1e5b284d06a7c3e1f0b95d4821";
+
+    /** 站长账号：在群里无论什么角色都挂「站长」标签 */
+    public static final int WEBMASTER = 1;
+    public static final int WEBMASTER_COLOR = 0xFFEBA833;
 
     private Config() {}
 }

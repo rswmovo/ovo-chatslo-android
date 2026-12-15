@@ -224,7 +224,13 @@ public class GroupInfoActivity extends Activity {
                 flp.topMargin = Ui.dp(this, 3);
                 cell.addView(flag, flp);
             }
-            if ("owner".equals(role)) {
+            if (uid == Config.WEBMASTER) {
+                TextView badge = Ui.pill(this, "站长", Config.WEBMASTER_COLOR, Color.WHITE);
+                badge.setTextSize(8.5f);
+                LinearLayout.LayoutParams blp = Ui.lp(-2, -2);
+                blp.topMargin = Ui.dp(this, 3);
+                cell.addView(badge, blp);
+            } else if ("owner".equals(role)) {
                 TextView badge = Ui.pill(this, "群主", Ui.GREEN, Color.WHITE);
                 badge.setTextSize(8.5f);
                 LinearLayout.LayoutParams blp = Ui.lp(-2, -2);
