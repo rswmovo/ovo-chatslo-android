@@ -147,6 +147,9 @@ public final class MIcon {
         MAP.put("heart", MAP.get("heart"));
         MAP.put("fillheart", MAP.get("heart.fill"));
         MAP.put("info", MAP.get("info.circle"));
+        MAP.put("doc", 0x0e24d);          // Material insert_drive_file
+        MAP.put("doc.fill", 0x0e24d);
+        MAP.put("person.crop.rectangle", 0x0e851);
         MAP.put("storage", MAP.get("internaldrive"));
         MAP.put("account", MAP.get("person.crop.circle"));
         MAP.put("lock", MAP.get("lock.rotation"));

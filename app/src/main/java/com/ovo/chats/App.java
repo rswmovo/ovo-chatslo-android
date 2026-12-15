@@ -27,6 +27,7 @@ public class App extends Application {
         try { user = new JSONObject(prefs.getString("user", "{}")); } catch (Exception ignored) { user = new JSONObject(); }
         coinsCache = prefs.getInt("coins", -1);
         coinsInfinite = prefs.getBoolean("coins_infinite", false);
+        Avatars.preload();          // 上次落盘的 uid→头像先灌进来，冷启动第一帧就有头像
         CrashStore.install(this);
         if (!token.isEmpty() && user.optInt("id", 0) <= 0 && user.optString("name", "").trim().isEmpty()) {
             token = ""; user = new JSONObject();
@@ -72,5 +73,6 @@ public class App extends Application {
     }
 
     public static String myName() { return Api.str(user, "name", "我"); }
+    public static String myAvatar() { return Api.str(user, "avatar", ""); }
     public static int myId() { return Api.integer(user, "id", 0); }
 }

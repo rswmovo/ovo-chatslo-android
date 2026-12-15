@@ -78,7 +78,7 @@ public class ChatActivity extends Activity {
         String c = m.optString("content", "");
         return c.isEmpty() ? "[消息]" : c;
     }
-    private static final int REQ_IMAGE = 11, REQ_VIDEO = 12, REQ_FILE = 13;
+    private static final int REQ_IMAGE = 11, REQ_VIDEO = 12, REQ_FILE = 13, REQ_ALBUM = 14;
     private Runnable typingRunnable;
 
     private TextView titleView;
@@ -239,6 +239,7 @@ public class ChatActivity extends Activity {
 
         /* 语音：按住说话，松开发送，上滑取消 */
         final TextView mic = MIcon.make(this, "mic.fill", 20, Ui.INK);
+        mic.setTag("micBtn");
         mic.setGravity(Gravity.CENTER);
         mic.setBackground(Ui.ripple(Ui.SOFT, Ui.dp(this, 21)));
         LinearLayout.LayoutParams mlp = Ui.lp(Ui.dp(this, 42), Ui.dp(this, 42));
@@ -687,6 +688,9 @@ public class ChatActivity extends Activity {
         });
     }
 
+    private android.widget.PopupWindow attachPopup;
+    private boolean avatarsWaiting = false;
+
     private int windowSize = 80;
 
     private String lastRenderSig = "";
@@ -695,7 +699,7 @@ public class ChatActivity extends Activity {
         JSONArray list0 = MessageStore.load(peer, gid);
         /* 内容没变就别整表重建，打字时被事件刷一下会把输入栏和键盘顶掉 */
         StringBuilder sigb = new StringBuilder();
-        sigb.append(windowSize).append('#').append(list0.length()).append('#');
+        sigb.append(windowSize).append('#').append(list0.length()).append('#').append(Avatars.version()).append('#');
         int from0 = Math.max(0, list0.length() - windowSize);
         for (int i = from0; i < list0.length(); i++) {
             JSONObject m0 = list0.optJSONObject(i);
@@ -704,6 +708,12 @@ public class ChatActivity extends Activity {
                 .append(m0.optString("content").length()).append(',').append(m0.optString("content").hashCode()).append(',')
                 .append(m0.optBoolean("read", false) ? 1 : 0).append(',')
                 .append(m0.optBoolean("failed", false) ? 1 : 0).append(';');
+        }
+        if (!Avatars.loaded()) {
+            if (!avatarsWaiting) {
+                avatarsWaiting = true;
+                Avatars.whenReady(() -> { avatarsWaiting = false; renderMessages(); });
+            }
         }
         String sig = sigb.toString();
         boolean force = !sig.equals(lastRenderSig);
@@ -1496,8 +1506,11 @@ public class ChatActivity extends Activity {
         t.setGravity(Gravity.CENTER);
         f.addView(t, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         final int uid = m.optBoolean("mine") ? App.myId() : m.optInt("from", 0);
-        String raw = m.optString("avatar", "");
+        /* 群消息里的 avatar 不可信：服务端会把群头像塞进来，于是所有人都变成同一张。
+           一律按 uid 查本地头像表，自己用登录资料里的头像。 */
+        String raw = m.optBoolean("mine") ? App.myAvatar() : "";
         if (raw.trim().isEmpty()) raw = Avatars.of(uid);
+        if (raw.trim().isEmpty() && gid <= 0) raw = m.optString("avatar", "");
         if (!raw.trim().isEmpty()) {
             ImageView pic = new ImageView(this);
             pic.setScaleType(ImageView.ScaleType.CENTER_CROP);
@@ -2067,53 +2080,97 @@ public class ChatActivity extends Activity {
     }
 
     // ---------- Attach ----------
+    /** 加号菜单：贴着输入栏上方浮出的小卡片，跟 iOS 的 buildAttachMenu 一模一样 */
     private void attachMenu() {
-        Dialog d = new Dialog(this);
-        LinearLayout box = Ui.column(this);
-        box.setBackgroundColor(Ui.WHITE);
-        box.setPadding(0, Ui.dp(this, 12), 0, Ui.dp(this, 10));
-        TextView title = Ui.title(this, "发送内容", 15);
-        title.setGravity(Gravity.CENTER);
-        title.setPadding(0, 0, 0, Ui.dp(this, 8));
-        box.addView(title);
-        LinearLayout grid = Ui.row(this);
-        grid.setGravity(Gravity.CENTER);
-        String[] labels = {"图片", "视频", "名片", "骰子", "文件"};
-        int[] icons = {LineIcon.CAMERA, LineIcon.PLAY, LineIcon.PERSON, LineIcon.GRID, LineIcon.DOC};
+        if (attachPopup != null && attachPopup.isShowing()) { attachPopup.dismiss(); return; }
+        if (emojiOpen) hideEmoji();
+        hideKeyboard();
+
+        final LinearLayout menu = Ui.column(this);
+        menu.setBackground(Ui.shape(Kawaii.ON ? Kawaii.HIGH : 0xFFFFF3EC, Ui.dp(this, 15)));
+        menu.setElevation(Ui.dp(this, 8));
+        String[] labels = {"表情", "相册", "语音", "名片", "文件"};
+        String[] icons = {"face.smiling", "photo", "mic.fill", "person.crop.circle", "doc"};
         for (int i = 0; i < labels.length; i++) {
             final int which = i;
-            LinearLayout item = Ui.column(this); item.setGravity(Gravity.CENTER);
-            FrameLayout ib = new FrameLayout(this); ib.setBackground(Ui.shape(0xFFF1EEF9, Ui.dp(this, 16)));
-            LineIcon ic = new LineIcon(this); ic.setMode(icons[i]); ic.setIconColor(Ui.GREEN_DARK);
-            ib.addView(ic, new FrameLayout.LayoutParams(Ui.dp(this, 26), Ui.dp(this, 26), Gravity.CENTER));
-            item.addView(ib, Ui.lp(Ui.dp(this, 54), Ui.dp(this, 54)));
-            TextView l = Ui.text(this, labels[i], 10.5f, Ui.MUTED, false); l.setGravity(Gravity.CENTER);
-            LinearLayout.LayoutParams llp = Ui.lp(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT); llp.topMargin = Ui.dp(this, 4); item.addView(l, llp);
-            item.setOnClickListener(v -> {
-                d.dismiss();
-                if (which == 0) pickMedia("image/*", REQ_IMAGE);
-                else if (which == 1) pickMedia("video/*", REQ_VIDEO);
-                else if (which == 2) pickCard();
-                else if (which == 3) sendDice();
-                else pickMedia("*/*", REQ_FILE);
+            LinearLayout row = Ui.row(this);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setPadding(Ui.dp(this, 14), 0, Ui.dp(this, 14), 0);
+            row.setBackground(Ui.ripple(0x12F58BA8, 0));
+            TextView ic = MIcon.make(this, icons[i], 15, Ui.GREEN_DARK);
+            row.addView(ic, Ui.lp(Ui.dp(this, 18), Ui.dp(this, 18)));
+            TextView l = Ui.text(this, labels[i], 14, Ui.INK, true);
+            LinearLayout.LayoutParams llp = Ui.lp(-2, -2);
+            llp.leftMargin = Ui.dp(this, 12);
+            row.addView(l, llp);
+            row.setOnClickListener(v -> {
+                if (attachPopup != null) attachPopup.dismiss();
+                handler.postDelayed(() -> attachPick(which), 80);
             });
-            grid.addView(item, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+            menu.addView(row, Ui.lp(Ui.dp(this, 178), Ui.dp(this, 44)));
+            if (i < labels.length - 1) {
+                View line = new View(this);
+                line.setBackgroundColor(Kawaii.ON ? Kawaii.LINE : 0x2E6B5A78);
+                LinearLayout.LayoutParams lnp = Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, Ui.dp(this, 0.5f)));
+                lnp.leftMargin = Ui.dp(this, 45);
+                menu.addView(line, lnp);
+            }
         }
-        box.addView(grid, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        d.setContentView(box);
-        Window w = d.getWindow();
-        if (w != null) {
-            w.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
-            w.setGravity(Gravity.BOTTOM);
-            w.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            w.setDimAmount(0.25f); w.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
+
+        int menuW = Ui.dp(this, 178);
+        menu.measure(View.MeasureSpec.makeMeasureSpec(menuW, View.MeasureSpec.EXACTLY), View.MeasureSpec.UNSPECIFIED);
+        int menuH = menu.getMeasuredHeight();
+
+        attachPopup = new android.widget.PopupWindow(menu, menuW, menuH, false);
+        attachPopup.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
+        attachPopup.setOutsideTouchable(true);
+        attachPopup.setAnimationStyle(0);
+
+        int[] bar = new int[2];
+        inputBar.getLocationOnScreen(bar);
+        int[] rb = new int[2];
+        root.getLocationOnScreen(rb);
+
+        menu.setPivotX(0);
+        menu.setPivotY(menuH);
+        menu.setAlpha(0f);
+        menu.setScaleX(0.94f);
+        menu.setScaleY(0.94f);
+        menu.setTranslationY(Ui.dp(this, 18));
+        attachPopup.showAtLocation(root, Gravity.NO_GRAVITY,
+                bar[0] - rb[0], bar[1] - rb[1] - menuH - Ui.dp(this, 8));
+        menu.animate().alpha(1f).translationY(0f).scaleX(1f).scaleY(1f)
+                .setDuration(340)
+                .setInterpolator(new android.view.animation.OvershootInterpolator(0.9f))
+                .start();
+    }
+
+    private void attachPick(int which) {
+        if (which == 0) toggleEmoji();
+        else if (which == 1) pickAlbum();
+        else if (which == 2) voiceHint();
+        else if (which == 3) pickCard();
+        else pickMedia("*/*", REQ_FILE);
+    }
+
+    /** 相册：图片和视频一起选，跟 iOS 的相册一致 */
+    private void pickAlbum() {
+        Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        i.addCategory(Intent.CATEGORY_OPENABLE);
+        i.setType("*/*");
+        i.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"image/*", "video/*"});
+        try { startActivityForResult(i, REQ_ALBUM); }
+        catch (Exception e) { ToastCompat.show(this, "无法打开相册"); }
+    }
+
+    private void voiceHint() {
+        TextView mic = inputBar == null ? null : (TextView) inputBar.findViewWithTag("micBtn");
+        if (mic != null) {
+            mic.animate().scaleX(1.18f).scaleY(1.18f).setDuration(140)
+                    .withEndAction(() -> mic.animate().scaleX(1f).scaleY(1f).setDuration(160).start())
+                    .start();
         }
-        d.show();
-        box.setAlpha(0f);
-        box.setTranslationY(Ui.dp(this, 30));
-        box.animate().alpha(1f).translationY(0f).setDuration(190)
-                .setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
-        d.setOnDismissListener(x -> { });
+        ToastCompat.show(this, "按住右侧话筒说话，松开发送，上滑取消");
     }
 
     /** 发送名片：整页选择器，群聊和好友分组，带搜索，点一行发到当前会话 */
@@ -2447,6 +2504,11 @@ public class ChatActivity extends Activity {
         if (requestCode == REQ_IMAGE) uploadMedia(uri, "image");
         else if (requestCode == REQ_VIDEO) uploadMedia(uri, "video");
         else if (requestCode == REQ_FILE) uploadFile(uri);
+        else if (requestCode == REQ_ALBUM) {
+            String mime = null;
+            try { mime = getContentResolver().getType(uri); } catch (Exception ignored) {}
+            uploadMedia(uri, mime != null && mime.startsWith("video") ? "video" : "image");
+        }
     }
 
     private void uploadMedia(Uri uri, String type) {

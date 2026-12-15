@@ -15,6 +15,19 @@ public final class Avatars {
     private static final Map<Integer, String> BY_ID = new HashMap<>();
     private static boolean loading = false;
     private static boolean loaded = false;
+    /** 头像表每变一次 +1，聊天页把它塞进渲染签名，头像补齐后自动重画 */
+    private static int version = 0;
+    private static final java.util.List<Runnable> WAITERS = new java.util.ArrayList<>();
+
+    public static int version() { return version; }
+    public static boolean loaded() { return loaded; }
+
+    /** 等 /users 回来一次：就绪了立刻跑，否则排队，加载完统一在主线程回调 */
+    public static void whenReady(Runnable r) {
+        if (loaded) { r.run(); return; }
+        WAITERS.add(r);
+        ensure();
+    }
 
     private Avatars() {}
 
@@ -26,7 +39,10 @@ public final class Avatars {
     }
 
     public static void put(int uid, String avatar) {
-        if (uid > 0 && avatar != null && !avatar.trim().isEmpty()) BY_ID.put(uid, avatar.trim());
+        if (uid > 0 && avatar != null && !avatar.trim().isEmpty()) {
+            String old = BY_ID.put(uid, avatar.trim());
+            if (old == null || !old.equals(avatar.trim())) version++;
+        }
     }
 
     /** 冷启动先把上次落盘的 uid→头像 灌进来，头像立刻有，再后台补 */
@@ -72,7 +88,17 @@ public final class Avatars {
                 }
             }
             loaded = true;
+            version++;
             saveCache();
+            final java.util.List<Runnable> waiters = new java.util.ArrayList<>(WAITERS);
+            WAITERS.clear();
+            if (!waiters.isEmpty()) {
+                new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> {
+                    for (Runnable r : waiters) {
+                        try { r.run(); } catch (Exception ignored) {}
+                    }
+                });
+            }
         });
     }
 }

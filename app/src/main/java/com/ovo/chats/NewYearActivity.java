@@ -69,7 +69,7 @@ public class NewYearActivity extends Activity {
         setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
 
-        FrameLayout root = new FrameLayout(this);
+        root = new FrameLayout(this);
         GradientDrawable bg = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
                 new int[]{0xFF000000, 0xFF15131C, 0xFF000000});
         root.setBackground(bg);
@@ -445,8 +445,8 @@ public class NewYearActivity extends Activity {
             TextView letter = Ui.text(this, name.isEmpty() ? "?" : name.substring(0, 1), 12, Color.WHITE, true);
             letter.setGravity(Gravity.CENTER);
             av.addView(letter, new android.widget.FrameLayout.LayoutParams(-1, -1));
-            String aurl = m.optString("from_avatar", m.optString("avatar", ""));
-            if (aurl.isEmpty()) aurl = Avatars.of(m.optInt("from", 0));
+            String aurl = Avatars.of(m.optInt("from", 0));
+            if (aurl.isEmpty()) aurl = m.optString("from_avatar", m.optString("avatar", ""));
             if (!aurl.isEmpty()) {
                 android.widget.ImageView portrait = new android.widget.ImageView(this);
                 portrait.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
