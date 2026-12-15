@@ -158,7 +158,7 @@ public class ChatPage extends FrameLayout {
             if (isNyGroup(g)) continue;
             if (!matches(name)) continue;
             if (!groupHead) { listBox.addView(section("群聊")); groupHead = true; }
-            listBox.addView(row(name, "群聊 · " + g.optInt("members_count", g.optInt("memberCount", 0)) + " 人", true, g.optInt("id", 0), g.optString("avatar", ""), name));
+            listBox.addView(row(name, "群聊 · " + groupCount(g) + " 人", true, g.optInt("id", 0), g.optString("avatar", ""), name));
             shown++;
         }
         for (JSONObject f : friends) {
@@ -181,6 +181,24 @@ public class ChatPage extends FrameLayout {
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, Ui.dp(getContext(), 220));
             listBox.addView(empty, lp);
         }
+    }
+
+    /** 群人数：服务端给的是 member_count，老代码只认 members_count，于是一律显示 0 人 */
+    private int groupCount(JSONObject g) {
+        int n = g.optInt("member_count", 0);
+        if (n <= 0) n = g.optInt("members_count", 0);
+        if (n <= 0) n = g.optInt("memberCount", 0);
+        if (n <= 0) n = g.optInt("count", 0);
+        if (n <= 0) n = g.optInt("members", 0);
+        if (n <= 0) {
+            JSONArray ms = g.optJSONArray("members");
+            if (ms != null) n = ms.length();
+        }
+        if (n <= 0) {
+            JSONObject cached = GroupCache.get(g.optInt("id", 0));
+            if (cached != null) n = Api.arr(cached, "members").length();
+        }
+        return n;
     }
 
     private View section(String text) {

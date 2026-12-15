@@ -2126,19 +2126,16 @@ public class ChatActivity extends Activity {
         attachPopup.setOutsideTouchable(true);
         attachPopup.setAnimationStyle(0);
 
-        int[] bar = new int[2];
-        inputBar.getLocationOnScreen(bar);
-        int[] rb = new int[2];
-        root.getLocationOnScreen(rb);
-
         menu.setPivotX(0);
         menu.setPivotY(menuH);
         menu.setAlpha(0f);
         menu.setScaleX(0.94f);
         menu.setScaleY(0.94f);
-        menu.setTranslationY(Ui.dp(this, 18));
-        attachPopup.showAtLocation(root, Gravity.NO_GRAVITY,
-                bar[0] - rb[0], bar[1] - rb[1] - menuH - Ui.dp(this, 8));
+        menu.setTranslationY(Ui.dp(this, 14));
+        /* 用 showAsDropDown 贴着输入栏算位置：底边落在输入栏上方 6dp，不再按屏幕坐标换算，
+           之前减了根容器的位置，窗口坐标系和屏幕坐标系差一个状态栏，菜单就飘到半空了 */
+        int barH = inputBar.getHeight() > 0 ? inputBar.getHeight() : Ui.dp(this, 48);
+        attachPopup.showAsDropDown(inputBar, 0, -(menuH + barH + Ui.dp(this, 6)));
         menu.animate().alpha(1f).translationY(0f).scaleX(1f).scaleY(1f)
                 .setDuration(340)
                 .setInterpolator(new android.view.animation.OvershootInterpolator(0.9f))
