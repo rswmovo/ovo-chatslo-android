@@ -63,7 +63,8 @@ public class GroupQrActivity extends Activity {
         tlp.topMargin = Ui.dp(this, 20);
         root.addView(tip, tlp);
 
-        linkLabel = Ui.text(this, link, 11, Ui.MUTED, false);
+        /* 不要把 join_link 原文放出来，里面有服务器地址，只显示群号 */
+        linkLabel = Ui.text(this, gid > 0 ? ("群号 " + gid) : "", 11, Ui.MUTED, false);
         linkLabel.setGravity(Gravity.CENTER);
         linkLabel.setPadding(Ui.dp(this, 28), Ui.dp(this, 8), Ui.dp(this, 28), 0);
         root.addView(linkLabel, new LinearLayout.LayoutParams(-1, -2));
@@ -80,10 +81,7 @@ public class GroupQrActivity extends Activity {
                 if (json == null) return;
                 org.json.JSONObject group = json.optJSONObject("group");
                 String l = group == null ? "" : group.optString("join_link", "");
-                if (!l.isEmpty()) {
-                    linkLabel.setText(l);
-                    draw(l);
-                }
+                if (!l.isEmpty()) draw(l);
             });
         } else {
             draw(link);

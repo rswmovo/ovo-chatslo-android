@@ -230,12 +230,16 @@ public class GroupInfoActivity extends Activity {
                 LinearLayout.LayoutParams blp = Ui.lp(-2, -2);
                 blp.topMargin = Ui.dp(this, 3);
                 cell.addView(badge, blp);
-            } else if ("owner".equals(role)) {
-                TextView badge = Ui.pill(this, "群主", Ui.GREEN, Color.WHITE);
-                badge.setTextSize(8.5f);
-                LinearLayout.LayoutParams blp = Ui.lp(-2, -2);
-                blp.topMargin = Ui.dp(this, 3);
-                cell.addView(badge, blp);
+            }
+            {
+                String rolePill = "owner".equals(role) ? "群主" : ("admin".equals(role) ? "管理员" : "");
+                if (!rolePill.isEmpty()) {
+                    TextView badge = Ui.pill(this, rolePill, "owner".equals(role) ? Ui.GREEN : 0xFF7A8AA8, Color.WHITE);
+                    badge.setTextSize(8.5f);
+                    LinearLayout.LayoutParams blp = Ui.lp(-2, -2);
+                    blp.topMargin = Ui.dp(this, 3);
+                    cell.addView(badge, blp);
+                }
             }
             TextView label = Ui.text(this, mname, 10.5f, Ui.MUTED, false);
             label.setSingleLine(true);

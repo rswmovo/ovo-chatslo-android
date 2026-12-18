@@ -245,8 +245,8 @@ public class GroupManageActivity extends Activity {
         info.addView(Ui.text(this, name, 15, Ui.INK, true));
         StringBuilder tags = new StringBuilder();
         if (uid == Config.WEBMASTER) tags.append("站长");
-        else if (targetOwner || (isMe && isOwner())) tags.append("群主");
-        else if (targetAdmin) tags.append("管理员");
+        if (targetOwner || (isMe && isOwner())) { if (tags.length() > 0) tags.append(" · "); tags.append("群主"); }
+        else if (targetAdmin) { if (tags.length() > 0) tags.append(" · "); tags.append("管理员"); }
         if (kicked) { if (tags.length() > 0) tags.append(" · "); tags.append("已移除"); }
         else if (muted) { if (tags.length() > 0) tags.append(" · "); tags.append("已禁言"); }
         if (isMe) { if (tags.length() > 0) tags.append(" · "); tags.append("我"); }

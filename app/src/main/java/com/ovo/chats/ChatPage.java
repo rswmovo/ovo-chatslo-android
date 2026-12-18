@@ -26,7 +26,14 @@ public class ChatPage extends FrameLayout {
     private final List<JSONObject> friends = new ArrayList<>();
     private final List<JSONObject> groups = new ArrayList<>();
     private LinearLayout listBox;
+    private TextView titleView;
+    private boolean loadedOnce = false;
     private String query = "";
+
+    private final android.os.Handler titleHandler = new android.os.Handler(android.os.Looper.getMainLooper());
+    private final Runnable titleTask = new Runnable() {
+        @Override public void run() { refreshTitle(); titleHandler.postDelayed(this, 2000); }
+    };
 
     public ChatPage(Context c) {
         super(c);
@@ -45,35 +52,25 @@ public class ChatPage extends FrameLayout {
         head.setPadding(Ui.dp(c, 20), Ui.dp(c, 10), Ui.dp(c, 20), Ui.dp(c, 6));
         col.addView(head, new LinearLayout.LayoutParams(-1, -2));
 
-        TextView title = Ui.title(c, "聊天", 24);
-        head.addView(title, new LinearLayout.LayoutParams(0, -2, 1f));
+        /* 左边留出和右边加号一样宽的空位，标题才是真正居中 */
+        View headGap = new View(c);
+        head.addView(headGap, new LinearLayout.LayoutParams(Ui.dp(c, 36), Ui.dp(c, 36)));
+
+        titleView = Ui.title(c, "加载中", 24);
+        titleView.setGravity(Gravity.CENTER);
+        head.addView(titleView, new LinearLayout.LayoutParams(0, -2, 1f));
 
         TextView add = MIcon.make(c, "plus", 24, Ui.GREEN);
         add.setGravity(Gravity.CENTER);
         add.setBackground(Ui.ripple(Ui.SOFT, Ui.dp(c, 18)));
         head.addView(add, new LinearLayout.LayoutParams(Ui.dp(c, 36), Ui.dp(c, 36)));
         add.setOnClickListener(v -> new AlertDialog.Builder(c)
-                .setItems(new String[]{"搜索联系人", "搜索聊天记录", "创建群聊", "加好友"}, (d, w) -> {
+                .setItems(new String[]{"搜索好友", "搜索聊天记录", "创建群聊", "加好友"}, (d, w) -> {
                     if (w == 0) c.startActivity(new Intent(c, SearchActivity.class));
                     else if (w == 1) c.startActivity(new Intent(c, MsgSearchActivity.class));
                     else if (w == 2) c.startActivity(new Intent(c, GroupCreateActivity.class));
                     else c.startActivity(new Intent(c, AddFriendActivity.class));
                 }).show());
-
-        EditText search = Ui.field(c, "搜索联系人");
-        search.setBackground(Ui.shape(Ui.SOFT, Ui.dp(c, 16)));
-        search.setTextSize(13);
-        LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(-1, Ui.dp(c, 40));
-        slp.leftMargin = Ui.dp(c, 20);
-        slp.rightMargin = Ui.dp(c, 20);
-        slp.topMargin = Ui.dp(c, 4);
-        slp.bottomMargin = Ui.dp(c, 8);
-        col.addView(search, slp);
-        search.addTextChangedListener(new TextWatcher() {
-            public void beforeTextChanged(CharSequence s, int a, int b, int d) {}
-            public void onTextChanged(CharSequence s, int a, int b, int d) { query = s.toString().trim(); render(); }
-            public void afterTextChanged(Editable s) {}
-        });
 
         ScrollView scroll = new ScrollView(c);
         scroll.setClipToPadding(false);
@@ -87,7 +84,37 @@ public class ChatPage extends FrameLayout {
         load();
     }
 
+    @Override protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        titleHandler.removeCallbacks(titleTask);
+        titleHandler.post(titleTask);
+    }
+
+    @Override protected void onDetachedFromWindow() {
+        titleHandler.removeCallbacks(titleTask);
+        super.onDetachedFromWindow();
+    }
+
+    /** 标题：拉取中 → 应用名，有未读就带上括号数量 */
+    private void refreshTitle() {
+        if (titleView == null || !loadedOnce) return;
+        int unread = 0;
+        for (java.util.Map.Entry<String, ?> e : App.prefs().getAll().entrySet()) {
+            if (e.getKey().startsWith("unread_") && Boolean.TRUE.equals(e.getValue())) unread++;
+        }
+        String app;
+        try { app = getContext().getResources().getString(R.string.app_name); }
+        catch (Exception e) { app = "ovo-chatslo"; }
+        titleView.setText(unread > 0 ? app + "(" + unread + ")" : app);
+    }
+
+    private void markLoaded() {
+        loadedOnce = true;
+        refreshTitle();
+    }
+
     private void load() {
+        if (!loadedOnce && titleView != null) titleView.setText("拉取中");
         /* 先进缓存：上次的好友和群立刻铺上，不用等网络 */
         if (fillFromCache("friends", friends) | fillFromCache("groups", groups)) render();
 
@@ -96,6 +123,7 @@ public class ChatPage extends FrameLayout {
             JSONArray arr = json.optJSONArray("friends");
             if (arr == null) arr = json.optJSONArray("users");
             if (arr == null) return;
+            markLoaded();
             String raw = arr.toString();
             java.util.List<JSONObject> next = new java.util.ArrayList<>();
             java.util.Set<Integer> seen = new java.util.HashSet<>();
@@ -117,6 +145,7 @@ public class ChatPage extends FrameLayout {
             JSONArray arr = json.optJSONArray("groups");
             if (arr == null) return;
             String raw = arr.toString();
+            markLoaded();
             java.util.List<JSONObject> next = new java.util.ArrayList<>();
             for (int i = 0; i < arr.length(); i++) {
                 JSONObject o = arr.optJSONObject(i);

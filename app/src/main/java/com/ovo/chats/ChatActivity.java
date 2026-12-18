@@ -930,12 +930,20 @@ public class ChatActivity extends Activity {
                 TextView who = Ui.text(this, m.optString("from_name", mine ? App.myName() : titleName), 10, Ui.MUTED, false);
                 nameRow.addView(who);
                 if (ownerSender || adminSender || webmaster) {
-                    TextView badge = Ui.text(this, webmaster ? "站长" : (ownerSender ? "群主" : "管理员"), 9, Color.WHITE, true);
-                    badge.setBackground(Ui.shape(webmaster ? Config.WEBMASTER_COLOR : (ownerSender ? Ui.GREEN : 0xFF7A8AA8), Ui.dp(this, 999)));
-                    badge.setPadding(Ui.dp(this, 5), Ui.dp(this, 1), Ui.dp(this, 5), Ui.dp(this, 1));
-                    LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-                    blp.leftMargin = Ui.dp(this, 4);
-                    nameRow.addView(badge, blp);
+                    /* 站长和群主/管理员可以同时挂，两个标签并排 */
+                    java.util.List<String> labels = new java.util.ArrayList<>();
+                    java.util.List<Integer> colors = new java.util.ArrayList<>();
+                    if (webmaster) { labels.add("站长"); colors.add(Config.WEBMASTER_COLOR); }
+                    if (ownerSender) { labels.add("群主"); colors.add(Ui.GREEN); }
+                    else if (adminSender) { labels.add("管理员"); colors.add(0xFF7A8AA8); }
+                    for (int bi = 0; bi < labels.size(); bi++) {
+                        TextView badge = Ui.text(this, labels.get(bi), 9, Color.WHITE, true);
+                        badge.setBackground(Ui.shape(colors.get(bi), Ui.dp(this, 999)));
+                        badge.setPadding(Ui.dp(this, 5), Ui.dp(this, 1), Ui.dp(this, 5), Ui.dp(this, 1));
+                        LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                        blp.leftMargin = Ui.dp(this, 4);
+                        nameRow.addView(badge, blp);
+                    }
                 }
                 LinearLayout.LayoutParams nlp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
                 nlp.bottomMargin = Ui.dp(this, 2);
@@ -3275,8 +3283,8 @@ public class ChatActivity extends Activity {
         nameRow.setGravity(Gravity.CENTER_VERTICAL);
         nameRow.addView(Ui.text(this, name, 14.5f, Ui.INK, false));
         String role = u.optString("role", "member");
-        String badge = uid == Config.WEBMASTER ? "站长"
-                : ("owner".equals(role) ? "群主" : ("admin".equals(role) ? "管理员" : ""));
+        String roleText = "owner".equals(role) ? "群主" : ("admin".equals(role) ? "管理员" : "");
+        String badge = uid == Config.WEBMASTER ? (roleText.isEmpty() ? "站长" : "站长 · " + roleText) : roleText;
         if (!badge.isEmpty()) {
             TextView tag = Ui.text(this, badge, 9, Ui.GREEN, true);
             tag.setPadding(Ui.dp(this, 5), Ui.dp(this, 1.5f), Ui.dp(this, 5), Ui.dp(this, 1.5f));
