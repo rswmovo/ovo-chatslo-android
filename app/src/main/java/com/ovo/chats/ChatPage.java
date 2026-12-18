@@ -56,7 +56,7 @@ public class ChatPage extends FrameLayout {
         View headGap = new View(c);
         head.addView(headGap, new LinearLayout.LayoutParams(Ui.dp(c, 36), Ui.dp(c, 36)));
 
-        titleView = Ui.title(c, "加载中", 24);
+        titleView = Ui.title(c, "加载中", 20);
         titleView.setGravity(Gravity.CENTER);
         head.addView(titleView, new LinearLayout.LayoutParams(0, -2, 1f));
 
