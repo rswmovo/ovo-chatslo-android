@@ -39,6 +39,9 @@ public class AboutActivity extends PageBase {
         body.addView(verWrap, vlp);
         verWrap.addView(ver);
 
+        body.addView(sectionLabel("社区"));
+        body.addView(card(row("开放平台", "分享码入口 · 用内置浏览器打开", () -> startActivity(new Intent(this, OpenPlatformActivity.class)))));
+
         body.addView(sectionLabel("说明"));
         body.addView(card(row("用户守则", "社区规范", () -> startActivity(new Intent(this, LegalActivity.class)))));
         body.addView(card(row("隐私政策", "我们如何处理你的数据", () -> startActivity(new Intent(this, LegalActivity.class)))));
