@@ -30,7 +30,8 @@ public class NewYearActivity extends Activity {
     private final Set<Integer> shown = new HashSet<>();
     private FrameLayout stage;
     private FrameLayout root;
-    private TextView dayLabel, hourLabel, minLabel, secLabel, watchLabel, sendBtn;
+    private FlipDigit dayLabel, hourLabel, minLabel, secLabel;
+    private TextView watchLabel, sendBtn;
     private TextView syncLabel, syncDots;
     private LinearLayout numsRow;
     private TextView hintLabel;
@@ -182,16 +183,13 @@ public class NewYearActivity extends Activity {
         handler.removeCallbacks(dotRunner);
     }
 
-    private TextView digit() {
-        TextView t = Ui.text(this, "--", 34, 0xFF000000, true);
-        t.setGravity(Gravity.CENTER);
-        return t;
+    private FlipDigit digit() {
+        return new FlipDigit(this);
     }
 
-    private View boxed(TextView num, String cap) {
+    private View boxed(FlipDigit num, String cap) {
         LinearLayout box = Ui.column(this);
         box.setGravity(Gravity.CENTER);
-        box.setBackground(Ui.shape(0xFFFFFFFF, Ui.dp(this, 14)));
         box.addView(num, Ui.lp(Ui.dp(this, 74), Ui.dp(this, 58)));
         TextView c = Ui.text(this, cap, 11, 0x80FFFFFF, false);
         c.setGravity(Gravity.CENTER);

@@ -577,6 +577,15 @@ public class ChatActivity extends Activity {
 
     @Override protected void onDestroy() {
         alive = false;
+        /* 退出会话时把语音播放器收干净，否则后台回调打到已销毁的界面上会崩 */
+        if (voicePlayer != null) {
+            try { voicePlayer.stop(); } catch (Exception ignored) {}
+            try { voicePlayer.release(); } catch (Exception ignored) {}
+            voicePlayer = null;
+        }
+        playingVoiceId = "";
+        voicePlaying = null;
+        playingWave = null;
         super.onDestroy();
     }
 
@@ -615,6 +624,9 @@ public class ChatActivity extends Activity {
                 } else if (type.equals("recall")) {
                     String rid = e.optString("id", e.optString("message_id", e.optString("mid", "")));
                     if (!rid.isEmpty()) {
+                        /* 撤回即刻生效：正在播的这条语音要停掉，缓存文件也删掉 */
+                        stopVoiceOfMessage(rid);
+                        dropVoiceCache(rid);
                         JSONObject patch = new JSONObject();
                         try { patch.put("recalled", true); } catch (Exception ignored) {}
                         MessageStore.update(peer, gid, rid, patch);
@@ -668,6 +680,8 @@ public class ChatActivity extends Activity {
                                 || copy.optInt("recalled", 0) == 1
                                 || "recalled".equals(copy.optString("type", ""));
                         if (incomingRecalled && alreadyStored(copy.optString("id", ""))) {
+                            stopVoiceOfMessage(copy.optString("id", ""));
+                            dropVoiceCache(copy.optString("id", ""));
                             JSONObject patch = new JSONObject();
                             try { patch.put("recalled", true); } catch (Exception ignored) {}
                             MessageStore.update(peer, gid, copy.optString("id", ""), patch);
@@ -731,6 +745,8 @@ public class ChatActivity extends Activity {
                 if (byId.containsKey(id)) {
                     JSONObject localMsg = byId.get(id);
                     if (remoteRecalled && localMsg != null && !localMsg.optBoolean("recalled", false)) {
+                        stopVoiceOfMessage(id);
+                        dropVoiceCache(id);
                         JSONObject patch = new JSONObject();
                         try { patch.put("recalled", true); } catch (Exception ignored) {}
                         MessageStore.update(peer, gid, id, patch);
@@ -739,6 +755,8 @@ public class ChatActivity extends Activity {
                     continue;
                 }
                 if (remoteRecalled) {
+                    stopVoiceOfMessage(id);
+                    dropVoiceCache(id);
                     try { m.put("recalled", true); m.put("type", "text"); } catch (Exception ignored) {}
                 }
                 try {
@@ -2207,6 +2225,9 @@ public class ChatActivity extends Activity {
     }
 
     private void recallMessage(JSONObject m) {
+        /* 自己撤回：先停播、清缓存，再换成"内容已撤回" */
+        stopVoiceOfMessage(m.optString("id", ""));
+        dropVoiceCache(m.optString("id", ""));
         JSONObject patch = new JSONObject();
         try { patch.put("recalled", true); patch.put("type", "text"); } catch (Exception ignored) {}
         MessageStore.update(peer, gid, m.optString("id"), patch);
@@ -2413,16 +2434,31 @@ public class ChatActivity extends Activity {
 
     private void markRead() {
         JSONArray list = MessageStore.load(peer, gid);
+        java.util.ArrayList<String> fresh = new java.util.ArrayList<>();
         for (int i = 0; i < list.length(); i++) {
             JSONObject m = list.optJSONObject(i);
-            if (m != null && !isMine(m) && !m.optBoolean("read", false)) {
-                try { m.put("read", true); } catch (Exception ignored) {}
-            }
+            if (m == null || isMine(m)) continue;
+            if (m.optBoolean("recalled", false)) continue;
+            if (m.optBoolean("read", false)) continue;
+            String id = m.optString("id", "");
+            if (!id.isEmpty() && !id.startsWith("local_")) fresh.add(id);
+            try { m.put("read", true); } catch (Exception ignored) {}
         }
         MessageStore.save(peer, gid, list);
-        if (!App.guest) {
+        if (App.guest || fresh.isEmpty()) return;
+        /* 服务端 /read 只认 ids：必须把这些消息 id 报上去，
+           服务端才知道"我读了谁的消息"，进而给发送方推 read 事件。
+           以前只传 gid/peer，不带 ids，所以对方永远收不到已读。 */
+        final int chunk = 50;
+        for (int from = 0; from < fresh.size(); from += chunk) {
+            JSONArray ids = new JSONArray();
+            int to = Math.min(fresh.size(), from + chunk);
+            for (int k = from; k < to; k++) ids.put(fresh.get(k));
             JSONObject body = new JSONObject();
-            try { if (gid > 0) body.put("gid", gid); else body.put("peer", peer); } catch (Exception ignored) {}
+            try {
+                body.put("ids", ids);
+                if (gid > 0) body.put("gid", gid); else body.put("peer", peer);
+            } catch (Exception ignored) {}
             Api.post("/read", body, (j, e) -> {});
         }
     }
@@ -3055,6 +3091,43 @@ public class ChatActivity extends Activity {
     private android.media.MediaPlayer voicePlayer;
     private TextView voicePlaying;
     private VoiceWaveView playingWave;
+    private String playingVoiceId = "";
+
+    /** 撤回/被撤回的那条语音如果正在播，立刻停掉，不留声音 */
+    private void stopVoiceOfMessage(String mid) {
+        if (mid == null || mid.isEmpty() || !mid.equals(playingVoiceId)) return;
+        if (voicePlayer != null) {
+            try { voicePlayer.stop(); } catch (Exception ignored) {}
+            try { voicePlayer.release(); } catch (Exception ignored) {}
+            voicePlayer = null;
+        }
+        if (voicePlaying != null) voicePlaying.setText("▶");
+        voicePlaying = null;
+        if (playingWave != null) { playingWave.setPlaying(false); playingWave = null; }
+        playingVoiceId = "";
+    }
+
+    /** 撤回后把本地缓存的语音文件删掉，避免从缓存里还能听 */
+    private void dropVoiceCache(String mid) {
+        JSONArray all = MessageStore.load(peer, gid);
+        for (int i = 0; i < all.length(); i++) {
+            JSONObject one = all.optJSONObject(i);
+            if (one == null || !mid.equals(one.optString("id", ""))) continue;
+            String local = one.optString("local", "");
+            if (local.isEmpty()) {
+                JSONObject a = one.optJSONObject("audio");
+                if (a != null) local = a.optString("local_path", "");
+            }
+            if (!local.isEmpty()) {
+                try { new File(local).delete(); } catch (Exception ignored) {}
+            }
+            try { one.put("local", ""); } catch (Exception ignored) {}
+            JSONObject a = one.optJSONObject("audio");
+            if (a != null) { try { a.put("local_path", ""); } catch (Exception ignored) {} }
+            MessageStore.update(peer, gid, mid, one);
+            return;
+        }
+    }
 
     private float voiceRate() {
         return getSharedPreferences("ovo_voice", MODE_PRIVATE).getFloat("rate", 1f);
@@ -3092,37 +3165,66 @@ public class ChatActivity extends Activity {
         if (voicePlayer != null) {
             try { voicePlayer.stop(); voicePlayer.release(); } catch (Exception ignored) {}
             voicePlayer = null;
+            playingVoiceId = "";
             if (voicePlaying != null) voicePlaying.setText("▶");
             if (voicePlaying == icon) { voicePlaying = null; return false; }
+            voicePlaying = null;
         }
         try {
             voicePlayer = new android.media.MediaPlayer();
             java.util.Map<String, String> headers = VideoCache.headers();
+            if (headers == null) headers = new java.util.HashMap<>();
             if (!local.isEmpty() && new File(local).exists()) {
                 voicePlayer.setDataSource(local);
             } else if (!url.isEmpty()) {
-                voicePlayer.setDataSource(this, android.net.Uri.parse(Config.mediaUrl(url)), headers);
+                String playUrl = Config.mediaUrl(url);
+                if (playUrl == null || !(playUrl.startsWith("http://") || playUrl.startsWith("https://"))) {
+                    ToastCompat.show(this, "语音地址无效");
+                    return false;
+                }
+                voicePlayer.setDataSource(this, android.net.Uri.parse(playUrl), headers);
             } else {
                 ToastCompat.show(this, "这条语音没有地址");
                 return false;
             }
-            voicePlayer.prepareAsync();
+            final String mid = m.optString("id", "");
             voicePlaying = icon;
+            playingVoiceId = mid;
             voicePlayer.setOnPreparedListener(mp -> {
-                try { mp.setPlaybackParams(new android.media.PlaybackParams().setSpeed(voiceRate())); } catch (Exception ignored) {}
-                mp.start();
-                icon.setText("❚❚");
+                try {
+                    mp.setPlaybackParams(new android.media.PlaybackParams().setSpeed(voiceRate()));
+                    mp.start();
+                    icon.setText("❚❚");
+                } catch (Exception ignored) {}
             });
             voicePlayer.setOnCompletionListener(mp -> {
                 icon.setText("▶");
-                voicePlaying = null;
+                if (voicePlaying == icon) voicePlaying = null;
+                if (mid.equals(playingVoiceId)) playingVoiceId = "";
                 if (playingWave != null) {
                     playingWave.setPlaying(false);
                     playingWave = null;
                 }
             });
+            /* 解码/网络出错时只提示，不让异常冒到主线程把进程带崩 */
+            voicePlayer.setOnErrorListener((mp, what, extra) -> {
+                ToastCompat.show(this, "这条语音播放不了");
+                icon.setText("▶");
+                if (voicePlaying == icon) voicePlaying = null;
+                if (mid.equals(playingVoiceId)) playingVoiceId = "";
+                try { mp.reset(); } catch (Exception ignored) {}
+                try { mp.release(); } catch (Exception ignored) {}
+                if (voicePlayer == mp) voicePlayer = null;
+                return true;
+            });
+            voicePlayer.prepareAsync();
             return true;
         } catch (Exception e) {
+            playingVoiceId = "";
+            if (voicePlayer != null) {
+                try { voicePlayer.release(); } catch (Exception ignored) {}
+                voicePlayer = null;
+            }
             ToastCompat.show(this, "语音播放失败");
         }
         return false;
