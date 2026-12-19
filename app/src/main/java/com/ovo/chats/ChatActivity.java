@@ -447,6 +447,10 @@ public class ChatActivity extends Activity {
         super.onResume();
         /* 从群资料页改过背景回来，重画一次 */
         applyChatBg();
+        /* 在详情页清过记录的话，这里要跟着变 */
+        if (renderedCount >= 0 && MessageStore.load(peer, gid).length() != renderedCount) {
+            renderMessages();
+        }
         alive = true;
         isResumedFlag = true;
         MessageService.activeConv = gid > 0 ? ("g:" + gid) : ("u:" + peer);
@@ -793,6 +797,8 @@ public class ChatActivity extends Activity {
 
     private String lastRenderSig = "";
 
+    private int renderedCount = -1;
+
     private void renderMessages() {
         JSONArray list0 = MessageStore.load(peer, gid);
         /* 内容没变就别整表重建，打字时被事件刷一下会把输入栏和键盘顶掉 */
@@ -817,6 +823,7 @@ public class ChatActivity extends Activity {
         boolean force = !sig.equals(lastRenderSig);
         if (!force) return;
         lastRenderSig = sig;
+        renderedCount = list0.length();
         boolean keepBottom = stickBottom;
         int keepY = scroll != null ? scroll.getScrollY() : 0;
         messageBox.removeAllViews();
@@ -3400,6 +3407,12 @@ public class ChatActivity extends Activity {
         box.addView(bgItem);
         bgItem.setOnClickListener(v -> { d.dismiss(); chatBgMenu(); });
 
+        TextView clearItem = Ui.text(this, "清除聊天记录", 15, Ui.INK, false);
+        clearItem.setPadding(Ui.dp(this, 20), Ui.dp(this, 14), Ui.dp(this, 20), Ui.dp(this, 14));
+        clearItem.setBackground(Ui.ripple(Ui.SOFT, 0));
+        box.addView(clearItem);
+        clearItem.setOnClickListener(v -> { d.dismiss(); confirmClearThis(); });
+
         TextView block = Ui.text(this, "拉入黑名单", 15, 0xFFD93A3A, false);
         block.setPadding(Ui.dp(this, 20), Ui.dp(this, 14), Ui.dp(this, 20), Ui.dp(this, 14));
         block.setBackground(Ui.ripple(Ui.SOFT, 0));
@@ -3828,6 +3841,25 @@ public class ChatActivity extends Activity {
                     .setNegativeButton("取消", null)
                     .show();
         });
+    }
+
+    /** 单聊：先说明范围，再确认一次 */
+    private void confirmClearThis() {
+        new AlertDialog.Builder(this)
+                .setTitle("清除聊天记录")
+                .setMessage("只清空本机和这个好友的记录，对方那边不受影响，服务器也不删。")
+                .setNegativeButton("取消", null)
+                .setPositiveButton("继续", (d, w) -> new AlertDialog.Builder(this)
+                        .setTitle("再确认一次")
+                        .setMessage("清除后本机看不到历史消息；再进会话会从服务器重新拉一份。")
+                        .setNegativeButton("取消", null)
+                        .setPositiveButton("清除", (d2, w2) -> {
+                            ConversationCleaner.clear(peer, gid);
+                            renderMessages();
+                            ToastCompat.show(this, "聊天记录已清除");
+                        })
+                        .show())
+                .show();
     }
 
     private void clearHistory() {

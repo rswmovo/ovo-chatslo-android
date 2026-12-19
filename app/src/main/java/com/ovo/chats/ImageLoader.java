@@ -18,6 +18,11 @@ import java.util.concurrent.Executors;
 
 public class ImageLoader {
     private static final LruCache<String, Bitmap> CACHE = new LruCache<>(48);
+
+    /** 清完磁盘缓存后调用：内存里的旧位图一并丢掉，避免显示已删文件的残影 */
+    public static void clearMemory() {
+        try { CACHE.evictAll(); } catch (Throwable ignored) {}
+    }
     private static final ExecutorService POOL = Executors.newFixedThreadPool(4);
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
 

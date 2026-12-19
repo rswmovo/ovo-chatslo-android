@@ -1,6 +1,7 @@
 package com.ovo.chats;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.graphics.Color;
 import android.os.Bundle;
 import android.view.Gravity;
@@ -19,6 +20,7 @@ public class ProfileActivity extends Activity {
 
     private int uid;
     private TextView nameLabel, signLabel, pointsLabel, actionBtn;
+    private TextView clearRow;
     private ImageView avatar, coverPhoto;
     private LinearLayout actionBox, pointsCard, momentsBox;
     private TextView momentsCount;
@@ -123,6 +125,18 @@ public class ProfileActivity extends Activity {
         actionBtn.setGravity(Gravity.CENTER);
         actionBox.addView(actionBtn, Ui.lp(Ui.dp(this, 168), Ui.dp(this, 44)));
 
+        /* 清除这个好友的本地聊天记录：两级确认才动手 */
+        clearRow = Ui.text(this, "清除聊天记录", 13, Ui.MUTED, false);
+        clearRow.setGravity(Gravity.CENTER);
+        clearRow.setPadding(Ui.dp(this, 16), Ui.dp(this, 10), Ui.dp(this, 16), Ui.dp(this, 10));
+        clearRow.setBackground(Ui.ripple(Ui.SOFT, Ui.dp(this, 18)));
+        LinearLayout.LayoutParams crlp = new LinearLayout.LayoutParams(-2, -2);
+        crlp.topMargin = Ui.dp(this, 12);
+        clearRow.setLayoutParams(crlp);
+        clearRow.setOnClickListener(v -> askClearHistory());
+        clearRow.setVisibility(View.GONE);
+        actionBox.addView(clearRow);
+
         LinearLayout mhead = Ui.row(this);
         mhead.setGravity(Gravity.CENTER_VERTICAL);
         LinearLayout.LayoutParams mhlp = new LinearLayout.LayoutParams(-1, -2);
@@ -151,6 +165,7 @@ public class ProfileActivity extends Activity {
                 if (u != null && u.optInt("id", 0) == uid) { friend = true; break; }
             }
             if (friend) {
+                clearRow.setVisibility(View.VISIBLE);
                 actionBtn.setText("发消息");
                 actionBtn.setOnClickListener(v -> {
                     android.content.Intent it = new android.content.Intent(this, ChatActivity.class);
@@ -162,6 +177,28 @@ public class ProfileActivity extends Activity {
                 actionBtn.setOnClickListener(v -> addFriend());
             }
         });
+    }
+
+    /** 两级确认：说明影响范围 → 再确认一次才真删 */
+    private void askClearHistory() {
+        new AlertDialog.Builder(this)
+                .setTitle("清除聊天记录")
+                .setMessage("只清空本机和这个好友的聊天记录，对方那边不受影响，服务器也不删。")
+                .setNegativeButton("取消", null)
+                .setPositiveButton("继续", (d, w) -> askClearHistoryAgain())
+                .show();
+    }
+
+    private void askClearHistoryAgain() {
+        new AlertDialog.Builder(this)
+                .setTitle("再确认一次")
+                .setMessage("清除后本机看不到和他的历史消息；再进会话会从服务器重新拉一份。")
+                .setNegativeButton("取消", null)
+                .setPositiveButton("清除", (d, w) -> {
+                    ConversationCleaner.clear(uid, 0);
+                    ToastCompat.show(this, "聊天记录已清除");
+                })
+                .show();
     }
 
     private void load() {

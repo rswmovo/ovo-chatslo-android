@@ -47,10 +47,21 @@ public class StorageActivity extends PageBase {
         LinearLayout.LayoutParams lp = Ui.lp(-1, Ui.dp(this, 48));
         lp.topMargin = Ui.dp(this, 18);
         body.addView(clear, lp);
+        final TextView clearBtn = clear;
         clear.setOnClickListener(v -> {
-            delete(getCacheDir());
-            ToastCompat.show(this, "缓存已清理");
-            refresh();
+            /* 只删我们自己写的媒体缓存：整个 cacheDir 一起删会连 WebView 等目录带走，回来就崩 */
+            clearBtn.setEnabled(false);
+            clearBtn.setText("清理中…");
+            new Thread(() -> {
+                clearMediaCache();
+                ImageLoader.clearMemory();
+                runOnUiThread(() -> {
+                    clearBtn.setText("清理缓存");
+                    clearBtn.setEnabled(true);
+                    ToastCompat.show(this, "缓存已清理");
+                    refresh();
+                });
+            }).start();
         });
 
         TextView foot = Ui.text(this, "清理缓存只删图片、视频、表情的临时文件，聊天文字不会丢。", 11, Ui.MUTED, false);
@@ -89,13 +100,38 @@ public class StorageActivity extends PageBase {
         return String.format("%.2f GB", total / 1024.0 / 1024.0 / 1024.0);
     }
 
+    /** 媒体缓存白名单：只清这些，其他目录（WebView、离线包）一律不碰 */
+    private void clearMediaCache() {
+        File cache = getCacheDir();
+        if (cache == null) return;
+        File img = new File(cache, "img");
+        File voice = new File(cache, "voice");
+        delete(img);
+        delete(voice);
+        File[] kids = cache.listFiles();
+        if (kids == null) return;
+        for (File f : kids) {
+            if (f == null) continue;
+            String name = f.getName();
+            if (name.startsWith("post-") || name.startsWith("avatar_") || name.startsWith("forum_")
+                    || name.equals("file") || name.endsWith(".mp4") || name.endsWith(".jpg")
+                    || name.endsWith(".png") || name.endsWith(".m4a")) {
+                delete(f);
+            }
+        }
+    }
+
     private void delete(File f) {
         if (f == null || !f.exists()) return;
-        if (f.isDirectory()) {
-            File[] kids = f.listFiles();
-            if (kids != null) for (File k : kids) delete(k);
-        } else {
-            f.delete();
+        try {
+            if (f.isDirectory()) {
+                File[] kids = f.listFiles();
+                if (kids != null) for (File k : kids) delete(k);
+            } else {
+                f.delete();
+            }
+        } catch (Throwable ignored) {
+            /* 正在被读写的文件删不掉就跳过，别把清理变成崩溃 */
         }
     }
 

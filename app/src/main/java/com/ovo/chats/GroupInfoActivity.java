@@ -282,6 +282,7 @@ public class GroupInfoActivity extends Activity {
             startActivity(it);
         }));
         ops.addView(opRow("聊天背景", false, v -> ChatBackground.showMenu(this, gid, 0, REQ_CHATBG, null)));
+        ops.addView(opRow("清除聊天记录", true, v -> askClearHistory()));
         ops.addView(opRow("退出群聊", true, v -> quit()));
         if (isOwner()) ops.addView(opRow("解散群聊", true, v -> dismiss()));
         body.addView(ops);
@@ -295,6 +296,28 @@ public class GroupInfoActivity extends Activity {
         } else {
             ToastCompat.show(this, "这张图读不出来，换一张");
         }
+    }
+
+    /** 两级确认：先说明影响范围，再确认一次才真删 */
+    private void askClearHistory() {
+        new AlertDialog.Builder(this)
+                .setTitle("清除聊天记录")
+                .setMessage("只清空本机这个群的记录，其他成员的聊天不受影响，服务器也不删。")
+                .setNegativeButton("取消", null)
+                .setPositiveButton("继续", (d, w) -> askClearHistoryAgain())
+                .show();
+    }
+
+    private void askClearHistoryAgain() {
+        new AlertDialog.Builder(this)
+                .setTitle("再确认一次")
+                .setMessage("清除后本机看不到这个群的历史消息；再进会话会从服务器重新拉一份。")
+                .setNegativeButton("取消", null)
+                .setPositiveButton("清除", (d, w) -> {
+                    ConversationCleaner.clear(0, gid);
+                    ToastCompat.show(this, "本群聊天记录已清除");
+                })
+                .show();
     }
 
     private void showKicked(JSONArray kickedList) {
