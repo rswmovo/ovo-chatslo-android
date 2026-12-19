@@ -3,6 +3,7 @@ package com.ovo.chats;
 import android.content.Context;
 import android.content.Intent;
 import android.graphics.Color;
+import android.graphics.drawable.GradientDrawable;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.FrameLayout;
@@ -11,14 +12,15 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
-import org.json.JSONArray;
 import org.json.JSONObject;
 
-/** 我的页：与 iOS MeViewController 对齐 */
+/** 我的页：渐变个人卡 + 数据三宫格 + 分组菜单 */
 public class MePage extends FrameLayout {
 
     private LinearLayout menuBox;
-    private TextView nameLabel, signLabel, uidLabel, videoStat, vaccStat, checkinBtn;
+    private TextView nameLabel, signLabel, uidLabel, heroTag;
+    private TextView statCoins, statStreak, statTotal;
+    private TextView checkinBtn;
     private CoinBarView coinBar;
     private CircleImageView avatar;
     private boolean checkedIn;
@@ -37,6 +39,7 @@ public class MePage extends FrameLayout {
 
         LinearLayout head = Ui.row(c);
         head.setPadding(Ui.dp(c, 20), Ui.dp(c, 8), Ui.dp(c, 16), Ui.dp(c, 6));
+        head.setGravity(Gravity.CENTER_VERTICAL);
         col.addView(head);
         head.addView(Ui.title(c, "我的", 26), new LinearLayout.LayoutParams(0, -2, 1f));
         if (Kawaii.ON) {
@@ -47,7 +50,6 @@ public class MePage extends FrameLayout {
             ulp.rightMargin = Ui.dp(c, 6);
             head.addView(usagi, ulp);
         }
-
 
         checkinBtn = Ui.text(c, "签到", 12, Ui.GREEN_DARK, true);
         checkinBtn.setGravity(Gravity.CENTER);
@@ -75,7 +77,6 @@ public class MePage extends FrameLayout {
             coinBar.setInfinite(App.coinsInfinite || App.myId() == 1);
             coinBar.setCoins(App.coinsCache);
         };
-        /* 金币条原来拉满整行，太长了，收成定宽居中 */
         LinearLayout.LayoutParams coinLp = new LinearLayout.LayoutParams(Ui.dp(c, 196), Ui.dp(c, 30));
         coinLp.gravity = Gravity.CENTER_HORIZONTAL;
         coinRow.addView(coinBar, coinLp);
@@ -87,51 +88,90 @@ public class MePage extends FrameLayout {
         body.setPadding(Ui.dp(c, 16), Ui.dp(c, 4), Ui.dp(c, 16), Ui.dp(c, 110));
         scroll.addView(body);
 
-        LinearLayout card = Ui.column(c);
-        card.setGravity(Gravity.CENTER_HORIZONTAL);
-        card.setBackground(Ui.shape(Ui.SOFT, Ui.dp(c, 22)));
-        card.setPadding(Ui.dp(c, 16), Ui.dp(c, 20), Ui.dp(c, 16), Ui.dp(c, 18));
-        body.addView(card);
-        card.setOnClickListener(v -> start(ProfileEditActivity.class));
+        /* ── 渐变个人卡 ── */
+        LinearLayout hero = Ui.column(c);
+        hero.setBackground(grad(Ui.GREEN, Ui.GREEN_DARK, Ui.dp(c, 24)));
+        hero.setPadding(Ui.dp(c, 18), Ui.dp(c, 18), Ui.dp(c, 16), Ui.dp(c, 16));
+        body.addView(hero);
+        hero.setOnClickListener(v -> start(ProfileEditActivity.class));
+
+        LinearLayout heroTop = Ui.row(c);
+        heroTop.setGravity(Gravity.CENTER_VERTICAL);
+        hero.addView(heroTop);
 
         avatar = new CircleImageView(c);
-        avatar.setBackground(Ui.shape(0xFFE7DEFF, Ui.dp(c, 36)));
-        card.addView(avatar, new LinearLayout.LayoutParams(Ui.dp(c, 72), Ui.dp(c, 72)));
+        Ui.circle(avatar);
+        avatar.setBackground(Ui.stroke(0x55FFFFFF, Ui.dp(c, 34), 0xFFFFFFFF, Ui.dp(c, 2)));
+        heroTop.addView(avatar, Ui.lp(Ui.dp(c, 68), Ui.dp(c, 68)));
+        if (Kawaii.ON) {
+            avatar.setBackground(Ui.stroke(Kawaii.PINK, Ui.dp(c, 34), 0xFFFFFFFF, Ui.dp(c, 2)));
+        }
 
-        nameLabel = Ui.text(c, App.myName(), 20, Ui.INK, true);
-        nameLabel.setGravity(Gravity.CENTER);
-        LinearLayout.LayoutParams wlp = new LinearLayout.LayoutParams(-1, -2);
-        wlp.topMargin = Ui.dp(c, 12);
-        card.addView(nameLabel, wlp);
-        signLabel = Ui.text(c, "这个人很安静", 12, Ui.MUTED, false);
-        signLabel.setGravity(Gravity.CENTER);
+        LinearLayout heroMid = Ui.column(c);
+        LinearLayout.LayoutParams hmlp = new LinearLayout.LayoutParams(0, -2, 1f);
+        hmlp.leftMargin = Ui.dp(c, 14);
+        heroTop.addView(heroMid, hmlp);
+
+        nameLabel = Ui.text(c, App.myName(), 21, 0xFFFFFFFF, true);
+        nameLabel.setMaxLines(1);
+        nameLabel.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        heroMid.addView(nameLabel);
+
+        signLabel = Ui.text(c, "这个人很安静", 11.5f, 0xCCFFFFFF, false);
+        signLabel.setMaxLines(1);
+        signLabel.setEllipsize(android.text.TextUtils.TruncateAt.END);
         LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(-1, -2);
         slp.topMargin = Ui.dp(c, 4);
-        card.addView(signLabel, slp);
-        uidLabel = Ui.text(c, "UID " + App.myId(), 11.5f, Ui.MUTED, false);
-        uidLabel.setGravity(Gravity.CENTER);
-        LinearLayout.LayoutParams ulp = new LinearLayout.LayoutParams(-1, -2);
-        ulp.topMargin = Ui.dp(c, 4);
-        card.addView(uidLabel, ulp);
+        heroMid.addView(signLabel, slp);
 
-        LinearLayout statCard = Ui.column(c);
-        statCard.setBackground(Ui.shape(Ui.SOFT, Ui.dp(c, 16)));
-        statCard.setPadding(Ui.dp(c, 14), Ui.dp(c, 13), Ui.dp(c, 14), Ui.dp(c, 13));
+        TextView arrow = MIcon.make(c, "next", 20, 0x99FFFFFF);
+        heroTop.addView(arrow, Ui.lp(Ui.dp(c, 24), Ui.dp(c, 24)));
+
+        LinearLayout chips = Ui.row(c);
+        chips.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams chlp = new LinearLayout.LayoutParams(-1, -2);
+        chlp.topMargin = Ui.dp(c, 14);
+        hero.addView(chips, chlp);
+
+        uidLabel = Ui.text(c, "UID " + App.myId(), 10.5f, 0xFFFFFFFF, true);
+        uidLabel.setBackground(Ui.shape(0x33FFFFFF, Ui.dp(c, 999)));
+        uidLabel.setPadding(Ui.dp(c, 10), Ui.dp(c, 3), Ui.dp(c, 10), Ui.dp(c, 3));
+        chips.addView(uidLabel);
+
+        heroTag = Ui.text(c, "站长", 10.5f, 0xFFFFFFFF, true);
+        heroTag.setBackground(Ui.shape(0xFFE0A32E, Ui.dp(c, 999)));
+        heroTag.setPadding(Ui.dp(c, 10), Ui.dp(c, 3), Ui.dp(c, 10), Ui.dp(c, 3));
+        LinearLayout.LayoutParams htlp = new LinearLayout.LayoutParams(-2, -2);
+        htlp.leftMargin = Ui.dp(c, 6);
+        chips.addView(heroTag, htlp);
+        heroTag.setVisibility(App.myId() == 1 ? VISIBLE : GONE);
+
+        /* ── 数据三宫格 ── */
+        LinearLayout statsCard = Ui.column(c);
+        statsCard.setBackground(Ui.shape(Ui.SOFT, Ui.dp(c, 20)));
+        statsCard.setPadding(Ui.dp(c, 6), Ui.dp(c, 14), Ui.dp(c, 6), Ui.dp(c, 14));
         LinearLayout.LayoutParams sclp = new LinearLayout.LayoutParams(-1, -2);
-        sclp.topMargin = Ui.dp(c, 10);
-        body.addView(statCard, sclp);
+        sclp.topMargin = Ui.dp(c, 12);
+        body.addView(statsCard, sclp);
 
-        videoStat = Ui.text(c, "积分 · ——", 14, Ui.INK, true);
-        statCard.addView(videoStat);
-        vaccStat = Ui.text(c, "每日签到可以拿积分", 12, Ui.MUTED, false);
-        LinearLayout.LayoutParams vclp = new LinearLayout.LayoutParams(-1, -2);
-        vclp.topMargin = Ui.dp(c, 3);
-        statCard.addView(vaccStat, vclp);
-        statCard.setOnClickListener(v -> start(CheckinActivity.class));
+        LinearLayout statsRow = Ui.row(c);
+        statsRow.setGravity(Gravity.CENTER_VERTICAL);
+        statsCard.addView(statsRow);
 
+        statCoins = Ui.text(c, "——", 18, Ui.INK, true);
+        statsRow.addView(statCell("积分", statCoins), Ui.lp(0, -2, 1f));
+        statsRow.addView(vline(c), Ui.lp(Ui.dp(c, 1), Ui.dp(c, 26)));
+        statStreak = Ui.text(c, "0", 18, Ui.INK, true);
+        statsRow.addView(statCell("连续签到", statStreak), Ui.lp(0, -2, 1f));
+        statsRow.addView(vline(c), Ui.lp(Ui.dp(c, 1), Ui.dp(c, 26)));
+        statTotal = Ui.text(c, "0", 18, Ui.INK, true);
+        statsRow.addView(statCell("累计签到", statTotal), Ui.lp(0, -2, 1f));
+        statsCard.setOnClickListener(v -> start(CheckinActivity.class));
+
+        /* ── 菜单 ── */
         menuBox = Ui.column(c);
         LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(-1, -2);
-        mlp.topMargin = Ui.dp(c, 10);
+        mlp.topMargin = Ui.dp(c, 14);
         body.addView(menuBox, mlp);
 
         menuBox.addView(cardGroup("账号",
@@ -170,6 +210,30 @@ public class MePage extends FrameLayout {
         loadCheckin();
     }
 
+    private GradientDrawable grad(int from, int to, int radius) {
+        GradientDrawable d = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{from, to});
+        d.setCornerRadius(radius);
+        return d;
+    }
+
+    private LinearLayout statCell(String title, TextView value) {
+        LinearLayout c = Ui.column(getContext());
+        c.setGravity(Gravity.CENTER_HORIZONTAL);
+        value.setGravity(Gravity.CENTER);
+        c.addView(value);
+        TextView t = Ui.text(getContext(), title, 10.5f, Ui.MUTED, false);
+        t.setGravity(Gravity.CENTER);
+        t.setPadding(0, Ui.dp(getContext(), 3), 0, 0);
+        c.addView(t);
+        return c;
+    }
+
+    private View vline(Context c) {
+        View v = new View(c);
+        v.setBackgroundColor(Ui.LINE);
+        return v;
+    }
+
     private void start(Class<?> cls) {
         getContext().startActivity(new Intent(getContext(), cls));
     }
@@ -191,12 +255,12 @@ public class MePage extends FrameLayout {
         iconBox.setGravity(Gravity.CENTER);
         iconBox.setBackground(Ui.shape(0xFFFFFFFF, Ui.dp(c, 10)));
         LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(Ui.dp(c, 30), Ui.dp(c, 30));
-        LinearLayout.LayoutParams mlp0 = new LinearLayout.LayoutParams(Ui.dp(c, 11), Ui.dp(c, 4));
+        LinearLayout.LayoutParams ilp2 = new LinearLayout.LayoutParams(Ui.dp(c, 30), Ui.dp(c, 30));
+        ilp2.rightMargin = Ui.dp(c, 12);
+        r.addView(iconBox, ilp2);
         iconBox.addView(MIcon.make(c, "info.circle", 18, Ui.GREEN_DARK), ilp);
-        r.addView(iconBox);
         LinearLayout mid = Ui.column(c);
         LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(0, -2, 1f);
-        mlp.leftMargin = Ui.dp(c, 11);
         mid.addView(Ui.text(c, "绑定邮箱", 14, Ui.INK, true));
         final TextView sub = Ui.text(c, "未绑定 · 用于找回账号", 11.5f, Ui.MUTED, false);
         mid.addView(sub);
@@ -269,6 +333,8 @@ public class MePage extends FrameLayout {
             nameLabel.setText(user.optString("name", App.myName()));
             String sign = user.optString("signature", "");
             signLabel.setText(sign.isEmpty() ? "这个人很安静" : sign);
+            String uid = user.optString("id", "");
+            if (!uid.isEmpty()) uidLabel.setText("UID " + uid);
             ImageLoader.load(user.optString("avatar", ""), avatar);
         });
     }
@@ -280,7 +346,7 @@ public class MePage extends FrameLayout {
             boolean inf = json.optBoolean("infinite", false) || App.myId() == 1;
             App.setCoins(json.optInt("coins", 0), inf);
             int coins = json.optInt("coins", 0);
-            videoStat.setText(inf ? "积分 · ∞" : ("积分 · " + coins));
+            statCoins.setText(inf ? "∞" : String.valueOf(coins));
         });
     }
 
@@ -292,6 +358,8 @@ public class MePage extends FrameLayout {
             checkedIn = c.optBoolean("today", false);
             checkinBtn.setText(checkedIn ? "已签到" : "签到");
             checkinBtn.setTextColor(checkedIn ? Ui.MUTED : Ui.GREEN_DARK);
+            statStreak.setText(String.valueOf(c.optInt("streak", 0)));
+            statTotal.setText(String.valueOf(c.optInt("total", 0)));
         });
     }
 

@@ -9,17 +9,24 @@ import java.io.InputStream;
 import java.io.RandomAccessFile;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 
 /**
- * 超音速下载：把安装包切成多段并行拉，移动数据下把速度拉到极限。
- * 每段独立重试并从断点续传，全部完成后校验长度与 zip 头。
+ * 超音速下载：
+ * 1. 按文件大小决定分段数（4~12 段），每段一条连接并行拉；
+ * 2. 直连 + 两个 GitHub 加速镜像轮转，失败自动换镜像重试；
+ * 3. 512KB 缓冲，断点续传，完成后校验字节数与 zip 头。
  */
 public final class TurboDownload {
 
-    private static final int SEGMENTS = 6;
-    private static final int BUF = 256 * 1024;
+    private static final int MIN_SEGMENTS = 4;
+    private static final int MAX_SEGMENTS = 12;
+    private static final long SEG_TARGET = 256 * 1024;
+    private static final int BUF = 512 * 1024;
+    private static final int MAX_TRIES = 3;
     private static final String UA = "ovo-chatslo-android/" + Config.VERSION;
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
 
@@ -36,9 +43,10 @@ public final class TurboDownload {
                 target = new File(dir, "ovo-chatslo.apk");
                 if (target.exists()) target.delete();
 
-                long total = probeTotal(url);
+                final List<String> mirrors = mirrorsFor(url);
+                long total = probeTotal(mirrors);
                 if (total <= 0) throw new RuntimeException("服务器不支持分段下载");
-                writeParallel(url, target, total, progress);
+                writeParallel(mirrors, target, total, progress);
                 long got = target.length();
                 if (got != total) throw new RuntimeException("下载不完整 " + got + "/" + total);
                 try (RandomAccessFile raf = new RandomAccessFile(target, "r")) {
@@ -54,37 +62,59 @@ public final class TurboDownload {
         }, "ovo-turbo").start();
     }
 
-    /** 先问一句文件多大、支不支持 Range */
-    private static long probeTotal(String url) {
-        HttpURLConnection c = null;
-        try {
-            c = (HttpURLConnection) new URL(url).openConnection();
-            c.setInstanceFollowRedirects(true);
-            c.setConnectTimeout(15000);
-            c.setReadTimeout(15000);
-            c.setRequestProperty("User-Agent", UA);
-            c.setRequestProperty("Range", "bytes=0-0");
-            int code = c.getResponseCode();
-            if (code != 206) return -1;
-            String cr = c.getHeaderField("Content-Range");
-            if (cr == null) return -1;
-            int slash = cr.lastIndexOf('/');
-            if (slash < 0) return -1;
-            return Long.parseLong(cr.substring(slash + 1).trim());
-        } catch (Exception e) {
-            return -1;
-        } finally {
-            if (c != null) c.disconnect();
+    /** 直连在前，镜像在后；非 GitHub 地址就只用直连 */
+    private static List<String> mirrorsFor(String url) {
+        List<String> list = new ArrayList<>();
+        list.add(url);
+        if (url.contains("github.com") || url.contains("githubusercontent.com")) {
+            list.add("https://ghfast.top/" + url);
+            list.add("https://gh-proxy.com/" + url);
         }
+        return list;
     }
 
-    private static void writeParallel(final String url, File out, final long total,
+    /** 先问一句文件多大、支不支持 Range */
+    private static long probeTotal(List<String> mirrors) {
+        for (String url : mirrors) {
+            HttpURLConnection c = null;
+            try {
+                c = open(url);
+                c.setRequestProperty("Range", "bytes=0-0");
+                int code = c.getResponseCode();
+                if (code != 206) continue;
+                String cr = c.getHeaderField("Content-Range");
+                if (cr == null) continue;
+                int slash = cr.lastIndexOf('/');
+                if (slash < 0) continue;
+                return Long.parseLong(cr.substring(slash + 1).trim());
+            } catch (Exception ignored) {
+            } finally {
+                if (c != null) c.disconnect();
+            }
+        }
+        return -1;
+    }
+
+    private static HttpURLConnection open(String url) throws Exception {
+        HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
+        c.setInstanceFollowRedirects(true);
+        c.setConnectTimeout(12000);
+        c.setReadTimeout(20000);
+        c.setUseCaches(false);
+        c.setRequestProperty("User-Agent", UA);
+        c.setRequestProperty("Accept-Encoding", "identity");
+        c.setRequestProperty("Connection", "keep-alive");
+        return c;
+    }
+
+    private static void writeParallel(List<String> mirrors, File out, final long total,
                                       final Update.Progress progress) throws Exception {
         try (RandomAccessFile stub = new RandomAccessFile(out, "rw")) {
             stub.setLength(total);
         }
 
-        final int segCount = SEGMENTS;
+        int segCount = (int) (total / SEG_TARGET);
+        segCount = Math.max(MIN_SEGMENTS, Math.min(MAX_SEGMENTS, segCount));
         final long each = (total + segCount - 1) / segCount;
         final AtomicLong[] seg = new AtomicLong[segCount];
         for (int i = 0; i < segCount; i++) seg[i] = new AtomicLong(0);
@@ -101,7 +131,9 @@ public final class TurboDownload {
             if (start > end) { pool[i] = null; continue; }
             pool[i] = new Thread(() -> {
                 int attempt = 0;
-                while (attempt < 4 && !failed.get()) {
+                while (attempt < MAX_TRIES && !failed.get()) {
+                    /* 每次尝试换一个镜像，直连优先 */
+                    String url = mirrors.get((idx + attempt) % mirrors.size());
                     attempt++;
                     HttpURLConnection c = null;
                     InputStream in = null;
@@ -109,11 +141,7 @@ public final class TurboDownload {
                     try {
                         long from = start + seg[idx].get();
                         if (from > end) return;
-                        c = (HttpURLConnection) new URL(url).openConnection();
-                        c.setInstanceFollowRedirects(true);
-                        c.setConnectTimeout(15000);
-                        c.setReadTimeout(30000);
-                        c.setRequestProperty("User-Agent", UA);
+                        c = open(url);
                         c.setRequestProperty("Range", "bytes=" + from + "-" + end);
                         if (c.getResponseCode() != 206) throw new RuntimeException("HTTP " + c.getResponseCode());
                         in = c.getInputStream();
@@ -124,13 +152,14 @@ public final class TurboDownload {
                         int n;
                         while ((n = in.read(buf)) > 0) {
                             if (failed.get()) return;
+                            if (pos + n > end + 1) n = (int) (end + 1 - pos);
                             raf.write(buf, 0, n);
                             pos += n;
                             seg[idx].addAndGet(n);
                             if (pos > end) break;
                             if (progress != null) {
                                 long now = System.currentTimeMillis();
-                                if (now - lastPost[0] > 120) {
+                                if (now - lastPost[0] > 100) {
                                     lastPost[0] = now;
                                     long sum = 0;
                                     for (AtomicLong a : seg) sum += a.get();
@@ -140,8 +169,9 @@ public final class TurboDownload {
                             }
                         }
                         if (pos > end) return;
+                        throw new RuntimeException("连接中断");
                     } catch (Exception e) {
-                        if (attempt >= 4) {
+                        if (attempt >= MAX_TRIES) {
                             failed.set(true);
                             failMsg[0] = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
                         }

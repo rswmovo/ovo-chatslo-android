@@ -938,7 +938,7 @@ public class ChatActivity extends Activity {
             long dt = m.optLong("ts", 0) - prev.optLong("ts", 0);
             if (sameFrom && dt >= 0 && dt < 300) showHeader = false;
         }
-        if (ownerSender || webmaster) showHeader = true;
+        /* 同一个人连续发多条只亮第一条，站长/群主也不例外，否则一屏全是标签 */
         boolean showAvatar = showHeader;
 
         LinearLayout row = Ui.row(this);
