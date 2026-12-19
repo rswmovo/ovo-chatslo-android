@@ -78,7 +78,7 @@ public class ChatActivity extends Activity {
         String c = m.optString("content", "");
         return c.isEmpty() ? "[消息]" : c;
     }
-    private static final int REQ_IMAGE = 11, REQ_VIDEO = 12, REQ_FILE = 13, REQ_ALBUM = 14;
+    private static final int REQ_IMAGE = 11, REQ_VIDEO = 12, REQ_FILE = 13, REQ_ALBUM = 14, REQ_CHATBG = 15;
     private Runnable typingRunnable;
 
     private TextView titleView;
@@ -116,6 +116,7 @@ public class ChatActivity extends Activity {
         LinearLayout toolbar = Ui.row(this);
         toolbar.setPadding(Ui.dp(this, 8), 0, Ui.dp(this, 8), 0);
         toolbar.setBackgroundColor(Ui.CREAM);
+        toolbar.setTag(9411);
         FrameLayout back = iconBox(LineIcon.BACK, v -> finishWithAnim());
         toolbar.addView(back, Ui.lp(Ui.dp(this, 40), Ui.dp(this, 44)));
         LinearLayout titles = Ui.column(this);
@@ -123,6 +124,7 @@ public class ChatActivity extends Activity {
         titleView = name;
         name.setSingleLine(true);
         name.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        name.setOnLongClickListener(v -> { chatBgMenu(); return true; });
         titles.addView(name);
         subtitle = Ui.text(this, gid > 0 ? "群聊" : "在线", 10.5f, Ui.MUTED, false);
         titles.addView(subtitle);
@@ -315,6 +317,8 @@ public class ChatActivity extends Activity {
             }, 3000);
         }
 
+        applyChatBg();
+
         if (pendingShare != null && !pendingShare.isEmpty()) {
             final String p = pendingShare;
             pendingShare = null;
@@ -324,6 +328,27 @@ public class ChatActivity extends Activity {
                 uploadMedia(Uri.fromFile(f), "image");
             }, 350);
         }
+    }
+
+    /** 聊天背景：自定义图 + 磨砂。长按标题栏名字打开 */
+    private void applyChatBg() {
+        try {
+            boolean dark = ChatBackground.isDark(this);
+            android.graphics.Bitmap bg = ChatBackground.frosted(this, ChatBackground.keyFor(gid, peer), dark);
+            View top = root.findViewWithTag(9411);
+            View bottom = root.findViewWithTag(9410);
+            if (bg == null) {
+                root.setBackgroundColor(Ui.CREAM);
+                if (top != null) top.setBackgroundColor(Ui.CREAM);
+                if (bottom != null) bottom.setBackgroundColor(0x00000000);
+                return;
+            }
+            ChatBackground.apply(root, top, bottom, bg, dark);
+        } catch (Throwable ignored) {}
+    }
+
+    private void chatBgMenu() {
+        ChatBackground.showMenu(this, gid, peer, REQ_CHATBG, this::applyChatBg);
     }
 
     private FrameLayout iconBox(int mode, View.OnClickListener click) {
@@ -420,6 +445,8 @@ public class ChatActivity extends Activity {
 
     @Override protected void onResume() {
         super.onResume();
+        /* 从群资料页改过背景回来，重画一次 */
+        applyChatBg();
         alive = true;
         isResumedFlag = true;
         MessageService.activeConv = gid > 0 ? ("g:" + gid) : ("u:" + peer);
@@ -2727,6 +2754,16 @@ public class ChatActivity extends Activity {
         }
         if (resultCode != RESULT_OK || data == null || data.getData() == null) return;
         Uri uri = data.getData();
+        if (requestCode == REQ_CHATBG) {
+            String key = ChatBackground.keyFor(gid, peer);
+            if (ChatBackground.save(this, key, uri)) {
+                applyChatBg();
+                ToastCompat.show(this, "磨砂背景已应用");
+            } else {
+                ToastCompat.show(this, "这张图读不出来，换一张");
+            }
+            return;
+        }
         if (requestCode == REQ_IMAGE) uploadMedia(uri, "image");
         else if (requestCode == REQ_VIDEO) uploadMedia(uri, "video");
         else if (requestCode == REQ_FILE) uploadFile(uri);
@@ -3163,6 +3200,12 @@ public class ChatActivity extends Activity {
         remark.setBackground(Ui.ripple(Ui.SOFT, 0));
         box.addView(remark);
         remark.setOnClickListener(v -> { d.dismiss(); askRemark(); });
+
+        TextView bgItem = Ui.text(this, "聊天背景", 15, Ui.INK, false);
+        bgItem.setPadding(Ui.dp(this, 20), Ui.dp(this, 14), Ui.dp(this, 20), Ui.dp(this, 14));
+        bgItem.setBackground(Ui.ripple(Ui.SOFT, 0));
+        box.addView(bgItem);
+        bgItem.setOnClickListener(v -> { d.dismiss(); chatBgMenu(); });
 
         TextView block = Ui.text(this, "拉入黑名单", 15, 0xFFD93A3A, false);
         block.setPadding(Ui.dp(this, 20), Ui.dp(this, 14), Ui.dp(this, 20), Ui.dp(this, 14));

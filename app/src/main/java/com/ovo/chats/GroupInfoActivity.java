@@ -20,6 +20,7 @@ import org.json.JSONObject;
 /** 群资料：微信样式 —— 群头像/群名/群号成员数、群公告、全局禁言、成员网格、群设置 */
 public class GroupInfoActivity extends Activity {
 
+    private static final int REQ_CHATBG = 31;
     private int gid;
     private ScrollView scroll;
     private LinearLayout body;
@@ -280,9 +281,20 @@ public class GroupInfoActivity extends Activity {
             it.putExtra("join_link", group.optString("join_link", ""));
             startActivity(it);
         }));
+        ops.addView(opRow("聊天背景", false, v -> ChatBackground.showMenu(this, gid, 0, REQ_CHATBG, null)));
         ops.addView(opRow("退出群聊", true, v -> quit()));
         if (isOwner()) ops.addView(opRow("解散群聊", true, v -> dismiss()));
         body.addView(ops);
+    }
+
+    @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode != REQ_CHATBG || resultCode != RESULT_OK || data == null || data.getData() == null) return;
+        if (ChatBackground.save(this, ChatBackground.keyFor(gid, 0), data.getData())) {
+            ToastCompat.show(this, "磨砂背景已应用");
+        } else {
+            ToastCompat.show(this, "这张图读不出来，换一张");
+        }
     }
 
     private void showKicked(JSONArray kickedList) {

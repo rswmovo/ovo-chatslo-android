@@ -13,6 +13,19 @@ import android.content.Intent;
 
 /** 设置：主题 / 语言 / 缓存 / 关于 */
 public class SettingsActivity extends Activity {
+    private static final int REQ_BG = 21;
+
+    @Override protected void onActivityResult(int req, int res, Intent data) {
+        super.onActivityResult(req, res, data);
+        if (req != REQ_BG || res != RESULT_OK || data == null || data.getData() == null) return;
+        if (ChatBackground.save(this, "all", data.getData())) {
+            ToastCompat.show(this, "磨砂背景已应用到所有聊天");
+            recreate();
+        } else {
+            ToastCompat.show(this, "这张图读不出来，换一张");
+        }
+    }
+
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         Window w = getWindow();
@@ -37,6 +50,28 @@ public class SettingsActivity extends Activity {
         LinearLayout body = Ui.column(this);
         body.setPadding(Ui.dp(this, 16), 0, Ui.dp(this, 16), Ui.dp(this, 20));
         scroll.addView(body);
+
+        body.addView(row("聊天背景 · 磨砂",
+                ChatBackground.pathFor(this, "all") != null ? "已设置" : "未设置",
+                () -> {
+                    boolean has = ChatBackground.pathFor(this, "all") != null;
+                    String[] items = has ? new String[]{"换一张图", "恢复默认"} : new String[]{"从相册选一张"};
+                    new AlertDialog.Builder(this)
+                            .setTitle("聊天背景 · 磨砂（应用到所有聊天）")
+                            .setItems(items, (d, which) -> {
+                                if (has && which == 1) {
+                                    ChatBackground.clearEverything(this);
+                                    ToastCompat.show(this, "已恢复默认背景");
+                                    recreate();
+                                    return;
+                                }
+                                android.content.Intent i = new android.content.Intent(android.content.Intent.ACTION_GET_CONTENT);
+                                i.setType("image/*");
+                                i.addCategory(android.content.Intent.CATEGORY_OPENABLE);
+                                try { startActivityForResult(i, REQ_BG); }
+                                catch (Exception e) { ToastCompat.show(this, "打不开相册"); }
+                            }).show();
+                }));
 
         int theme = App.prefs().getInt("lg.theme", 0);
         body.addView(row("外观", theme == 0 ? "跟随系统" : (theme == 1 ? "浅色" : "深色"),
