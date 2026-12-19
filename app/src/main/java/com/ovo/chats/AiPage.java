@@ -57,7 +57,7 @@ public class AiPage extends FrameLayout {
 
         LinearLayout bar = Ui.row(c);
         bar.setGravity(Gravity.CENTER_VERTICAL);
-        bar.setPadding(Ui.dp(c, 14), Ui.dp(c, 8), Ui.dp(c, 14), Ui.dp(c, 70));
+        bar.setPadding(Ui.dp(c, 14), Ui.dp(c, 8), Ui.dp(c, 14), Ui.dp(c, 96));
         col.addView(bar);
 
         FrameLayout shell = new FrameLayout(c);

@@ -74,7 +74,7 @@ public class ChatPage extends FrameLayout {
 
         ScrollView scroll = new ScrollView(c);
         scroll.setClipToPadding(false);
-        scroll.setPadding(0, 0, 0, Ui.dp(c, 70));
+        scroll.setPadding(0, 0, 0, Ui.dp(c, 96));
         col.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1f));
 
         listBox = new LinearLayout(c);
