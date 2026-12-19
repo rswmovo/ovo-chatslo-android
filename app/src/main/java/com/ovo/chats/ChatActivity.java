@@ -585,6 +585,14 @@ public class ChatActivity extends Activity {
                         typingRunnable = () -> subtitle.setText(gid > 0 ? "群聊" : "");
                         handler.postDelayed(typingRunnable, 2600);
                     }
+                } else if (type.equals("recall")) {
+                    String rid = e.optString("id", e.optString("message_id", e.optString("mid", "")));
+                    if (!rid.isEmpty()) {
+                        JSONObject patch = new JSONObject();
+                        try { patch.put("recalled", true); } catch (Exception ignored) {}
+                        MessageStore.update(peer, gid, rid, patch);
+                        changed = true;
+                    }
                 } else if (type.equals("read")) {
                     String id = e.optString("id", "");
                     if (!id.isEmpty()) {
@@ -610,6 +618,16 @@ public class ChatActivity extends Activity {
                             if (copy.optString("id", "").isEmpty()) copy.put("id", "s" + System.currentTimeMillis() + i);
                             if (copy.optLong("ts", 0) == 0) copy.put("ts", System.currentTimeMillis() / 1000);
                         } catch (Exception ignored) {}
+                        boolean incomingRecalled = copy.optBoolean("recalled", false)
+                                || copy.optInt("recalled", 0) == 1
+                                || "recalled".equals(copy.optString("type", ""));
+                        if (incomingRecalled && alreadyStored(copy.optString("id", ""))) {
+                            JSONObject patch = new JSONObject();
+                            try { patch.put("recalled", true); } catch (Exception ignored) {}
+                            MessageStore.update(peer, gid, copy.optString("id", ""), patch);
+                            changed = true;
+                            continue;
+                        }
                         if (!alreadyStored(copy.optString("id", ""))) {
                             MessageStore.append(peer, gid, copy);
                             changed = true;
@@ -660,7 +678,23 @@ public class ChatActivity extends Activity {
                 JSONObject m = remote.optJSONObject(i);
                 if (m == null) continue;
                 String id = m.optString("id");
-                if (id.isEmpty() || byId.containsKey(id)) continue;
+                if (id.isEmpty()) continue;
+                boolean remoteRecalled = m.optBoolean("recalled", false)
+                        || m.optInt("recalled", 0) == 1
+                        || "recalled".equals(m.optString("type", ""));
+                if (byId.containsKey(id)) {
+                    JSONObject localMsg = byId.get(id);
+                    if (remoteRecalled && localMsg != null && !localMsg.optBoolean("recalled", false)) {
+                        JSONObject patch = new JSONObject();
+                        try { patch.put("recalled", true); } catch (Exception ignored) {}
+                        MessageStore.update(peer, gid, id, patch);
+                        try { localMsg.put("recalled", true); } catch (Exception ignored) {}
+                    }
+                    continue;
+                }
+                if (remoteRecalled) {
+                    try { m.put("recalled", true); m.put("type", "text"); } catch (Exception ignored) {}
+                }
                 try {
                     m.put("mine", m.optInt("from", 0) == App.myId());
                     String av = m.optString("from_avatar", "");
@@ -980,7 +1014,18 @@ public class ChatActivity extends Activity {
             bubble.addView(q, qlp);
         }
 
-        if (type.equals("image")) {
+        if (m.optBoolean("recalled", false)) {
+            /* 撤回的消息保留气泡，只把内容换成提示，整块压淡 */
+            bubble.removeAllViews();
+            bubble.setPadding(Ui.dp(this, 13), Ui.dp(this, 9), Ui.dp(this, 13), Ui.dp(this, 9));
+            bubble.setBackground(Ui.shape(mine ? Ui.BUBBLE_ME : Ui.BUBBLE_OTHER, Ui.dp(this, 22)));
+            TextView revoked = Ui.text(this, "内容已撤回", 13.5f,
+                    mine ? 0xCCFFFFFF : Ui.MUTED, false);
+            revoked.setTypeface(revoked.getTypeface(), android.graphics.Typeface.ITALIC);
+            bubble.addView(revoked, new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            bubble.setAlpha(0.55f);
+        } else if (type.equals("image")) {
             ImageView img = new ImageView(this);
             img.setScaleType(ImageView.ScaleType.CENTER_CROP);
             img.setClipToOutline(true);
@@ -1226,8 +1271,9 @@ public class ChatActivity extends Activity {
             final String mid = idRaw.isEmpty() ? ("h" + fullText.hashCode()) : idRaw;
             /* 译过且当前看译文时，气泡里直接放译文 */
             String cachedTr = Translator.cached(mid);
+            boolean busyTr = Translator.isTranslating(mid);
             boolean translated = cachedTr != null && !Translator.showingOrg(mid);
-            final String shownFull = translated ? cachedTr : fullText;
+            final String shownFull = busyTr ? "" : (translated ? cachedTr : fullText);
             /* 超过 100 字自动收起，点“展开”看全文；几千字的消息直接排版会把界面卡死 */
             boolean longText = shownFull.length() > 100;
             boolean expanded = longText && expandedIds.contains(mid);
@@ -1259,7 +1305,22 @@ public class ChatActivity extends Activity {
                 }
             } catch (Exception ignored) {}
             bubble.addView(body, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-            if (longText) {
+            if (busyTr) {
+                /* 翻译期间气泡里转圈，译完再换成文字 */
+                body.setVisibility(View.GONE);
+                LinearLayout loadRow = Ui.row(this);
+                loadRow.setGravity(Gravity.CENTER_VERTICAL);
+                android.widget.ProgressBar spin = new android.widget.ProgressBar(this);
+                spin.setIndeterminate(true);
+                spin.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(mine ? Color.WHITE : Ui.GREEN));
+                loadRow.addView(spin, Ui.lp(Ui.dp(this, 18), Ui.dp(this, 18)));
+                TextView hint = Ui.text(this, "翻译中", 12.5f, mine ? 0xCCFFFFFF : Ui.MUTED, false);
+                LinearLayout.LayoutParams hlp2 = Ui.lp(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                hlp2.leftMargin = Ui.dp(this, 8);
+                loadRow.addView(hint, hlp2);
+                bubble.addView(loadRow, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            }
+            if (longText && !busyTr) {
                 TextView more = Ui.text(this, expanded ? "收起" : "展开", 11.5f, mine ? Ui.BUBBLE_INK_ME : Ui.GREEN_DARK, true);
                 more.setPadding(0, Ui.dp(this, 6), 0, 0);
                 more.setOnClickListener(v -> {
@@ -1278,7 +1339,8 @@ public class ChatActivity extends Activity {
                 && !type.equals("card") && !type.equals("poll") && !type.equals("audio")) {
             String idForTr = m.optString("id", "");
             String trKey = idForTr.isEmpty() ? ("h" + m.optString("content", "").hashCode()) : idForTr;
-            if (Translator.cached(trKey) != null && !Translator.showingOrg(trKey)) {
+            if (!m.optBoolean("recalled", false) && Translator.cached(trKey) != null
+                    && !Translator.showingOrg(trKey)) {
                 TextView mark = Ui.text(this, "已翻译", 9.5f, mine ? 0xCCFFFFFF : Ui.MUTED, false);
                 mark.setPadding(0, Ui.dp(this, 3), 0, 0);
                 mark.setOnClickListener(v -> { Translator.setShowOrg(trKey, true); renderMessages(); });
@@ -1757,6 +1819,17 @@ public class ChatActivity extends Activity {
         java.util.List<String> labels = new java.util.ArrayList<>();
         java.util.List<Runnable> actions = new java.util.ArrayList<>();
 
+        if (m.optBoolean("recalled", false)) {
+            labels.add("删除本条"); actions.add(() -> new AlertDialog.Builder(this)
+                    .setTitle("删除这条消息")
+                    .setMessage("只从本机删除。")
+                    .setNegativeButton("取消", null)
+                    .setPositiveButton("删除", (dl, w2) -> {
+                        MessageStore.remove(peer, gid, m.optString("id"));
+                        renderMessages();
+                    })
+                    .show());
+        } else {
         labels.add("引用"); actions.add(() -> setQuote(m));
         labels.add("复制"); actions.add(() -> {
             android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
@@ -1776,9 +1849,12 @@ public class ChatActivity extends Activity {
             if (Translator.cached(trKey) == null) {
                 labels.add("翻译成中文");
                 actions.add(() -> {
-                    ToastCompat.show(this, "翻译中…");
+                    Translator.setTranslating(trKey, true);
+                    renderMessages();
                     Translator.translate(trContent, r -> {
+                        Translator.setTranslating(trKey, false);
                         if (r == null || r.trim().isEmpty()) {
+                            renderMessages();
                             ToastCompat.show(this, "翻译失败，请稍后再试");
                             return;
                         }
@@ -1811,6 +1887,7 @@ public class ChatActivity extends Activity {
         if (isMine(m)) {
             labels.add("编辑"); actions.add(() -> editMessage(m));
             labels.add("撤回"); actions.add(() -> recallMessage(m));
+        }
         }
 
         for (int i = 0; i < labels.size(); i++) {
@@ -1916,7 +1993,9 @@ public class ChatActivity extends Activity {
     }
 
     private void recallMessage(JSONObject m) {
-        MessageStore.remove(peer, gid, m.optString("id"));
+        JSONObject patch = new JSONObject();
+        try { patch.put("recalled", true); patch.put("type", "text"); } catch (Exception ignored) {}
+        MessageStore.update(peer, gid, m.optString("id"), patch);
         renderMessages();
         if (!App.guest) {
             JSONObject body = new JSONObject(); try { body.put("id", m.optString("id")); } catch (Exception ignored) {}

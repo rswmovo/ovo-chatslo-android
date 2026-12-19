@@ -102,6 +102,15 @@ public final class Update {
     }
 
     public static void download(Context ctx, String url, Progress p, Downloader cb) {
+        /* 没连 Wi-Fi 走移动数据时，切到多段并行，把速度拉满 */
+        if (NetSpeed.isCellular(ctx)) {
+            TurboDownload.run(ctx.getApplicationContext(), url, p, cb);
+            return;
+        }
+        downloadSingle(ctx, url, p, cb);
+    }
+
+    public static void downloadSingle(Context ctx, String url, Progress p, Downloader cb) {
         final Context app = ctx.getApplicationContext();
         new Thread(() -> {
             File out = null;

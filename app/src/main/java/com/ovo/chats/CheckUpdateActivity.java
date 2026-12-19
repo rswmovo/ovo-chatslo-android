@@ -16,6 +16,8 @@ public class CheckUpdateActivity extends Activity {
     private TextView status;
     private TextView check;
     private ProgressBar bar;
+    private RainbowBar rainbow;
+    private boolean turbo;
     private String latestTag = "";
     private String latestUrl = "";
     private TextView browser;
@@ -63,6 +65,12 @@ public class CheckUpdateActivity extends Activity {
         LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(-1, Ui.dp(this, 6));
         blp.topMargin = Ui.dp(this, 12);
         card.addView(bar, blp);
+
+        rainbow = new RainbowBar(this);
+        rainbow.setVisibility(View.GONE);
+        LinearLayout.LayoutParams rblp = new LinearLayout.LayoutParams(-1, Ui.dp(this, 10));
+        rblp.topMargin = Ui.dp(this, 12);
+        card.addView(rainbow, rblp);
 
         check = Ui.pill(this, "检查更新", Ui.GREEN, Color.WHITE);
         LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(-1, Ui.dp(this, 46));
@@ -130,15 +138,25 @@ public class CheckUpdateActivity extends Activity {
         }
         check.setEnabled(false);
         check.setText("下载中…");
-        bar.setVisibility(View.VISIBLE);
-        bar.setProgress(0);
+        turbo = NetSpeed.isCellular(this);
+        if (turbo) {
+            bar.setVisibility(View.GONE);
+            rainbow.setVisibility(View.VISIBLE);
+            rainbow.setProgress(0f);
+            status.setText("超音速模式 · 移动数据加速中");
+        } else {
+            bar.setVisibility(View.VISIBLE);
+            bar.setProgress(0);
+        }
         Update.download(this, url, (done, total) -> {
             if (total > 0) {
                 int p = (int) (done * 100 / total);
                 bar.setProgress(p);
-                status.setText("下载中 " + p + "%（" + done / 1024 / 1024 + " MB / " + total / 1024 / 1024 + " MB）");
+                if (turbo) rainbow.setProgress(done / (float) total);
+                String prefix = turbo ? "超音速 " : "下载中 ";
+                status.setText(prefix + p + "%（" + done / 1024 / 1024 + " MB / " + total / 1024 / 1024 + " MB）");
             } else {
-                status.setText("下载中 " + done / 1024 + " KB");
+                status.setText((turbo ? "超音速 " : "下载中 ") + done / 1024 + " KB");
             }
         }, (apk, error) -> {
             if (isFinishing()) return;
@@ -147,9 +165,11 @@ public class CheckUpdateActivity extends Activity {
             if (error != null || apk == null) {
                 status.setText("下载失败：" + error);
                 bar.setVisibility(View.GONE);
+                rainbow.setVisibility(View.GONE);
                 return;
             }
             bar.setProgress(100);
+            rainbow.setProgress(1f);
             status.setText("下载完成");
             new AlertDialog.Builder(this)
                     .setTitle("ovo-chatslo " + latestTag)

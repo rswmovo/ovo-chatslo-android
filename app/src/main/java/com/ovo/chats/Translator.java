@@ -26,6 +26,7 @@ public final class Translator {
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
     private static final HashMap<String, String> CACHE = new HashMap<>();
     private static final HashSet<String> SHOW_ORG = new HashSet<>();
+    private static final HashSet<String> BUSY = new HashSet<>();
 
     private Translator() {}
 
@@ -35,6 +36,14 @@ public final class Translator {
         if (key == null || text == null) return;
         CACHE.put(key, text);
         SHOW_ORG.remove(key);
+    }
+
+    /** 正在翻译的消息，气泡里显示转圈 */
+    public static boolean isTranslating(String key) { return key != null && BUSY.contains(key); }
+
+    public static void setTranslating(String key, boolean busy) {
+        if (key == null) return;
+        if (busy) BUSY.add(key); else BUSY.remove(key);
     }
 
     public static boolean showingOrg(String key) { return key != null && SHOW_ORG.contains(key); }
@@ -98,10 +107,21 @@ public final class Translator {
         }
     }
 
+    /** 有假名就是日文 */
+    private static boolean looksJapanese(String s) {
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            if (c >= 0x3040 && c <= 0x30FF) return true;
+        }
+        return false;
+    }
+
     private static String viaMyMemory(String text) {
         try {
             String q = URLEncoder.encode(text.length() > 500 ? text.substring(0, 500) : text, "UTF-8");
-            String url = "https://api.mymemory.translated.net/get?q=" + q + "&langpair=auto|zh-CN";
+            /* 这个接口不认 auto，必须给明确的源语言 */
+            String pair = looksJapanese(text) ? "ja|zh-CN" : "en|zh-CN";
+            String url = "https://api.mymemory.translated.net/get?q=" + q + "&langpair=" + pair;
             String body = fetch(url);
             if (body == null) return null;
             JSONObject o = new JSONObject(body);

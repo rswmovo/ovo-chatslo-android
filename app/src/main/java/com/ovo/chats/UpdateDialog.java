@@ -58,6 +58,12 @@ public final class UpdateDialog {
         prlp.topMargin = Ui.dp(act, 14);
         card.addView(bar, prlp);
 
+        final RainbowBar rainbow = new RainbowBar(act);
+        rainbow.setVisibility(View.GONE);
+        LinearLayout.LayoutParams rlp2 = new LinearLayout.LayoutParams(-1, Ui.dp(act, 10));
+        rlp2.topMargin = Ui.dp(act, 14);
+        card.addView(rainbow, rlp2);
+
         LinearLayout btns = Ui.row(act);
         btns.setGravity(Gravity.END);
         LinearLayout.LayoutParams rowLp = new LinearLayout.LayoutParams(-1, -2);
@@ -105,13 +111,25 @@ public final class UpdateDialog {
             go.setEnabled(false);
             go.setText("下载中…");
             go.setAlpha(0.6f);
-            bar.setVisibility(View.VISIBLE);
-            body.setText("正在下载安装包…");
+            final boolean turbo = NetSpeed.isCellular(act);
+            if (turbo) {
+                bar.setVisibility(View.GONE);
+                rainbow.setVisibility(View.VISIBLE);
+                rainbow.setProgress(0f);
+                body.setText("超音速模式 · 移动数据加速中…");
+            } else {
+                bar.setVisibility(View.VISIBLE);
+                body.setText("正在下载安装包…");
+            }
             Update.download(act, url, (done, total) -> {
-                if (total > 0) bar.setProgress((int) (done * 100 / total));
+                if (total > 0) {
+                    bar.setProgress((int) (done * 100 / total));
+                    if (turbo) rainbow.setProgress(done / (float) total);
+                }
             }, (apk, err) -> {
                 if (err != null || apk == null) {
                     bar.setVisibility(View.GONE);
+                    rainbow.setVisibility(View.GONE);
                     body.setText("下载失败：" + (err == null ? "未知错误" : err));
                     go.setEnabled(true);
                     go.setAlpha(1f);
