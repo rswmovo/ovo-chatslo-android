@@ -34,13 +34,14 @@ public class TabBarView extends View {
     private final int[] badges = {0, 0, 0};
     private final Paint badgePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint badgeText = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint linePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private float indicatorX;
     private OnSelect listener;
 
     public TabBarView(Context c) {
         super(c);
         applyPalette();
-        setLayerType(LAYER_TYPE_SOFTWARE, null);
+        setLayerType(LAYER_TYPE_NONE, null);
         indPaint.setColor(Ui.BUBBLE_ME);
         iconPaint.setStyle(Paint.Style.FILL);
         textPaint.setTextAlign(Paint.Align.CENTER);
@@ -48,20 +49,12 @@ public class TabBarView extends View {
         indicatorX = 0;
     }
 
-    /** 浅色主题下阴影要收敛，否则胶囊外会有一圈黑边 */
+    /** 简约风：整宽白底，不再做悬浮胶囊与投影 */
     public void applyPalette() {
-        if (Kawaii.ON) {
-            bgPaint.setColor(0xF2FFFFFF);
-            bgPaint.setShadowLayer(dp(14), 0, dp(5), 0x2EB59090);
-            indPaint.setColor(0x59FFD9E4);
-            invalidate();
-            return;
-        }
-        bgPaint.setColor(Ui.SOFT);
-        boolean dark = Ui.DARK;
-        int shadow = dark ? 0x66000000 : 0x1F2A2140;
-        bgPaint.setShadowLayer(dp(dark ? 14 : 10), 0, dp(dark ? 6 : 4), shadow);
-        indPaint.setColor(Ui.BUBBLE_ME);
+        bgPaint.clearShadowLayer();
+        bgPaint.setColor(Ui.DARK ? 0xFF16131B : 0xFFFFFFFF);
+        indPaint.setColor(0x00000000);
+        linePaint.setColor(Ui.LINE);
         invalidate();
     }
 
@@ -132,13 +125,11 @@ public class TabBarView extends View {
 
     @Override protected void onDraw(Canvas canvas) {
         float w = getWidth(), h = getHeight();
-        float r = dp(28);
-        rect.set(dp(2), dp(2), w - dp(2), h - dp(2));
-        canvas.drawRoundRect(rect, r, r, bgPaint);
+        rect.set(0, 0, w, h);
+        canvas.drawRect(rect, bgPaint);
+        canvas.drawRect(0, 0, w, Math.max(1f, dp(0.8f)), linePaint);
 
         float slot = w / (float) titles.length;
-        rect.set(indicatorX, dp(7), indicatorX + slot - dp(16), h - dp(7));
-        canvas.drawRoundRect(rect, dp(18), dp(18), indPaint);
 
         android.graphics.Typeface iconType = MIcon.typeface(getContext());
         iconPaint.setTypeface(iconType);

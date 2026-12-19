@@ -57,11 +57,8 @@ public class MainActivity extends Activity {
         }
 
         bar = new TabBarView(this);
-        FrameLayout.LayoutParams blp = new FrameLayout.LayoutParams(-1, Ui.dp(this, 62));
+        FrameLayout.LayoutParams blp = new FrameLayout.LayoutParams(-1, Ui.dp(this, 56));
         blp.gravity = Gravity.BOTTOM;
-        blp.leftMargin = Ui.dp(this, 16);
-        blp.rightMargin = Ui.dp(this, 16);
-        blp.bottomMargin = Ui.dp(this, 18);
         root.addView(bar, blp);
         bar.setOnSelect(this::select);
         bar.setOnTouchListener((v, e) -> {
