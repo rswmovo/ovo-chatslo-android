@@ -512,6 +512,14 @@ public class ForumDetailActivity extends Activity {
         flp.topMargin = Ui.dp(this, 6);
         body.addView(foot, flp);
         foot.addView(Ui.text(this, LGTime.string(r.optLong("ts", 0)), 10, Ui.MUTED, false));
+
+        /* 评论点赞：服务端 /forum_like 带 rid 就是给这条评论点的 */
+        final TextView like = MIcon.labeled(this, r.optBoolean("liked", false) ? "heart.fill" : "heart",
+                String.valueOf(r.optInt("likeCount", 0)), 10.5f,
+                r.optBoolean("liked", false) ? 0xFFE24C4C : Ui.MUTED);
+        like.setPadding(Ui.dp(this, 10), 0, Ui.dp(this, 10), 0);
+        foot.addView(like);
+        like.setOnClickListener(v -> toggleReplyLike(r, like));
         TextView reply = Ui.text(this, "  回复", 11, Ui.MUTED, false);
         foot.addView(reply);
         reply.setOnClickListener(v -> {
@@ -531,6 +539,28 @@ public class ForumDetailActivity extends Activity {
             foot.addView(del);
             del.setOnClickListener(v -> confirmDeleteReply(r.optInt("id", 0)));
         }
+    }
+
+    private void toggleReplyLike(JSONObject r, TextView like) {
+        final int rid = r.optInt("id", 0);
+        if (rid <= 0 || App.guest) return;
+        like.setEnabled(false);
+        try {
+            JSONObject b = new JSONObject();
+            b.put("pid", post.optInt("id", 0));
+            b.put("rid", rid);
+            Api.post("/forum_like", b, (json, error) -> {
+                like.setEnabled(true);
+                if (error != null || json == null || !Api.ok(json)) {
+                    ToastCompat.show(this, Api.error(json, "点赞失败"));
+                    return;
+                }
+                boolean liked = json.optBoolean("liked", false);
+                int n = json.optInt("likeCount", 0);
+                like.setText(MIcon.glyph(liked ? "heart.fill" : "heart") + " " + n);
+                like.setTextColor(liked ? 0xFFE24C4C : Ui.MUTED);
+            });
+        } catch (Exception e) { like.setEnabled(true); }
     }
 
     private void confirmDeleteReply(int rid) {

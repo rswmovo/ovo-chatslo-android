@@ -23,6 +23,7 @@ import android.widget.TextView;
 public class OpenPlatformActivity extends Activity {
 
     public static final String HOME = "https://a9dff57310a1c009a.app.workbuddy.host/?sharecode=2AADU6GCOD";
+    public static final String WEB_HOME = "https://glmegf-ef.xin/#chat";
     private static final String SHOW_URL_HOST = "glmegf-ef.xin";
 
     private WebView web;
@@ -53,6 +54,21 @@ public class OpenPlatformActivity extends Activity {
         LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
         tlp.leftMargin = Ui.dp(this, 4);
         head.addView(titleView, tlp);
+
+        TextView webBtn = Ui.text(this, "网页版", 12.5f, Ui.GREEN_DARK, true);
+        webBtn.setGravity(Gravity.CENTER);
+        webBtn.setPadding(Ui.dp(this, 12), 0, Ui.dp(this, 12), 0);
+        webBtn.setBackground(Ui.ripple(Ui.SOFT, Ui.dp(this, 15)));
+        LinearLayout.LayoutParams wlp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, Ui.dp(this, 30));
+        wlp.rightMargin = Ui.dp(this, 4);
+        head.addView(webBtn, wlp);
+        webBtn.setOnClickListener(v -> {
+            /* 站内“网页版”入口：同一个内置浏览器里跳，这回网址亮出来 */
+            if (web != null) {
+                urlWrap.setVisibility(View.VISIBLE);
+                web.loadUrl(WEB_HOME);
+            }
+        });
 
         TextView reload = MIcon.make(this, "arrow.clockwise", 20, Ui.MUTED);
         reload.setGravity(Gravity.CENTER);
@@ -176,16 +192,21 @@ public class OpenPlatformActivity extends Activity {
     }
 
     @Override protected void onDestroy() {
-        try {
-            if (web != null) {
-                web.loadUrl("about:blank");
-                web.stopLoading();
-                web.setWebChromeClient(null);
-                web.setWebViewClient(null);
-                web.destroy();
-            }
-        } catch (Throwable ignored) {}
+        WebView dying = web;
         web = null;
+        if (dying != null) {
+            try {
+                ViewGroup parent = (ViewGroup) dying.getParent();
+                if (parent != null) parent.removeView(dying);
+            } catch (Throwable ignored) {}
+            try {
+                dying.stopLoading();
+                dying.setWebChromeClient(null);
+                dying.setWebViewClient(null);
+                dying.removeAllViews();
+                dying.destroy();
+            } catch (Throwable ignored) {}
+        }
         super.onDestroy();
     }
 }
