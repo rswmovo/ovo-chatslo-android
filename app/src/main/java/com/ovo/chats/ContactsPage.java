@@ -93,7 +93,7 @@ public class ContactsPage extends FrameLayout {
         entry(c, "论坛", "text.bubble.fill", () -> c.startActivity(new Intent(c, ForumActivity.class)));
         entry(c, "好友请求", "person.badge.plus", () -> c.startActivity(new Intent(c, FriendRequestsActivity.class)));
         entry(c, "消息", "bell.fill", () -> c.startActivity(new Intent(c, NotifActivity.class)));
-        entryBadge(c, "跨年倒计时", "sparkles", "2027", () -> c.startActivity(new Intent(c, NewYearActivity.class)));
+        entryBadge(c, "跨年倒计时", "calendar", "2027", () -> c.startActivity(new Intent(c, NewYearActivity.class)));
         loadFriends(c);
     }
 

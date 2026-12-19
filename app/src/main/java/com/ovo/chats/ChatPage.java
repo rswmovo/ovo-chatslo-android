@@ -64,13 +64,13 @@ public class ChatPage extends FrameLayout {
         add.setGravity(Gravity.CENTER);
         add.setBackground(Ui.ripple(Ui.SOFT, Ui.dp(c, 18)));
         head.addView(add, new LinearLayout.LayoutParams(Ui.dp(c, 36), Ui.dp(c, 36)));
-        add.setOnClickListener(v -> new AlertDialog.Builder(c)
-                .setItems(new String[]{"搜索好友", "搜索聊天记录", "创建群聊", "加好友"}, (d, w) -> {
-                    if (w == 0) c.startActivity(new Intent(c, SearchActivity.class));
-                    else if (w == 1) c.startActivity(new Intent(c, MsgSearchActivity.class));
-                    else if (w == 2) c.startActivity(new Intent(c, GroupCreateActivity.class));
+        add.setOnClickListener(v -> PlusMenu.show((android.app.Activity) c, v,
+                new String[]{"搜索好友", "搜索聊天记录", "创建群聊", "加好友"}, index -> {
+                    if (index == 0) c.startActivity(new Intent(c, SearchActivity.class));
+                    else if (index == 1) c.startActivity(new Intent(c, MsgSearchActivity.class));
+                    else if (index == 2) c.startActivity(new Intent(c, GroupCreateActivity.class));
                     else c.startActivity(new Intent(c, AddFriendActivity.class));
-                }).show());
+                }));
 
         ScrollView scroll = new ScrollView(c);
         scroll.setClipToPadding(false);

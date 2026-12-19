@@ -3388,67 +3388,9 @@ public class ChatActivity extends Activity {
     }
 
     private void inviteFriend() {
-        Dialog d = new Dialog(this);
-        LinearLayout box = Ui.column(this);
-        box.setBackgroundColor(Ui.WHITE);
-        box.setPadding(0, Ui.dp(this, 10), 0, Ui.dp(this, 10));
-        TextView title = Ui.title(this, "邀请好友", 15);
-        title.setGravity(Gravity.CENTER); title.setPadding(0, 0, 0, Ui.dp(this, 8)); box.addView(title);
-        TextView tip = Ui.text(this, "加载好友…", 12, Ui.MUTED, false);
-        tip.setGravity(Gravity.CENTER); tip.setPadding(0, Ui.dp(this, 10), 0, Ui.dp(this, 10));
-        box.addView(tip);
-        d.setContentView(box);
-        Window w = d.getWindow();
-        if (w != null) {
-            w.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
-            w.setGravity(Gravity.BOTTOM);
-            w.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        }
-        d.show();
-        Api.get("/friends", (json, error) -> {
-            box.removeView(tip);
-            if (json == null) {
-                box.addView(Ui.text(this, "好友列表加载失败", 13, Ui.MUTED, false));
-                return;
-            }
-            org.json.JSONArray arr = Api.arr(json, "friends");
-            if (arr.length() == 0) {
-                TextView empty = Ui.text(this, "还没有好友，先去加好友", 13, Ui.MUTED, false);
-                empty.setGravity(Gravity.CENTER); empty.setPadding(0, Ui.dp(this, 14), 0, Ui.dp(this, 14));
-                box.addView(empty);
-                return;
-            }
-            for (int i = 0; i < arr.length(); i++) {
-                final JSONObject u = arr.optJSONObject(i);
-                if (u == null) continue;
-                final int uid = u.optInt("id", 0);
-                final String uname = Remarks.get(this, uid, u.optString("name", "用户"));
-                TextView row = Ui.text(this, uname, 14, Ui.INK, false);
-                row.setGravity(Gravity.CENTER);
-                row.setPadding(0, Ui.dp(this, 13), 0, Ui.dp(this, 13));
-                row.setBackground(Ui.ripple(Ui.WHITE, 0));
-                row.setOnClickListener(v -> {
-                    d.dismiss();
-                    ToastCompat.show(this, "正在邀请 " + uname + "…");
-                    JSONObject body = new JSONObject();
-                    try { body.put("gid", gid); body.put("uid", uid); } catch (Exception ignored) {}
-                    Api.post("/group_add", body, (j2, e2) -> {
-                        if (e2 != null || j2 == null || !Api.ok(j2)) {
-                            ToastCompat.show(ChatActivity.this, Api.error(j2, e2 != null ? e2 : "邀请失败"));
-                            return;
-                        }
-                        ToastCompat.show(ChatActivity.this, uname + " 已进群");
-                        GroupCache.clear(gid);
-                        GroupCache.prefetch(gid);
-                    });
-                });
-                box.addView(row, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-                box.addView(Ui.divider(this));
-            }
-        });
+        InvitePicker.show(this, gid, null);
     }
 
-    /** 顶栏放大镜：只搜本群聊天记录 */
     private void openSearch() {
         Intent it = new Intent(this, MsgSearchActivity.class);
         it.putExtra("gid", gid);

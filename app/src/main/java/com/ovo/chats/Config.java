@@ -18,8 +18,8 @@ public final class Config {
         if (u.startsWith("/")) return ORIGIN + u;
         return ORIGIN + "/" + u;
     }
-    public static final String VERSION = "3.0.27";
-    public static final int VERSION_CODE = 427;
+    public static final String VERSION = "3.0.28";
+    public static final int VERSION_CODE = 428;
 
     public static final String CLIENT_KEY = "OVO-CLIENT-9f3a7c1e5b284d06a7c3e1f0b95d4821";
 

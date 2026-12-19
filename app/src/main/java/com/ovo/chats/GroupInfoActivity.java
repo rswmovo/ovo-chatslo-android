@@ -580,33 +580,7 @@ public class GroupInfoActivity extends Activity {
     }
 
     private void pickInvite() {
-        Api.get("/friends", (json, error) -> {
-            if (json == null) return;
-            JSONArray arr = Api.arr(json, "friends");
-            final java.util.ArrayList<String> names = new java.util.ArrayList<>();
-            final java.util.ArrayList<Integer> ids = new java.util.ArrayList<>();
-            for (int i = 0; i < arr.length(); i++) {
-                JSONObject u = arr.optJSONObject(i);
-                if (u == null) continue;
-                ids.add(u.optInt("id", 0));
-                names.add(u.optString("name", "用户"));
-            }
-            if (names.isEmpty()) { ToastCompat.show(this, "还没有好友"); return; }
-            new AlertDialog.Builder(this)
-                    .setTitle("邀请谁进群")
-                    .setItems(names.toArray(new String[0]), (d, which) -> {
-                        JSONObject body = new JSONObject();
-                        try { body.put("gid", gid).put("uid", ids.get(which)); } catch (Exception ignored) {}
-                        Api.post("/group_add", body, (j2, e2) -> {
-                            ToastCompat.show(this, e2 != null ? e2
-                                    : Api.ok(j2) ? "已邀请 " + names.get(which) : Api.error(j2, "邀请失败"));
-                            GroupCache.clear(gid);
-                            load();
-                        });
-                    })
-                    .setNegativeButton("取消", null)
-                    .show();
-        });
+        InvitePicker.show(this, gid, this::load);
     }
 
     private void avatarHint() {

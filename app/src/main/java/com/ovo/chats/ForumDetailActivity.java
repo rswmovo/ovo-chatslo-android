@@ -431,9 +431,30 @@ public class ForumDetailActivity extends Activity {
         String text = toName.isEmpty() ? r.optString("text", "") : ("回复 @" + toName + "：" + r.optString("text", ""));
         TextView bodyText = Ui.text(this, text, 14, Ui.INK, false);
         bodyText.setLineSpacing(Ui.dp(this, 2), 1f);
+        /* 长评论先折 4 行，点「展开」再看全文，和 iOS 一致 */
+        bodyText.setMaxLines(4);
+        bodyText.setEllipsize(android.text.TextUtils.TruncateAt.END);
         LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(-1, -2);
         tp.topMargin = Ui.dp(this, 4);
         body.addView(bodyText, tp);
+
+        final TextView expand = Ui.text(this, "展开", 12.5f, Ui.GREEN_DARK, true);
+        expand.setPadding(0, Ui.dp(this, 3), 0, 0);
+        expand.setVisibility(View.GONE);
+        body.addView(expand);
+        bodyText.post(() -> {
+            android.text.Layout lay = bodyText.getLayout();
+            if (lay == null) return;
+            int lastLine = Math.min(lay.getLineCount() - 1, 3);
+            if (lastLine >= 0 && lay.getEllipsisCount(lastLine) > 0) {
+                expand.setVisibility(View.VISIBLE);
+            }
+        });
+        expand.setOnClickListener(v -> {
+            bodyText.setMaxLines(Integer.MAX_VALUE);
+            bodyText.setEllipsize(null);
+            expand.setVisibility(View.GONE);
+        });
 
         String audioUrl = "";
         Object araw = r.opt("audio");
