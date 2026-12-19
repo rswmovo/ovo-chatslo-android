@@ -1371,13 +1371,8 @@ public class ChatActivity extends Activity {
 
         String status = m.optString("status", "");
         if (mine) {
-            TextView receipt = Ui.text(this, "", 9.5f, Ui.MUTED, false);
-            if (status.equals("failed")) { receipt.setText("发送失败 · 点按重试"); receipt.setTextColor(Ui.DANGER); receipt.setOnClickListener(v -> retry(m)); }
-            else if (status.equals("sending")) receipt.setText("发送中…");
-            else receipt.setText(m.optBoolean("read", false) ? "已读" : "");
-            receipt.setGravity(Gravity.RIGHT);
-            receipt.setPadding(0, Ui.dp(this, 2), Ui.dp(this, 2), 0);
-            col.addView(receipt);
+            View receipt = buildReceipt(m, status);
+            if (receipt != null) col.addView(receipt);
         }
         /* col 要给足宽度，否则气泡内文本没有可换行的空间 */
         col.setGravity(mine ? Gravity.END : Gravity.START);
@@ -1584,6 +1579,106 @@ public class ChatActivity extends Activity {
                 initial.setVisibility(View.GONE);
             }
         });
+    }
+
+    /** 已读回执：私聊=对方头像+已读；群聊=已读人头像一排，全员读完补「全部已读」 */
+    private View buildReceipt(final JSONObject m, String status) {
+        if (status.equals("failed")) {
+            TextView r = Ui.text(this, "发送失败 · 点按重试", 9.5f, Ui.DANGER, false);
+            r.setGravity(Gravity.END);
+            r.setPadding(0, Ui.dp(this, 2), Ui.dp(this, 2), 0);
+            r.setOnClickListener(v -> retry(m));
+            return r;
+        }
+        if (status.equals("sending")) {
+            TextView r = Ui.text(this, "发送中…", 9.5f, Ui.MUTED, false);
+            r.setGravity(Gravity.END);
+            r.setPadding(0, Ui.dp(this, 2), Ui.dp(this, 2), 0);
+            return r;
+        }
+        JSONArray readers = m.optJSONArray("readers");
+        int n = readers == null ? 0 : readers.length();
+        boolean read = m.optBoolean("read", false) || n > 0;
+        if (!read) return null;
+
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.HORIZONTAL);
+        box.setGravity(Gravity.CENTER_VERTICAL | Gravity.END);
+        box.setPadding(0, Ui.dp(this, 3), Ui.dp(this, 2), 0);
+
+        if (gid <= 0) {
+            box.addView(miniAvatar(peer, titleName, 14));
+            TextView t = Ui.text(this, "已读", 9.5f, Ui.MUTED, false);
+            t.setPadding(Ui.dp(this, 4), 0, 0, 0);
+            box.addView(t);
+            return box;
+        }
+
+        int shown = 0;
+        for (int i = 0; i < n && shown < 4; i++) {
+            JSONObject r = readers.optJSONObject(i);
+            if (r == null) continue;
+            int uid = r.optInt("uid", 0);
+            if (uid == App.myId()) continue;
+            View av = miniAvatar(uid, r.optString("name", ""), 14);
+            LinearLayout.LayoutParams alp = Ui.lp(Ui.dp(this, 14), Ui.dp(this, 14));
+            if (shown > 0) alp.leftMargin = Ui.dp(this, -4);
+            box.addView(av, alp);
+            shown++;
+        }
+        TextView t = Ui.text(this, "", 9.5f, Ui.MUTED, false);
+        t.setPadding(Ui.dp(this, 4), 0, 0, 0);
+        if (shown > 0 && allReadInGroup(m, n)) t.setText("全部已读");
+        else if (shown == 0) {
+            int rc = m.optInt("read_count", 0);
+            t.setText(rc > 0 ? (rc + "人已读") : "已读");
+        }
+        if (t.getText().length() > 0) box.addView(t);
+        return box;
+    }
+
+    /** 群成员（去掉自己）全部读过才算「全部已读」 */
+    private boolean allReadInGroup(JSONObject m, int readers) {
+        if (m.optBoolean("read_all", false)) return true;
+        if (readers <= 0) return false;
+        JSONObject g = GroupCache.get(gid);
+        if (g == null) return false;
+        JSONArray mem = g.optJSONArray("members");
+        if (mem == null) return false;
+        int total = 0, me = App.myId();
+        for (int i = 0; i < mem.length(); i++) {
+            JSONObject x = mem.optJSONObject(i);
+            if (x != null && x.optInt("uid", 0) != me) total++;
+        }
+        return total > 0 && readers >= total;
+    }
+
+    /** 已读小头像：白边圆形，无图时用首字母色块 */
+    private View miniAvatar(int uid, String name, int sizeDp) {
+        int sz = Ui.dp(this, sizeDp);
+        final FrameLayout f = new FrameLayout(this);
+        f.setBackground(Ui.shape(0xFFFFFFFF, sz / 2f));
+        int pad = Ui.dp(this, 1);
+        f.setPadding(pad, pad, pad, pad);
+        String nm = name == null ? "" : name.trim();
+        TextView t = Ui.text(this, nm.isEmpty() ? "?" : nm.substring(0, 1), sizeDp * 0.5f, Color.WHITE, true);
+        t.setGravity(Gravity.CENTER);
+        t.setBackground(Ui.shape(palette(uid), sz / 2f));
+        f.addView(t, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        String url = Avatars.of(uid);
+        if (!url.trim().isEmpty()) {
+            ImageView pic = new ImageView(this);
+            pic.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            pic.setOutlineProvider(new android.view.ViewOutlineProvider() {
+                @Override public void getOutline(android.view.View v, android.graphics.Outline o) {
+                    o.setOval(0, 0, v.getWidth(), v.getHeight());
+                }
+            });
+            pic.setClipToOutline(true);
+            f.addView(pic, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            ImageLoader.load(url, pic);
+        }
+        return f;
     }
 
     private View avatar(JSONObject m) {
