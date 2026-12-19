@@ -622,9 +622,28 @@ public class ChatActivity extends Activity {
                     }
                 } else if (type.equals("read")) {
                     String id = e.optString("id", "");
+                    int by = e.optInt("by", 0);
                     if (!id.isEmpty()) {
                         JSONObject patch = new JSONObject();
                         try { patch.put("read", true); } catch (Exception ignored) {}
+                        /* 群里把读的人记到本地，已读头像排和名单能实时跟上 */
+                        if (gid > 0 && by > 0 && by != App.myId()) {
+                            JSONArray rb = null;
+                            JSONArray all = MessageStore.load(peer, gid);
+                            for (int k = 0; k < all.length(); k++) {
+                                JSONObject one = all.optJSONObject(k);
+                                if (one != null && id.equals(one.optString("id", ""))) { rb = one.optJSONArray("read_by"); break; }
+                            }
+                            java.util.ArrayList<Integer> list = new java.util.ArrayList<>();
+                            if (rb != null) for (int k = 0; k < rb.length(); k++) list.add(rb.optInt(k, 0));
+                            if (!list.contains(by)) list.add(by);
+                            JSONArray fresh = new JSONArray();
+                            for (int u : list) fresh.put(u);
+                            try {
+                                patch.put("read_by", fresh);
+                                patch.put("read_count", list.size());
+                            } catch (Exception ignored) {}
+                        }
                         MessageStore.update(peer, gid, id, patch);
                         changed = true;
                     }
@@ -1623,7 +1642,7 @@ public class ChatActivity extends Activity {
             r.setPadding(0, Ui.dp(this, 2), Ui.dp(this, 2), 0);
             return r;
         }
-        JSONArray readers = m.optJSONArray("readers");
+        JSONArray readers = readersOf(m);
         int n = readers == null ? 0 : readers.length();
         boolean read = m.optBoolean("read", false) || n > 0;
         if (!read) return null;
@@ -1653,15 +1672,88 @@ public class ChatActivity extends Activity {
             box.addView(av, alp);
             shown++;
         }
+        final JSONObject msgRef = m;
         TextView t = Ui.text(this, "", 9.5f, Ui.MUTED, false);
         t.setPadding(Ui.dp(this, 4), 0, 0, 0);
+        t.setOnClickListener(v -> showReadStatus(msgRef));
+        box.setOnClickListener(v -> showReadStatus(msgRef));
         if (shown > 0 && allReadInGroup(m, n)) t.setText("全部已读");
         else if (shown == 0) {
-            int rc = m.optInt("read_count", 0);
+            int rc = m.optInt("read_count", n);
             t.setText(rc > 0 ? (rc + "人已读") : "已读");
         }
         if (t.getText().length() > 0) box.addView(t);
         return box;
+    }
+
+    /** 已读名单：服务端给 readers=[{uid,name}] 就用它，只给 read_by=[uid] 就用本地群成员补名字 */
+    private JSONArray readersOf(JSONObject m) {
+        JSONArray direct = m.optJSONArray("readers");
+        if (direct != null && direct.length() > 0) return direct;
+        JSONArray by = m.optJSONArray("read_by");
+        JSONArray out = new JSONArray();
+        if (by == null) return out;
+        int me = App.myId();
+        JSONObject g = GroupCache.get(gid);
+        JSONArray mem = g == null ? null : g.optJSONArray("members");
+        for (int i = 0; i < by.length(); i++) {
+            int uid = by.optInt(i, 0);
+            if (uid <= 0 || uid == me) continue;
+            String nm = "";
+            if (mem != null) {
+                for (int j = 0; j < mem.length(); j++) {
+                    JSONObject x = mem.optJSONObject(j);
+                    if (x != null && x.optInt("uid", 0) == uid) { nm = x.optString("name", ""); break; }
+                }
+            }
+            JSONObject o = new JSONObject();
+            try { o.put("uid", uid); o.put("name", nm); } catch (Exception ignored) {}
+            out.put(o);
+        }
+        return out;
+    }
+
+    /** 点已读回执：谁读了、谁没读 */
+    private void showReadStatus(JSONObject m) {
+        JSONArray readers = readersOf(m);
+        java.util.HashSet<Integer> readSet = new java.util.HashSet<>();
+        StringBuilder readNames = new StringBuilder();
+        for (int i = 0; i < readers.length(); i++) {
+            JSONObject r = readers.optJSONObject(i);
+            if (r == null) continue;
+            int uid = r.optInt("uid", 0);
+            if (uid <= 0) continue;
+            readSet.add(uid);
+            if (readNames.length() > 0) readNames.append("、");
+            String nm = r.optString("name", "");
+            readNames.append(nm.isEmpty() ? ("用户" + uid) : nm);
+        }
+        StringBuilder unreadNames = new StringBuilder();
+        JSONObject g = GroupCache.get(gid);
+        JSONArray mem = g == null ? null : g.optJSONArray("members");
+        int me = App.myId();
+        if (mem != null) {
+            for (int i = 0; i < mem.length(); i++) {
+                JSONObject x = mem.optJSONObject(i);
+                if (x == null) continue;
+                int uid = x.optInt("uid", 0);
+                if (uid <= 0 || uid == me || readSet.contains(uid)) continue;
+                if (unreadNames.length() > 0) unreadNames.append("、");
+                String nm = x.optString("name", "");
+                unreadNames.append(nm.isEmpty() ? ("用户" + uid) : nm);
+            }
+        }
+        StringBuilder body = new StringBuilder();
+        body.append("已读 ").append(readSet.size()).append(" 人");
+        if (readNames.length() > 0) body.append("\n").append(readNames);
+        body.append("\n\n未读 ");
+        if (unreadNames.length() == 0) body.append("0 人（全部读完）");
+        else body.append("\n").append(unreadNames);
+        new AlertDialog.Builder(this)
+                .setTitle("这条消息的已读情况")
+                .setMessage(body.toString())
+                .setPositiveButton("知道了", null)
+                .show();
     }
 
     /** 群成员（去掉自己）全部读过才算「全部已读」 */
