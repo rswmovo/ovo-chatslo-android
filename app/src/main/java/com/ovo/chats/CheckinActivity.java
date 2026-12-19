@@ -28,19 +28,19 @@ public class CheckinActivity extends PageBase {
 
         /* ── 签到卡 ── */
         LinearLayout hero = Ui.column(this);
-        hero.setBackground(grad(Ui.GREEN, Ui.GREEN_DARK, Ui.dp(this, 24)));
+        hero.setBackground(Ui.shape(Ui.WHITE, Ui.dp(this, 22)));
         hero.setPadding(Ui.dp(this, 18), Ui.dp(this, 18), Ui.dp(this, 18), Ui.dp(this, 16));
         body.addView(hero, Ui.lp(-1, -2));
 
         LinearLayout heroHead = Ui.row(this);
         heroHead.setGravity(Gravity.CENTER_VERTICAL);
-        heroHead.addView(MIcon.make(this, "calendar", 18, 0xFFFFFFFF), Ui.lp(Ui.dp(this, 22), Ui.dp(this, 22)));
-        TextView calLabel = Ui.text(this, "签到日历", 12, 0xCCFFFFFF, false);
+        heroHead.addView(MIcon.make(this, "calendar", 18, Ui.GREEN), Ui.lp(Ui.dp(this, 22), Ui.dp(this, 22)));
+        TextView calLabel = Ui.text(this, "签到日历", 12, Ui.MUTED, false);
         LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
         clp.leftMargin = Ui.dp(this, 6);
         heroHead.addView(calLabel, clp);
-        coinBalance = Ui.text(this, "硬币 0", 12, 0xFFFFFFFF, true);
-        coinBalance.setBackground(Ui.shape(0x33FFFFFF, Ui.dp(this, 999)));
+        coinBalance = Ui.text(this, "硬币 0", 12, Ui.MUTED, true);
+        coinBalance.setBackground(Ui.shape(Ui.SOFT, Ui.dp(this, 999)));
         coinBalance.setPadding(Ui.dp(this, 10), Ui.dp(this, 3), Ui.dp(this, 10), Ui.dp(this, 3));
         heroHead.addView(coinBalance);
         hero.addView(heroHead);
@@ -50,9 +50,9 @@ public class CheckinActivity extends PageBase {
         LinearLayout.LayoutParams srlp = new LinearLayout.LayoutParams(-1, -2);
         srlp.topMargin = Ui.dp(this, 12);
         hero.addView(streakRow, srlp);
-        streak = Ui.text(this, "0", 40, 0xFFFFFFFF, true);
+        streak = Ui.text(this, "0", 40, Ui.INK, true);
         streakRow.addView(streak);
-        TextView unit = Ui.text(this, "天连续签到", 12, 0xCCFFFFFF, false);
+        TextView unit = Ui.text(this, "天连续签到", 12, Ui.MUTED, false);
         LinearLayout.LayoutParams ulp = new LinearLayout.LayoutParams(-2, -2);
         ulp.leftMargin = Ui.dp(this, 6);
         ulp.bottomMargin = Ui.dp(this, 7);
@@ -62,14 +62,14 @@ public class CheckinActivity extends PageBase {
         LinearLayout.LayoutParams stlp = new LinearLayout.LayoutParams(-1, -2);
         stlp.topMargin = Ui.dp(this, 12);
         hero.addView(stats, stlp);
-        total = Ui.text(this, "0", 17, 0xFFFFFFFF, true);
-        best = Ui.text(this, "0", 17, 0xFFFFFFFF, true);
+        total = Ui.text(this, "0", 17, Ui.INK, true);
+        best = Ui.text(this, "0", 17, Ui.INK, true);
         stats.addView(statCol("累计签到", total), Ui.lp(0, -2, 1f));
         stats.addView(statCol("最长连续", best), Ui.lp(0, -2, 1f));
 
-        checkBtn = Ui.text(this, "立即签到 · 硬币 +1", 15, Ui.GREEN_DARK, true);
+        checkBtn = Ui.text(this, "立即签到 · 硬币 +1", 15, 0xFFFFFFFF, true);
         checkBtn.setGravity(Gravity.CENTER);
-        checkBtn.setBackground(Ui.ripple(0xFFFFFFFF, Ui.dp(this, 16)));
+        checkBtn.setBackground(Ui.ripple(Ui.GREEN, Ui.dp(this, 16)));
         LinearLayout.LayoutParams blp = Ui.lp(-1, Ui.dp(this, 46));
         blp.topMargin = Ui.dp(this, 14);
         body.addView(checkBtn, blp);
@@ -97,7 +97,7 @@ public class CheckinActivity extends PageBase {
     private View statCol(String name, TextView value) {
         LinearLayout c = Ui.column(this);
         c.addView(value);
-        TextView t = Ui.text(this, name, 11, 0xCCFFFFFF, false);
+        TextView t = Ui.text(this, name, 11, Ui.MUTED, false);
         t.setPadding(0, Ui.dp(this, 2), 0, 0);
         c.addView(t);
         return c;
@@ -115,7 +115,10 @@ public class CheckinActivity extends PageBase {
             boolean inf = json.optBoolean("infinite", false) || App.myId() == 1;
             coinBalance.setText(inf ? "硬币 ∞" : ("硬币 " + coins));
             checkBtn.setText(c.optBoolean("today", false) ? "今天已签到 · 硬币 +1 已到账" : "立即签到 · 硬币 +1");
-            checkBtn.setTextColor(c.optBoolean("today", false) ? Ui.MUTED : Ui.GREEN_DARK);
+            boolean done = c.optBoolean("today", false);
+            checkBtn.setTextColor(0xFFFFFFFF);
+            checkBtn.setBackground(Ui.ripple(done ? 0x80 + (Ui.GREEN & 0xFFFFFF) : Ui.GREEN, Ui.dp(this, 16)));
+            checkBtn.setAlpha(done ? 0.55f : 1f);
         });
         Api.get("/checkin_rank", (json, error) -> {
             if (json == null) return;
@@ -133,7 +136,7 @@ public class CheckinActivity extends PageBase {
         /* 领奖台：第二 / 第一 / 第三 */
         LinearLayout podium = Ui.row(this);
         podium.setGravity(Gravity.BOTTOM);
-        podium.setBackground(Ui.shape(Ui.SOFT, Ui.dp(this, 22)));
+        podium.setBackground(Ui.shape(Ui.WHITE, Ui.dp(this, 22)));
         podium.setPadding(Ui.dp(this, 10), Ui.dp(this, 16), Ui.dp(this, 10), 0);
         LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(-1, -2);
         plp.bottomMargin = Ui.dp(this, 12);
