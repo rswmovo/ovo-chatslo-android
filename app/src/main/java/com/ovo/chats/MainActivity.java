@@ -64,10 +64,29 @@ public class MainActivity extends Activity {
         blp.bottomMargin = Ui.dp(this, 18);
         root.addView(bar, blp);
         bar.setOnSelect(this::select);
+        /* 长按第一个「好友」标签：弹出半屏未读面板 */
+        final android.os.Handler longHandler = new android.os.Handler(android.os.Looper.getMainLooper());
+        final Runnable[] longTask = new Runnable[1];
+        final boolean[] longFired = {false};
         bar.setOnTouchListener((v, e) -> {
-            if (e.getAction() == MotionEvent.ACTION_UP) {
+            if (e.getAction() == MotionEvent.ACTION_DOWN) {
+                longFired[0] = false;
+                if (longTask[0] != null) longHandler.removeCallbacks(longTask[0]);
                 int i = bar.indexAt(e.getX());
-                if (i != bar.getSelected()) select(i);
+                if (i == 0) {
+                    longTask[0] = () -> {
+                        longFired[0] = true;
+                        v.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS);
+                        UnreadSheet.show(MainActivity.this);
+                    };
+                    longHandler.postDelayed(longTask[0], 420);
+                }
+            } else {
+                if (longTask[0] != null) { longHandler.removeCallbacks(longTask[0]); longTask[0] = null; }
+                if (e.getAction() == MotionEvent.ACTION_UP && !longFired[0]) {
+                    int i = bar.indexAt(e.getX());
+                    if (i != bar.getSelected()) select(i);
+                }
             }
             return true;
         });
