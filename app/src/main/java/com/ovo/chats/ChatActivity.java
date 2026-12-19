@@ -1671,9 +1671,10 @@ public class ChatActivity extends Activity {
         box.setPadding(0, Ui.dp(this, 3), Ui.dp(this, 2), 0);
 
         if (gid <= 0) {
+            /* 私信：对方头像 + 「· 已读」，一眼知道这是已读标记 */
             box.addView(miniAvatar(peer, titleName, 14));
-            TextView t = Ui.text(this, "已读", 9.5f, Ui.MUTED, false);
-            t.setPadding(Ui.dp(this, 4), 0, 0, 0);
+            TextView t = Ui.text(this, "· 已读", 9.5f, Ui.MUTED, false);
+            t.setPadding(Ui.dp(this, 3), 0, 0, 0);
             box.addView(t);
             return box;
         }
@@ -1692,15 +1693,13 @@ public class ChatActivity extends Activity {
         }
         final JSONObject msgRef = m;
         TextView t = Ui.text(this, "", 9.5f, Ui.MUTED, false);
-        t.setPadding(Ui.dp(this, 4), 0, 0, 0);
+        t.setPadding(Ui.dp(this, 3), 0, 0, 0);
         t.setOnClickListener(v -> showReadStatus(msgRef));
         box.setOnClickListener(v -> showReadStatus(msgRef));
-        if (shown > 0 && allReadInGroup(m, n)) t.setText("全部已读");
-        else if (shown == 0) {
-            int rc = m.optInt("read_count", n);
-            t.setText(rc > 0 ? (rc + "人已读") : "已读");
-        }
-        if (t.getText().length() > 0) box.addView(t);
+        /* 头像重叠成一排，后面跟「· 已读」，让人知道这排头像是干什么的 */
+        if (shown > 0) t.setText(allReadInGroup(m, n) ? "· 全部已读" : "· 已读");
+        else t.setText("· 已读");
+        box.addView(t);
         return box;
     }
 
