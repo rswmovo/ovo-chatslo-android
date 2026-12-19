@@ -1224,10 +1224,14 @@ public class ChatActivity extends Activity {
             final String fullText = m.optString("content", "");
             String idRaw = m.optString("id", "");
             final String mid = idRaw.isEmpty() ? ("h" + fullText.hashCode()) : idRaw;
+            /* 译过且当前看译文时，气泡里直接放译文 */
+            String cachedTr = Translator.cached(mid);
+            boolean translated = cachedTr != null && !Translator.showingOrg(mid);
+            final String shownFull = translated ? cachedTr : fullText;
             /* 超过 100 字自动收起，点“展开”看全文；几千字的消息直接排版会把界面卡死 */
-            boolean longText = fullText.length() > 100;
+            boolean longText = shownFull.length() > 100;
             boolean expanded = longText && expandedIds.contains(mid);
-            String text = (longText && !expanded) ? foldText(fullText) : fullText;
+            String text = (longText && !expanded) ? foldText(shownFull) : shownFull;
             TextView body = Ui.text(this, text, 15, mine ? Ui.BUBBLE_INK_ME : Ui.BUBBLE_INK_OTHER, false);
             int cap = Math.min(Ui.dp(this, 280), getResources().getDisplayMetrics().widthPixels - Ui.dp(this, 112));
             if (cap < Ui.dp(this, 80)) cap = Ui.dp(this, 280);
@@ -1267,6 +1271,19 @@ public class ChatActivity extends Activity {
                     else suppressScroll = false;
                 });
                 bubble.addView(more, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            }
+        }
+
+        if (!type.equals("image") && !type.equals("video") && !type.equals("file")
+                && !type.equals("card") && !type.equals("poll") && !type.equals("audio")) {
+            String idForTr = m.optString("id", "");
+            String trKey = idForTr.isEmpty() ? ("h" + m.optString("content", "").hashCode()) : idForTr;
+            if (Translator.cached(trKey) != null && !Translator.showingOrg(trKey)) {
+                TextView mark = Ui.text(this, "已翻译", 9.5f, mine ? 0xCCFFFFFF : Ui.MUTED, false);
+                mark.setPadding(0, Ui.dp(this, 3), 0, 0);
+                mark.setOnClickListener(v -> { Translator.setShowOrg(trKey, true); renderMessages(); });
+                bubble.addView(mark, new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
             }
         }
 
@@ -1748,6 +1765,35 @@ public class ChatActivity extends Activity {
         });
         if ("audio".equals(m.optString("type", ""))) {
             labels.add("播放语速"); actions.add(this::pickVoiceRate);
+        }
+        final String trType = m.optString("type", "text");
+        final String trContent = m.optString("content", "");
+        final String idRawTr = m.optString("id", "");
+        final String trKey = idRawTr.isEmpty() ? ("h" + trContent.hashCode()) : idRawTr;
+        boolean plainText = trType.isEmpty() || trType.equals("text");
+        if (plainText && !trContent.trim().isEmpty()
+                && (Translator.cached(trKey) != null || Translator.isForeign(trContent))) {
+            if (Translator.cached(trKey) == null) {
+                labels.add("翻译成中文");
+                actions.add(() -> {
+                    ToastCompat.show(this, "翻译中…");
+                    Translator.translate(trContent, r -> {
+                        if (r == null || r.trim().isEmpty()) {
+                            ToastCompat.show(this, "翻译失败，请稍后再试");
+                            return;
+                        }
+                        Translator.put(trKey, r);
+                        renderMessages();
+                        ToastCompat.show(this, "已翻译");
+                    });
+                });
+            } else if (Translator.showingOrg(trKey)) {
+                labels.add("显示译文");
+                actions.add(() -> { Translator.setShowOrg(trKey, false); renderMessages(); });
+            } else {
+                labels.add("显示原文");
+                actions.add(() -> { Translator.setShowOrg(trKey, true); renderMessages(); });
+            }
         }
         labels.add("加表情"); actions.add(() -> toggleReaction(m));
         labels.add("转发"); actions.add(() -> forwardMessage(m));
