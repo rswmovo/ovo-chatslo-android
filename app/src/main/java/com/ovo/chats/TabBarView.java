@@ -36,6 +36,9 @@ public class TabBarView extends View {
     private final Paint badgeText = new Paint(Paint.ANTI_ALIAS_FLAG);
     private float indicatorX;
     private OnSelect listener;
+    private android.graphics.Bitmap[] iconBitmaps;
+    private final android.graphics.Paint iconBmpPaint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG | android.graphics.Paint.FILTER_BITMAP_FLAG);
+    private static final String[] ICON_FILES = {"ic_friend.png", "ic_group.png", "ic_me.png"};
 
     public TabBarView(Context c) {
         super(c);
@@ -70,6 +73,23 @@ public class TabBarView extends View {
         if (badges[index] == count) return;
         badges[index] = count;
         invalidate();
+    }
+
+    /** 用户提供的图标库（assets/icons），黑色线性图标，用 ColorFilter 上色 */
+    private android.graphics.Bitmap[] icons() {
+        if (iconBitmaps == null) {
+            iconBitmaps = new android.graphics.Bitmap[ICON_FILES.length];
+            for (int i = 0; i < ICON_FILES.length && i < ICON_FILES.length; i++) {
+                try {
+                    java.io.InputStream in = getContext().getAssets().open("icons/" + ICON_FILES[i]);
+                    iconBitmaps[i] = android.graphics.BitmapFactory.decodeStream(in);
+                    if (in != null) in.close();
+                } catch (Exception e) {
+                    iconBitmaps[i] = null;
+                }
+            }
+        }
+        return iconBitmaps;
     }
 
     private void drawBadges(Canvas canvas, float slot, float top) {
@@ -183,8 +203,18 @@ public class TabBarView extends View {
             boolean on = i == selected;
             int tint = on ? Ui.GREEN : Ui.MUTED;
             float cx = slot * i + slot / 2f;
-            iconPaint.setColor(tint);
-            canvas.drawText(ICONS[i], cx, iconBaseline, iconPaint);
+            android.graphics.Bitmap bm = icons()[i];
+            if (bm != null) {
+                android.graphics.PorterDuffColorFilter cf = new android.graphics.PorterDuffColorFilter(tint, android.graphics.PorterDuff.Mode.SRC_IN);
+                iconBmpPaint.setColorFilter(cf);
+                float side = dp(23);
+                float cy = iconBaseline - iconSize * 0.30f;
+                rect.set(cx - side / 2f, cy - side / 2f, cx + side / 2f, cy + side / 2f);
+                canvas.drawBitmap(bm, null, rect, iconBmpPaint);
+            } else {
+                iconPaint.setColor(tint);
+                canvas.drawText(ICONS[i], cx, iconBaseline, iconPaint);
+            }
             textPaint.setColor(tint);
             textPaint.setTextAlign(Paint.Align.CENTER);
             canvas.drawText(titles[i], cx, labelBaseline, textPaint);
