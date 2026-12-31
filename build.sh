@@ -8,6 +8,14 @@ BT=$SDK/build-tools/android-14
 PLAT=$SDK/platform-34/android-34/android.jar
 cd "$(dirname "$0")"
 rm -rf build/classes build/gen build/res.zip build/base.apk build/dex
+# 版本号写进 Config.java（脚本顶部两行是唯一入口）
+CFG=app/src/main/java/com/ovo/chats/Config.java
+sed -i "s/public static final String VERSION = \".*\";/public static final String VERSION = \"$VER\";/" "$CFG"
+sed -i "s/public static final int VERSION_CODE = .*;/public static final int VERSION_CODE = $VCODE;/" "$CFG"
+# 版本号写进 AndroidManifest.xml
+MAN=app/src/main/AndroidManifest.xml
+sed -i "s/android:versionCode=\"[0-9]*\"/android:versionCode=\"$VCODE\"/" "$MAN"
+sed -i "s/android:versionName=\"[^\"]*\"/android:versionName=\"$VER\"/" "$MAN"
 mkdir -p build/classes build/gen build/dex
 
 $BT/aapt2 compile --dir app/src/main/res -o build/res.zip
