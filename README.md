@@ -1,5 +1,9 @@
 # ovo-chatslo Android
 
+<p align="center">
+  <img src="banner.png" alt="ovo-chatslo，原生 Android 聊天客户端" width="100%">
+</p>
+
 Android 客户端，Java 编写，纯系统控件，没有 WebView 套壳，不依赖第三方 UI 库。
 
 当前版本：**3.0.61**（versionCode 461）
