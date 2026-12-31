@@ -173,6 +173,7 @@ public class MePage extends FrameLayout {
 
         menuBox.addView(cardGroup("账号",
                 row("account", "我的资料", "昵称、头像、签名", ProfileEditActivity.class),
+                row("person", "帖子主页", "论坛里显示的名字、头像、背景图", ForumAccountActivity.class),
                 row("person", "好友", "好友与新的好友请求", FriendsActivity.class)));
 
         menuBox.addView(cardGroup("互动",
@@ -191,6 +192,9 @@ public class MePage extends FrameLayout {
         menuBox.addView(cardGroup("更多",
                 row("search", "搜索", "找人、找帖子", SearchActivity.class),
                 row("info", "关于", "版本信息与官方群", AboutActivity.class)));
+
+        LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(-1, -2);
+        menuBox.addView(row("person", "注销账号", "永久删除账号，数据清空", AccountDeleteActivity.class), dlp);
 
         TextView logout = Ui.text(c, "退出登录", 15, Ui.DANGER, true);
         logout.setGravity(Gravity.CENTER);

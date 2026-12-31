@@ -1,8 +1,8 @@
 #!/bin/bash
 set -e
 # 版本号只在这里改，其余地方都从这里取
-VER=${VER:-3.0.61}
-VCODE=${VCODE:-461}
+VER=${VER:-3.0.67}
+VCODE=${VCODE:-467}
 SDK=~/android-sdk
 BT=$SDK/build-tools/android-14
 PLAT=$SDK/platform-34/android-34/android.jar
@@ -29,6 +29,13 @@ if [ ! -f build/ks.jks ]; then
   ~/jdk-11.0.21+9/bin/keytool -genkeypair -keystore build/ks.jks -alias ovo -keyalg RSA -keysize 2048 \
     -validity 10000 -storepass ovochats -keypass ovochats \
     -dname "CN=ovo-chatslo,OU=dev,O=ovo,L=NA,S=NA,C=CN" >/dev/null 2>&1
+fi
+
+# 内置 PHP 引擎：把 NDK 编出来的 .so 打进 APK
+if [ -d app/src/main/jniLibs ]; then
+  rm -rf build/nativelib && mkdir -p build/nativelib/lib
+  cp -r app/src/main/jniLibs/* build/nativelib/lib/
+  ( cd build/nativelib && zip -qr ../base.apk lib )
 fi
 
 $BT/zipalign -f 4 build/base.apk build/aligned.apk

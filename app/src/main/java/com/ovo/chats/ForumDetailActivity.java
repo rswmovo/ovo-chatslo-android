@@ -221,6 +221,33 @@ public class ForumDetailActivity extends Activity {
             LinearLayout.LayoutParams vlp = new LinearLayout.LayoutParams(-1, Ui.dp(this, 196));
             vlp.topMargin = Ui.dp(this, 12);
             card.addView(vbox, vlp);
+            android.widget.ImageView cover2 = new android.widget.ImageView(this);
+            cover2.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
+            vbox.addView(cover2, new FrameLayout.LayoutParams(-1, -1));
+            String poster2 = post.optString("poster", post.optString("thumb", ""));
+            if (poster2.isEmpty() && vraw instanceof JSONObject) {
+                JSONObject vo = (JSONObject) vraw;
+                poster2 = vo.optString("poster", vo.optString("thumb", vo.optString("cover", "")));
+            }
+            final String fp2 = poster2.startsWith("http") || poster2.isEmpty() ? poster2
+                    : Config.ORIGIN + (poster2.startsWith("/") ? poster2 : "/" + poster2);
+            final String fv2 = videoUrl.startsWith("http") ? videoUrl : Config.ORIGIN + (videoUrl.startsWith("/") ? videoUrl : "/" + videoUrl);
+            if (!fp2.isEmpty()) {
+                new Thread(() -> {
+                    try {
+                        java.net.HttpURLConnection conn = (java.net.HttpURLConnection) new java.net.URL(fp2).openConnection();
+                        conn.setConnectTimeout(10000);
+                        conn.setReadTimeout(15000);
+                        java.io.InputStream is = conn.getInputStream();
+                        android.graphics.Bitmap b = android.graphics.BitmapFactory.decodeStream(is);
+                        is.close();
+                        conn.disconnect();
+                        if (b != null) cover2.post(() -> cover2.setImageBitmap(b));
+                    } catch (Throwable ignored) { }
+                }).start();
+            } else {
+                VideoPosters.frameAsync(this, fv2, bmp -> cover2.setImageBitmap(bmp));
+            }
             TextView play = Ui.text(this, "▶", 30, Color.WHITE, true);
             play.setGravity(Gravity.CENTER);
             vbox.addView(play, new FrameLayout.LayoutParams(-1, -1));
@@ -729,7 +756,12 @@ public class ForumDetailActivity extends Activity {
                 body.put("audio", audio);
                 Api.post("/forum_reply", body, (res, err) -> {
                     if (err != null || res == null || !Api.ok(res)) {
-                        ToastCompat.show(this, Api.error(res, "语音评论失败"));
+                        String msg = Api.error(res, "语音评论失败");
+                        if (ForumAccountActivity.needsAccountError(err != null ? err : msg)) {
+                            ForumAccountActivity.promptCreate(this, "评论");
+                            return;
+                        }
+                        ToastCompat.show(this, msg);
                         return;
                     }
                     JSONObject fresh = res.optJSONObject("reply");
@@ -857,7 +889,15 @@ public class ForumDetailActivity extends Activity {
             draftClear();
             Api.post("/forum_reply", body, (json, error) -> {
                 if (error != null) { ToastCompat.show(this, error); return; }
-                if (!Api.ok(json)) { ToastCompat.show(this, Api.error(json, "发送失败")); return; }
+                if (!Api.ok(json)) {
+                    String msg = Api.error(json, "发送失败");
+                    if (ForumAccountActivity.needsAccountError(msg)) {
+                        ForumAccountActivity.promptCreate(this, "评论");
+                        return;
+                    }
+                    ToastCompat.show(this, msg);
+                    return;
+                }
                 JSONObject fresh = json.optJSONObject("reply");
                 hideEmptyHint();
                 if (fresh != null) addReplyRow(fresh);

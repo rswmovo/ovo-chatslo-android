@@ -233,6 +233,18 @@ public class ForumPage extends FrameLayout {
         who.addView(Ui.text(c, name, 15, Ui.INK, true));
         who.addView(Ui.text(c, LGTime.string(p.optLong("ts", 0)), 11, Ui.MUTED, false));
 
+        /* 点头像或名字进帖子主页 */
+        final String authorUid = Api.str(p, "uid", "");
+        if (!authorUid.isEmpty() && !"0".equals(authorUid)) {
+            View.OnClickListener open = v -> {
+                Intent home = new Intent(c, ForumAccountActivity.class);
+                home.putExtra("uid", authorUid);
+                c.startActivity(home);
+            };
+            av.setOnClickListener(open);
+            who.setOnClickListener(open);
+        }
+
         TextView text = Ui.text(c, p.optString("text", ""), 15, Ui.INK, false);
         text.setLineSpacing(Ui.dp(c, 3), 1f);
         text.setMaxLines(6);
@@ -278,7 +290,35 @@ public class ForumPage extends FrameLayout {
             LinearLayout.LayoutParams vlp = new LinearLayout.LayoutParams(-1, Ui.dp(c, 120));
             vlp.topMargin = Ui.dp(c, 8);
             card.addView(vbox, vlp);
-            TextView vlabel = Ui.text(c, "▶  视频", 13, Color.WHITE, true);
+            android.widget.ImageView cover = new android.widget.ImageView(c);
+            cover.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
+            vbox.addView(cover, new FrameLayout.LayoutParams(-1, -1));
+            String poster = "";
+            if (vraw instanceof JSONObject) {
+                JSONObject vo = (JSONObject) vraw;
+                poster = vo.optString("poster", vo.optString("thumb", vo.optString("cover", "")));
+            }
+            if (poster.isEmpty()) poster = p.optString("poster", p.optString("thumb", ""));
+            final String fposter = poster.startsWith("http") || poster.isEmpty() ? poster
+                    : Config.ORIGIN + (poster.startsWith("/") ? poster : "/" + poster);
+            final String fvideo = vurl.startsWith("http") ? vurl : Config.ORIGIN + (vurl.startsWith("/") ? vurl : "/" + vurl);
+            if (!fposter.isEmpty()) {
+                new Thread(() -> {
+                    try {
+                        java.net.HttpURLConnection conn = (java.net.HttpURLConnection) new java.net.URL(fposter).openConnection();
+                        conn.setConnectTimeout(10000);
+                        conn.setReadTimeout(15000);
+                        java.io.InputStream is = conn.getInputStream();
+                        android.graphics.Bitmap b = android.graphics.BitmapFactory.decodeStream(is);
+                        is.close();
+                        conn.disconnect();
+                        if (b != null) cover.post(() -> cover.setImageBitmap(b));
+                    } catch (Throwable ignored) { }
+                }).start();
+            } else {
+                VideoPosters.frameAsync(c, fvideo, bmp -> cover.setImageBitmap(bmp));
+            }
+            TextView vlabel = Ui.text(c, "▶", 26, Color.WHITE, true);
             vlabel.setGravity(Gravity.CENTER);
             vbox.addView(vlabel, new FrameLayout.LayoutParams(-1, -1));
         }

@@ -1161,7 +1161,20 @@ public class ChatActivity extends Activity {
             thumb.setScaleType(ImageView.ScaleType.CENTER_CROP);
             thumb.setClipToOutline(true);
             String local = m.optString("local", "");
-            if (!local.isEmpty()) thumb.setImageBitmap(videoFrame(local));
+            String posterPath = m.optString("poster_path", "");
+            String posterUrl = posterField(m);
+            if (!posterPath.isEmpty() && new File(posterPath).exists()) {
+                Bitmap pb = android.graphics.BitmapFactory.decodeFile(posterPath);
+                if (pb != null) thumb.setImageBitmap(pb);
+            } else if (!local.isEmpty()) {
+                final ImageView tv = thumb;
+                VideoPosters.frameAsync(this, local, tv::setImageBitmap);
+            } else {
+                final ImageView tv = thumb;
+                final String src = videoSource(m);
+                if (!src.isEmpty()) VideoPosters.frameAsync(this, src, tv::setImageBitmap);
+                else if (!posterUrl.isEmpty()) loadImageInto(thumb, posterUrl);
+            }
             vid.addView(thumb, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
             LineIcon play = new LineIcon(this); play.setMode(LineIcon.PLAY); play.setIconColor(Color.WHITE);
             vid.addView(play, new FrameLayout.LayoutParams(Ui.dp(this, 40), Ui.dp(this, 40), Gravity.CENTER));
@@ -1856,6 +1869,60 @@ public class ChatActivity extends Activity {
     private int palette(int seed) {
         int[] c = {0xFF3D8BFF, 0xFF12B76A, 0xFFF79009, 0xFF7A5AF8, 0xFFEE6A5F};
         return c[Math.abs(seed) % c.length];
+    }
+
+    /** 消息里的视频地址（字符串或对象都认） */
+    private String videoSource(JSONObject m) {
+        Object v = m.opt("video");
+        String s = "";
+        if (v instanceof String) s = (String) v;
+        else if (v instanceof JSONObject) {
+            JSONObject o = (JSONObject) v;
+            s = o.optString("url", o.optString("src", ""));
+        }
+        if (s.isEmpty()) s = m.optString("video_url", "");
+        if (s.isEmpty()) return "";
+        return s.startsWith("http") ? s : Config.ORIGIN + (s.startsWith("/") ? s : "/" + s);
+    }
+
+    private String posterField(JSONObject m) {
+        String p = m.optString("poster", "");
+        if (p.isEmpty()) p = m.optString("thumb", "");
+        Object v = m.opt("video");
+        if (p.isEmpty() && v instanceof JSONObject) {
+            JSONObject o = (JSONObject) v;
+            p = o.optString("poster", o.optString("thumb", o.optString("cover", "")));
+        }
+        if (p.isEmpty()) return "";
+        return p.startsWith("http") ? p : Config.ORIGIN + (p.startsWith("/") ? p : "/" + p);
+    }
+
+    private void loadImageInto(final ImageView iv, final String url) {
+        new Thread(() -> {
+            try {
+                java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(url).openConnection();
+                c.setConnectTimeout(10000);
+                c.setReadTimeout(15000);
+                java.io.InputStream is = c.getInputStream();
+                Bitmap b = android.graphics.BitmapFactory.decodeStream(is);
+                is.close();
+                c.disconnect();
+                if (b != null) runOnUiThread(() -> iv.setImageBitmap(b));
+            } catch (Throwable ignored) { }
+        }).start();
+    }
+
+    /** 视频发出去前先本地抽一帧，气泡立刻有封面 */
+    private String makePosterFile(File video) {
+        try {
+            Bitmap pb = VideoPosters.frame(this, video.getAbsolutePath());
+            if (pb == null) return "";
+            File pf = new File(getCacheDir(), "poster_" + System.currentTimeMillis() + ".jpg");
+            FileOutputStream fos = new FileOutputStream(pf);
+            pb.compress(Bitmap.CompressFormat.JPEG, 88, fos);
+            fos.close();
+            return pf.getAbsolutePath();
+        } catch (Throwable t) { return ""; }
     }
 
     private Bitmap videoFrame(String path) {
@@ -2912,7 +2979,13 @@ public class ChatActivity extends Activity {
         File f = copyUri(uri, type);
         if (f == null) { Toast.makeText(this, "读取文件失败", Toast.LENGTH_SHORT).show(); return; }
         JSONObject m = MessageStore.make(type.equals("image") ? "[图片]" : "[视频]", type, true);
-        try { m.put("local", f.getAbsolutePath()); m.put("from", App.myId()); m.put("from_name", App.myName()); } catch (Exception ignored) {}
+        final String posterPath = "video".equals(type) ? makePosterFile(f) : "";
+        try {
+            m.put("local", f.getAbsolutePath());
+            m.put("from", App.myId());
+            m.put("from_name", App.myName());
+            if (!posterPath.isEmpty()) m.put("poster_path", posterPath);
+        } catch (Exception ignored) {}
         MessageStore.append(peer, gid, m);
         renderMessages();
         if (App.guest) {
@@ -2932,6 +3005,26 @@ public class ChatActivity extends Activity {
             try { patch.put(type.equals("image") ? "image" : "video", url); patch.put("status", "sending"); } catch (Exception ignored) {}
             MessageStore.update(peer, gid, m.optString("id"), patch);
             JSONObject extra = new JSONObject(); try { extra.put(type.equals("image") ? "image" : "video", url); } catch (Exception ignored) {}
+            final String posterForUpload = posterPath;
+            final JSONObject extraFinal = extra;
+            if ("video".equals(type) && !posterForUpload.isEmpty()) {
+                /* 封面也传上去，别人那边看到的就不是黑块 */
+                File pf = new File(posterForUpload);
+                final String mid = m.optString("id");
+                Api.upload(pf, (pj, perr) -> {
+                    String purl = Api.str(pj, "url", "");
+                    JSONObject pdata = Api.obj(pj, "data");
+                    if (purl.isEmpty() && pdata != null) purl = Api.str(pdata, "url", Api.str(pdata, "path", ""));
+                    if (!purl.isEmpty()) {
+                        JSONObject p2 = new JSONObject();
+                        try { p2.put("poster", purl); extraFinal.put("poster", purl); } catch (Exception ignored) {}
+                        MessageStore.update(peer, gid, mid, p2);
+                        renderMessages();
+                    }
+                    sendToServer(m, type, "", extraFinal);
+                });
+                return;
+            }
             sendToServer(m, type, "", extra);
         });
     }

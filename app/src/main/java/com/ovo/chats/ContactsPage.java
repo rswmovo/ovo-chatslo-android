@@ -93,6 +93,7 @@ public class ContactsPage extends FrameLayout {
         entry(c, "论坛", "text.bubble.fill", () -> c.startActivity(new Intent(c, ForumActivity.class)));
         entry(c, "好友请求", "person.badge.plus", () -> c.startActivity(new Intent(c, FriendRequestsActivity.class)));
         entry(c, "消息", "bell.fill", () -> c.startActivity(new Intent(c, NotifActivity.class)));
+        aiEntry(c);
         entryBadge(c, "跨年倒计时", "calendar", "2027", () -> c.startActivity(new Intent(c, NewYearActivity.class)));
         loadFriends(c);
     }
@@ -128,6 +129,43 @@ public class ContactsPage extends FrameLayout {
         TextView arrow = MIcon.make(c, "chevron.right", 16, Ui.MUTED);
         row.addView(arrow, Ui.lp(Ui.dp(c, 18), Ui.dp(c, 18)));
         row.setOnClickListener(v -> action.run());
+        listBox.addView(row);
+    }
+
+    /** AI 入口：渐变徽标 + 副标题，别再用一个灰图标糊着 */
+    private void aiEntry(Context c) {
+        LinearLayout row = Ui.row(c);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(Ui.dp(c, 12), Ui.dp(c, 10), Ui.dp(c, 12), Ui.dp(c, 10));
+        row.setBackground(Ui.ripple(Ui.SOFT, Ui.dp(c, 16)));
+        LinearLayout.LayoutParams lp = Ui.lp(-1, -2);
+        lp.bottomMargin = Ui.dp(c, 8);
+        row.setLayoutParams(lp);
+
+        android.widget.FrameLayout badge = new android.widget.FrameLayout(c);
+        android.graphics.drawable.GradientDrawable gd = new android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+                new int[]{0xFF7D5CF5, 0xFF42A3FF});
+        gd.setCornerRadius(Ui.dp(c, 13));
+        badge.setBackground(gd);
+        TextView ic = MIcon.make(c, "sparkles", 19, android.graphics.Color.WHITE);
+        ic.setGravity(Gravity.CENTER);
+        android.widget.FrameLayout.LayoutParams ilp = new android.widget.FrameLayout.LayoutParams(
+                Ui.dp(c, 36), Ui.dp(c, 36));
+        ilp.gravity = Gravity.CENTER;
+        badge.addView(ic, ilp);
+        row.addView(badge, Ui.lp(Ui.dp(c, 36), Ui.dp(c, 36)));
+
+        LinearLayout col = Ui.column(c);
+        LinearLayout.LayoutParams clp = Ui.lp(0, -2, 1f);
+        clp.leftMargin = Ui.dp(c, 10);
+        row.addView(col, clp);
+        col.addView(Ui.text(c, "AI", 16, Ui.INK, true));
+        col.addView(Ui.text(c, "小欧 · 聊天 / 发帖 / 改设置都能干", 11, Ui.MUTED, false));
+
+        TextView arrow = MIcon.make(c, "chevron.right", 16, Ui.MUTED);
+        row.addView(arrow, Ui.lp(Ui.dp(c, 18), Ui.dp(c, 18)));
+        row.setOnClickListener(v -> c.startActivity(new Intent(c, AiChatActivity.class)));
         listBox.addView(row);
     }
 

@@ -249,7 +249,16 @@ public class ForumComposeActivity extends Activity {
             if (!videoUrl.isEmpty()) req.put("video", videoUrl);
             Api.post("/forum_post", req, (json, error) -> {
                 if (error != null) { fail(error); return; }
-                if (!Api.ok(json)) { fail(Api.error(json, "发布失败")); return; }
+                if (!Api.ok(json)) {
+                    String msg = Api.error(json, "发布失败");
+                    if (ForumAccountActivity.needsAccountError(msg)) {
+                        fail("");
+                        ForumAccountActivity.promptCreate(this, "发帖");
+                        return;
+                    }
+                    fail(msg);
+                    return;
+                }
                 status.setText("已发布");
                 ForumCache.needReload = true;
                 setResult(RESULT_OK);
