@@ -143,17 +143,14 @@ public class ContactsPage extends FrameLayout {
         row.setLayoutParams(lp);
 
         android.widget.FrameLayout badge = new android.widget.FrameLayout(c);
-        android.graphics.drawable.GradientDrawable gd = new android.graphics.drawable.GradientDrawable(
-                android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
-                new int[]{0xFF7D5CF5, 0xFF42A3FF});
+        android.graphics.drawable.GradientDrawable gd = new android.graphics.drawable.GradientDrawable();
+        gd.setColor(0xFFFFFFFF);
         gd.setCornerRadius(Ui.dp(c, 13));
         badge.setBackground(gd);
-        TextView ic = MIcon.make(c, "sparkles", 19, android.graphics.Color.WHITE);
-        ic.setGravity(Gravity.CENTER);
-        android.widget.FrameLayout.LayoutParams ilp = new android.widget.FrameLayout.LayoutParams(
-                Ui.dp(c, 36), Ui.dp(c, 36));
-        ilp.gravity = Gravity.CENTER;
-        badge.addView(ic, ilp);
+        android.widget.ImageView face = new android.widget.ImageView(c);
+        face.setImageResource(R.drawable.ai_avatar);
+        face.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
+        badge.addView(face, new android.widget.FrameLayout.LayoutParams(-1, -1));
         row.addView(badge, Ui.lp(Ui.dp(c, 36), Ui.dp(c, 36)));
 
         LinearLayout col = Ui.column(c);

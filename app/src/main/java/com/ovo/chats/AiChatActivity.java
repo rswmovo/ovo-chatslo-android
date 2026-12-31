@@ -564,18 +564,18 @@ public class AiChatActivity extends Activity {
         }).start();
     }
 
-    /** AI 头像：默认渐变徽标，长按换成相册里的图 */
+    /** AI 头像：默认用自带的那张脸，长按换成相册里的图 */
     private android.view.View aiBadge() {
         FrameLayout box = new FrameLayout(this);
-        android.graphics.drawable.GradientDrawable gd = new android.graphics.drawable.GradientDrawable(
-                android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
-                new int[]{0xFF7D5CF5, 0xFF42A3FF});
+        android.graphics.drawable.GradientDrawable gd = new android.graphics.drawable.GradientDrawable();
+        gd.setColor(0xFFFFFFFF);
         gd.setCornerRadius(Ui.dp(this, 11));
         box.setBackground(gd);
-        TextView ic = MIcon.make(this, "sparkles", 18, Color.WHITE);
-        FrameLayout.LayoutParams ilp = new FrameLayout.LayoutParams(Ui.dp(this, 18), Ui.dp(this, 18));
-        ilp.gravity = Gravity.CENTER;
-        box.addView(ic, ilp);
+        android.widget.ImageView face = new android.widget.ImageView(this);
+        face.setImageResource(R.drawable.ai_avatar);
+        face.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
+        face.setPadding(Ui.dp(this, 2), Ui.dp(this, 2), Ui.dp(this, 2), Ui.dp(this, 2));
+        box.addView(face, new FrameLayout.LayoutParams(-1, -1));
         android.widget.ImageView photo = new android.widget.ImageView(this);
         photo.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
         photo.setClipToOutline(true);

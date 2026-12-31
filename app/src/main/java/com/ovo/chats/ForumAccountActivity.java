@@ -27,6 +27,8 @@ public class ForumAccountActivity extends PageBase {
     @Override protected void onBuild() {
         uid = getIntent() == null ? "" : getIntent().getStringExtra("uid");
         if (uid == null) uid = "";
+        // 传成自己的 uid 也当本人主页，自己不能关注自己
+        if (!uid.isEmpty() && uid.equals(String.valueOf(App.myId()))) uid = "";
         setTitle2(uid.isEmpty() ? "我的帖子主页" : "帖子主页");
         body.setPadding(0, 0, 0, Ui.dp(this, 34));
 

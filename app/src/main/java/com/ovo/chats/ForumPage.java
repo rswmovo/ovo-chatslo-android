@@ -50,6 +50,11 @@ public class ForumPage extends FrameLayout {
         headRow = head;
         col.addView(head);
         head.addView(Ui.title(c, "论坛", 24), new LinearLayout.LayoutParams(0, -2, 1f));
+        TextView me = MIcon.make(c, "person.crop.circle", 20, Ui.MUTED);
+        me.setGravity(Gravity.CENTER);
+        me.setBackground(Ui.ripple(Ui.SOFT, Ui.dp(c, 18)));
+        head.addView(me, new LinearLayout.LayoutParams(Ui.dp(c, 36), Ui.dp(c, 36)));
+        me.setOnClickListener(v -> c.startActivity(new android.content.Intent(c, ForumAccountActivity.class)));
         TextView fav = MIcon.make(c, "bookmark", 20, Ui.MUTED);
         fav.setGravity(Gravity.CENTER);
         fav.setBackground(Ui.ripple(Ui.SOFT, Ui.dp(c, 18)));
