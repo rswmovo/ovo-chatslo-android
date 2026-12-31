@@ -1,5 +1,8 @@
 #!/bin/bash
 set -e
+# 版本号只在这里改，其余地方都从这里取
+VER=${VER:-3.0.61}
+VCODE=${VCODE:-461}
 SDK=~/android-sdk
 BT=$SDK/build-tools/android-14
 PLAT=$SDK/platform-34/android-34/android.jar
@@ -11,7 +14,7 @@ $BT/aapt2 compile --dir app/src/main/res -o build/res.zip
 $BT/aapt2 link -o build/base.apk -I $PLAT \
   --manifest app/src/main/AndroidManifest.xml -R build/res.zip --auto-add-overlay -A app/src/main/assets \
   --java build/gen --min-sdk-version 23 --target-sdk-version 34 \
-  --version-code 461 --version-name 3.0.61
+  --version-code $VCODE --version-name $VER
 
 find build/gen -name "R.java" > build/sources.txt
 find app/src/main/java -name "*.java" >> build/sources.txt
@@ -30,5 +33,5 @@ fi
 
 $BT/zipalign -f 4 build/base.apk build/aligned.apk
 $BT/apksigner sign --ks build/ks.jks --ks-pass pass:ovochats --key-pass pass:ovochats \
-  --out ovo-chatslo-android-3.0.61.apk build/aligned.apk
-$BT/apksigner verify ovo-chatslo-android-3.0.61.apk && ls -la ovo-chatslo-android-3.0.61.apk
+  --out ovo-chatslo-android-$VER.apk build/aligned.apk
+$BT/apksigner verify ovo-chatslo-android-$VER.apk && ls -la ovo-chatslo-android-$VER.apk

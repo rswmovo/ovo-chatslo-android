@@ -9,6 +9,7 @@ import android.view.Gravity;
 import android.view.View;
 import android.widget.EditText;
 import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -123,10 +124,10 @@ public class AiPage extends FrameLayout {
         LinearLayout box = Ui.column(getContext());
         box.setGravity(Gravity.CENTER);
         box.setPadding(0, Ui.dp(getContext(), 60), 0, 0);
-        TextView mark = Ui.text(getContext(), "AI", 20, 0xFFFFFFFF, true);
-        mark.setGravity(Gravity.CENTER);
-        mark.setBackground(Ui.shape(Ui.GREEN, Ui.dp(getContext(), 26)));
-        box.addView(mark, new LinearLayout.LayoutParams(Ui.dp(getContext(), 56), Ui.dp(getContext(), 56)));
+        ImageView mark = new ImageView(getContext());
+        mark.setImageResource(R.drawable.ai_mark);
+        mark.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        box.addView(mark, new LinearLayout.LayoutParams(Ui.dp(getContext(), 64), Ui.dp(getContext(), 64)));
         TextView tip = Ui.text(getContext(), "问点什么吧\n比如：帮我解释一下 HTTP 和 HTTPS 的区别", 14, Ui.MUTED, false);
         tip.setGravity(Gravity.CENTER);
         tip.setLineSpacing(Ui.dp(getContext(), 5), 1f);
@@ -206,10 +207,10 @@ public class AiPage extends FrameLayout {
         rlp.topMargin = Ui.dp(c, 10);
         row.setLayoutParams(rlp);
         if (!mine) {
-            TextView face = Ui.text(c, "AI", 9.5f, Color.WHITE, true);
-            face.setGravity(Gravity.CENTER);
-            face.setBackground(Ui.shape(Ui.GREEN_DARK, Ui.dp(c, 12)));
-            LinearLayout.LayoutParams fp = new LinearLayout.LayoutParams(Ui.dp(c, 24), Ui.dp(c, 24));
+            ImageView face = new ImageView(c);
+            face.setImageResource(R.drawable.ai_mark);
+            face.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            LinearLayout.LayoutParams fp = new LinearLayout.LayoutParams(Ui.dp(c, 26), Ui.dp(c, 26));
             fp.rightMargin = Ui.dp(c, 8);
             fp.gravity = Gravity.TOP;
             row.addView(face, fp);
