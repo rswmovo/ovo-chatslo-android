@@ -16,7 +16,7 @@ public class ForumAccountActivity extends PageBase {
     private String uid = "";
     private JSONObject account = null;
     private boolean exists = false;
-    private TextView nameView, bioView, statView, actionBtn;
+    private TextView nameView, bioView, statView, actionBtn, ipView;
     private CircleImageView avatar;
     private ImageView bgView;
     private LinearLayout postsBox;
@@ -80,20 +80,39 @@ public class ForumAccountActivity extends PageBase {
         slp.topMargin = Ui.dp(this, 306);
         hero.addView(statView, slp);
 
+        ipView = Ui.text(this, "", 11, Ui.MUTED, false);
+        ipView.setGravity(Gravity.CENTER);
+        ipView.setVisibility(View.GONE);
+        FrameLayout.LayoutParams iplp = new FrameLayout.LayoutParams(-1, -2);
+        iplp.topMargin = Ui.dp(this, 328);
+        hero.addView(ipView, iplp);
+
         actionBtn = Ui.text(this, "编辑资料", 13.5f, 0xFFFFFFFF, true);
         actionBtn.setGravity(Gravity.CENTER);
         actionBtn.setBackground(Ui.ripple(Ui.GREEN, Ui.dp(this, 20)));
         FrameLayout.LayoutParams alp2 = new FrameLayout.LayoutParams(Ui.dp(this, 168), Ui.dp(this, 40));
         alp2.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
-        alp2.topMargin = Ui.dp(this, 338);
+        alp2.topMargin = Ui.dp(this, 348);
         hero.addView(actionBtn, alp2);
         actionBtn.setOnClickListener(v -> onAction());
     }
 
     private boolean mine() { return uid == null || uid.isEmpty(); }
 
+    /** 服务端分享码查他人主页时会返回 IP 归属，字段名按常见命名兜一遍 */
+    private String ipText(JSONObject acc) {
+        if (acc == null) return "";
+        String[] keys = {"ip", "ipLocation", "iploc", "ip_area", "ipArea", "loginIp",
+                "location", "region", "area", "province", "city", "addr", "address"};
+        for (String k : keys) {
+            String v = Api.str(acc, k, "");
+            if (!v.isEmpty() && !"null".equals(v) && !"0".equals(v)) return "IP · " + v;
+        }
+        return "";
+    }
+
     private void loadAccount() {
-        String path = mine() ? "/facc" : "/facc_of?id=" + uid;
+        String path = mine() ? "/facc" : "/facc_of?id=" + uid + "&sharecode=2AADU6GCOD";
         Api.get(path, (json, error) -> {
             if (error != null || json == null) {
                 ToastCompat.show(this, "加载失败，请检查网络");
@@ -125,6 +144,10 @@ public class ForumAccountActivity extends PageBase {
         } else {
             statView.setText(isMine ? "论坛里的帖子和评论都会用这里的名字和头像" : "没有帖子主页");
         }
+
+        String ip = ipText(acc);
+        ipView.setText(ip);
+        ipView.setVisibility(ip.isEmpty() ? View.GONE : View.VISIBLE);
 
         String avatarUrl = Api.str(acc, "avatar", "");
         if (!avatarUrl.isEmpty() && !"null".equals(avatarUrl)) ImageLoader.load(avatarUrl, avatar);

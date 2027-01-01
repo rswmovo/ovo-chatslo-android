@@ -60,55 +60,84 @@ public class SearchActivity extends Activity {
         scroll.addView(results);
     }
 
+    private int seq = 0;
+
     private void search(final String q) {
         results.removeAllViews();
         if (q.isEmpty()) return;
+        final int mySeq = ++seq;
+        postTip("正在翻查帖子…");
         Api.get("/users", (json, error) -> {
-            if (json == null) return;
+            if (json == null || mySeq != seq) return;
             JSONArray users = json.optJSONArray("users");
-            if (users == null) return;
-            int shown = 0;
-            for (int i = 0; i < users.length(); i++) {
-                JSONObject u = users.optJSONObject(i);
-                if (u == null) continue;
-                String name = u.optString("name", "");
-                if (!name.toLowerCase().contains(q.toLowerCase())) continue;
-                results.addView(userRow(u));
-                shown++;
+            if (users != null) {
+                int shown = 0;
+                for (int i = 0; i < users.length(); i++) {
+                    JSONObject u = users.optJSONObject(i);
+                    if (u == null) continue;
+                    String name = u.optString("name", "");
+                    if (!name.toLowerCase().contains(q.toLowerCase())) continue;
+                    results.addView(userRow(u));
+                    shown++;
+                }
+                if (shown > 0) results.addView(sectionTitle("用户"));
             }
-            if (shown > 0) results.addView(sectionTitle("帖子"));
-            searchPosts(q);
+            searchPosts(q, mySeq, 1, 0);
         });
     }
 
-    private void searchPosts(final String q) {
-        try {
-            JSONObject body = new JSONObject();
-            body.put("q", q);
-            Api.post("/forum_posts", body, (json, error) -> {
-                if (json == null) return;
-                JSONArray posts = json.optJSONArray("posts");
-                if (posts == null) return;
+    /** 帖子搜索：服务端没有搜索接口，按页翻论坛列表在本地匹配，最多翻 25 页 */
+    private void searchPosts(final String q, final int mySeq, final int page, final int scanned) {
+        if (mySeq != seq) return;
+        Api.get("/forum_posts?page=" + page + "&size=20", (json, error) -> {
+            if (mySeq != seq) return;
+            if (error != null || json == null) { finishSearch(scanned); return; }
+            JSONArray posts = json.optJSONArray("posts");
+            int total = scanned;
+            if (posts != null) {
+                String lower = q.toLowerCase();
                 for (int i = 0; i < posts.length(); i++) {
                     JSONObject p = posts.optJSONObject(i);
                     if (p == null) continue;
-                    LinearLayout row = Ui.column(this);
-                    row.setBackground(Ui.shape(Ui.SOFT, Ui.dp(this, 14)));
-                    row.setPadding(Ui.dp(this, 12), Ui.dp(this, 10), Ui.dp(this, 12), Ui.dp(this, 10));
-                    LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(-1, -2);
-                    rlp.bottomMargin = Ui.dp(this, 8);
-                    results.addView(row, rlp);
-                    row.addView(Ui.text(this, p.optString("text", ""), 13, Ui.INK, false));
-                    row.addView(Ui.text(this, p.optString("name", ""), 11, Ui.MUTED, false));
-                    final JSONObject post = p;
-                    row.setOnClickListener(v -> {
-                        Intent it = new Intent(this, ForumDetailActivity.class);
-                        it.putExtra("post", post.toString());
-                        startActivity(it);
-                    });
+                    total++;
+                    String hay = (p.optString("text", "") + " " + p.optString("name", "")
+                            + " " + p.optJSONArray("tags")).toLowerCase();
+                    if (hay.contains(lower)) results.addView(postRow(p));
                 }
-            });
-        } catch (Exception ignored) {}
+            }
+            boolean more = posts != null && posts.length() > 0 && json.optBoolean("hasMore", false);
+            if (more && page < 25) searchPosts(q, mySeq, page + 1, total);
+            else finishSearch(total);
+        });
+    }
+
+    private void finishSearch(int scanned) {
+        if (scanned <= 0) { postTip("没有找到，换个词试试"); return; }
+        postTip("翻查了 " + scanned + " 条帖子");
+    }
+
+    private void postTip(String s) {
+        TextView t = Ui.text(this, s, 12, Ui.MUTED, false);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+        lp.bottomMargin = Ui.dp(this, 8);
+        results.addView(t, lp);
+    }
+
+    private View postRow(final JSONObject p) {
+        LinearLayout row = Ui.column(this);
+        row.setBackground(Ui.shape(Ui.SOFT, Ui.dp(this, 14)));
+        row.setPadding(Ui.dp(this, 12), Ui.dp(this, 10), Ui.dp(this, 12), Ui.dp(this, 10));
+        LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(-1, -2);
+        rlp.bottomMargin = Ui.dp(this, 8);
+        row.setLayoutParams(rlp);
+        row.addView(Ui.text(this, p.optString("text", ""), 13, Ui.INK, false));
+        row.addView(Ui.text(this, p.optString("name", ""), 11, Ui.MUTED, false));
+        row.setOnClickListener(v -> {
+            Intent it = new Intent(this, ForumDetailActivity.class);
+            it.putExtra("post", p.toString());
+            startActivity(it);
+        });
+        return row;
     }
 
     private View sectionTitle(String s) {

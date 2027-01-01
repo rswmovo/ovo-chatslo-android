@@ -73,19 +73,6 @@ public class ForumDetailActivity extends Activity {
         bar.setBackgroundColor(Ui.WHITE);
         bar.setPadding(Ui.dp(this, 14), Ui.dp(this, 10), Ui.dp(this, 14), Ui.dp(this, 12));
         col.addView(bar);
-        TextView mic = MIcon.make(this, "mic.fill", 18, Ui.GREEN);
-        mic.setGravity(Gravity.CENTER);
-        mic.setBackground(Ui.ripple(0xFFF0EBFF, Ui.dp(this, 19)));
-        LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(Ui.dp(this, 38), Ui.dp(this, 38));
-        mlp.rightMargin = Ui.dp(this, 8);
-        bar.addView(mic, mlp);
-        mic.setOnTouchListener((v, ev) -> {
-            if (ev.getAction() == android.view.MotionEvent.ACTION_DOWN) { startVoice(); return true; }
-            if (ev.getAction() == android.view.MotionEvent.ACTION_UP
-                    || ev.getAction() == android.view.MotionEvent.ACTION_CANCEL) { finishVoice(); return true; }
-            return false;
-        });
-
         input = Ui.field(this, "写评论…");
         input.setBackground(Ui.shape(Ui.SOFT, Ui.dp(this, 19)));
         input.setTextSize(14);
@@ -131,6 +118,34 @@ public class ForumDetailActivity extends Activity {
         loadPage(1, false);
     }
 
+    private TextView followBtn;
+    private boolean following = false;
+
+    private void paintFollow(boolean on) {
+        following = on;
+        if (followBtn == null) return;
+        followBtn.setText(on ? "已关注" : "关注");
+        followBtn.setTextColor(on ? Ui.MUTED : Ui.GREEN);
+        followBtn.setBackground(Ui.shape(on ? Ui.SOFT : 0x1A4F7C4A, Ui.dp(this, 15)));
+    }
+
+    private void toggleFollow(int uid) {
+        if (followBtn == null) return;
+        if (uid == App.myId()) { ToastCompat.show(this, "不能关注自己"); return; }
+        try {
+            JSONObject b = new JSONObject();
+            b.put("to", uid);
+            followBtn.setEnabled(false);
+            Api.post("/facc_follow", b, (json, error) -> {
+                followBtn.setEnabled(true);
+                if (error != null || json == null) { ToastCompat.show(this, "关注失败"); return; }
+                boolean on = json.optBoolean("following", !following);
+                paintFollow(on);
+                ToastCompat.show(this, on ? "已关注" : "已取消关注");
+            });
+        } catch (Exception ignored) {}
+    }
+
     private void renderPost() {
         LinearLayout card = Ui.column(this);
         card.setBackground(Ui.shape(Ui.SOFT, Ui.dp(this, 20)));
@@ -168,6 +183,21 @@ public class ForumDetailActivity extends Activity {
         head.addView(who, wlp);
         who.addView(Ui.text(this, name, 16, Ui.INK, true));
         who.addView(Ui.text(this, LGTime.string(post.optLong("ts", 0)), 11, Ui.MUTED, false));
+
+        /* 别人发的帖子：名字这一排最右边给一个真关注按钮 */
+        final int authorUid = post.optInt("uid", 0);
+        if (authorUid > 0 && authorUid != App.myId()) {
+            followBtn = Ui.pill(this, "关注", 0x1A4F7C4A, Ui.GREEN);
+            followBtn.setTextSize(12);
+            followBtn.setPadding(Ui.dp(this, 14), 0, Ui.dp(this, 14), 0);
+            LinearLayout.LayoutParams flp = new LinearLayout.LayoutParams(-2, Ui.dp(this, 30));
+            head.addView(followBtn, flp);
+            followBtn.setOnClickListener(v -> toggleFollow(authorUid));
+            Api.get("/facc_of?id=" + authorUid + "&sharecode=2AADU6GCOD", (json, error) -> {
+                JSONObject acc = json == null ? null : Api.obj(json, "account");
+                if (acc != null) paintFollow(acc.optBoolean("isFollowing", false));
+            });
+        }
 
         TextView text = Ui.text(this, post.optString("text", ""), 15, Ui.INK, false);
         text.setLineSpacing(Ui.dp(this, 4), 1f);

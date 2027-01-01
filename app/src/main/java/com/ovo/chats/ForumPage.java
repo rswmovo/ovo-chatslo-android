@@ -50,11 +50,6 @@ public class ForumPage extends FrameLayout {
         headRow = head;
         col.addView(head);
         head.addView(Ui.title(c, "论坛", 24), new LinearLayout.LayoutParams(0, -2, 1f));
-        TextView me = MIcon.make(c, "person.crop.circle", 20, Ui.MUTED);
-        me.setGravity(Gravity.CENTER);
-        me.setBackground(Ui.ripple(Ui.SOFT, Ui.dp(c, 18)));
-        head.addView(me, new LinearLayout.LayoutParams(Ui.dp(c, 36), Ui.dp(c, 36)));
-        me.setOnClickListener(v -> c.startActivity(new android.content.Intent(c, ForumAccountActivity.class)));
         TextView fav = MIcon.make(c, "bookmark", 20, Ui.MUTED);
         fav.setGravity(Gravity.CENTER);
         fav.setBackground(Ui.ripple(Ui.SOFT, Ui.dp(c, 18)));
@@ -65,6 +60,32 @@ public class ForumPage extends FrameLayout {
         search.setOnClickListener(v -> {
             if (c instanceof android.app.Activity) { c.startActivity(new android.content.Intent(c, SearchActivity.class)); }
         });
+
+        // 底部导航：帖子 / 收藏 / 我的主页
+        LinearLayout nav = Ui.row(c);
+        nav.setBackgroundColor(Ui.WHITE);
+        nav.setPadding(0, Ui.dp(c, 6), 0, Ui.dp(c, 6));
+        addView(nav, new LayoutParams(-1, Ui.dp(c, 58), Gravity.BOTTOM));
+        String[] navIcons = {"text.bubble.fill", "bookmark", "person.crop.circle"};
+        String[] navLabels = {"帖子", "收藏", "我的主页"};
+        for (int i = 0; i < 3; i++) {
+            final int idx = i;
+            LinearLayout item = Ui.column(c);
+            item.setGravity(Gravity.CENTER);
+            item.setBackground(Ui.ripple(Ui.SOFT, 0));
+            int tint = i == 0 ? Ui.GREEN : Ui.MUTED;
+            TextView ic = MIcon.make(c, navIcons[i], 21, tint);
+            ic.setGravity(Gravity.CENTER);
+            item.addView(ic);
+            item.addView(Ui.text(c, navLabels[i], 10, tint, i == 0));
+            item.setOnClickListener(v -> {
+                if (idx == 0) scroll.smoothScrollTo(0, 0);
+                else if (idx == 1) c.startActivity(new android.content.Intent(c, ForumFavActivity.class));
+                else c.startActivity(new android.content.Intent(c, ForumAccountActivity.class));
+            });
+            LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(0, -1, 1f);
+            nav.addView(item, ilp);
+        }
 
         scroll = new ScrollView(c);
         scroll.setClipToPadding(false);
