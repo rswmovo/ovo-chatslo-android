@@ -38,7 +38,7 @@ public class ForumAccountActivity extends PageBase {
         postsBox = Ui.column(this);
         postsBox.setPadding(Ui.dp(this, 16), Ui.dp(this, 8), Ui.dp(this, 16), 0);
         body.addView(postsBox, Ui.lp(-1, -2));
-        attachForumTabs(2);
+        attachForumTabs(3);
 
         loadAccount();
     }

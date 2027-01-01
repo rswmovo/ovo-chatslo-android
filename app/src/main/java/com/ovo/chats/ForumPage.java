@@ -66,9 +66,9 @@ public class ForumPage extends FrameLayout {
         nav.setBackgroundColor(Ui.WHITE);
         nav.setPadding(0, Ui.dp(c, 6), 0, Ui.dp(c, 6));
         addView(nav, new LayoutParams(-1, Ui.dp(c, 58), Gravity.BOTTOM));
-        String[] navIcons = {"text.bubble.fill", "bookmark", "person.crop.circle"};
-        String[] navLabels = {"帖子", "收藏", "我的主页"};
-        for (int i = 0; i < 3; i++) {
+        String[] navIcons = {"text.bubble.fill", "bookmark", "bubble.left.and.bubble.right", "person.crop.circle"};
+        String[] navLabels = {"帖子", "收藏", "私聊", "我的主页"};
+        for (int i = 0; i < 4; i++) {
             final int idx = i;
             LinearLayout item = Ui.column(c);
             item.setGravity(Gravity.CENTER);
@@ -80,7 +80,12 @@ public class ForumPage extends FrameLayout {
             item.addView(Ui.text(c, navLabels[i], 10, tint, i == 0));
             item.setOnClickListener(v -> {
                 if (idx == 0) scroll.smoothScrollTo(0, 0);
-                else if (idx == 1) {
+                else if (idx == 2) {
+                    android.content.Intent it = new android.content.Intent(c, ForumChatListActivity.class);
+                    it.addFlags(android.content.Intent.FLAG_ACTIVITY_NO_ANIMATION);
+                    c.startActivity(it);
+                    if (c instanceof android.app.Activity) ((android.app.Activity) c).overridePendingTransition(0, 0);
+                } else if (idx == 1) {
                     android.content.Intent it = new android.content.Intent(c, ForumFavActivity.class);
                     it.addFlags(android.content.Intent.FLAG_ACTIVITY_NO_ANIMATION);
                     c.startActivity(it);

@@ -72,9 +72,9 @@ public abstract class PageBase extends Activity {
         bar.setBackgroundColor(Ui.WHITE);
         bar.setPadding(0, Ui.dp(this, 6), 0, Ui.dp(this, 6));
         rootCol.addView(bar, new LinearLayout.LayoutParams(-1, Ui.dp(this, 58)));
-        String[] icons = {"text.bubble.fill", "bookmark", "person.crop.circle"};
-        String[] labels = {"帖子", "收藏", "我的主页"};
-        for (int i = 0; i < 3; i++) {
+        String[] icons = {"text.bubble.fill", "bookmark", "bubble.left.and.bubble.right", "person.crop.circle"};
+        String[] labels = {"帖子", "收藏", "私聊", "我的主页"};
+        for (int i = 0; i < 4; i++) {
             final int idx = i;
             LinearLayout item = Ui.column(this);
             item.setGravity(Gravity.CENTER);
@@ -90,7 +90,8 @@ public abstract class PageBase extends Activity {
                     finish();
                     return;
                 }
-                Class<?> target = idx == 1 ? ForumFavActivity.class : ForumAccountActivity.class;
+                Class<?> target = idx == 1 ? ForumFavActivity.class
+                        : idx == 2 ? ForumChatListActivity.class : ForumAccountActivity.class;
                 Intent it = new Intent(this, target);
                 it.addFlags(Intent.FLAG_ACTIVITY_NO_ANIMATION | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
                 startActivity(it);

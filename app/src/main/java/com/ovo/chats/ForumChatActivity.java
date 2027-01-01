@@ -82,7 +82,14 @@ public class ForumChatActivity extends PageBase {
     }
 
     private static String timeOf(JSONObject m) {
-        double ts = m.optDouble("ts", m.optDouble("time", m.optDouble("createdAt", 0)));
+        return stamp(m.opt("ts") != null ? m.opt("ts") : m.opt("time") != null ? m.opt("time") : m.opt("createdAt"));
+    }
+
+    /** 时间戳转 HH:mm，列表页也共用 */
+    static String stamp(Object raw) {
+        double ts = 0;
+        if (raw instanceof Number) ts = ((Number) raw).doubleValue();
+        else if (raw instanceof String) { try { ts = Double.parseDouble((String) raw); } catch (Exception ignored) { } }
         if (ts > 1e11) ts /= 1000;
         if (ts <= 0) return "";
         return new SimpleDateFormat("HH:mm", Locale.getDefault()).format(new Date((long) ts));
@@ -90,6 +97,14 @@ public class ForumChatActivity extends PageBase {
 
     private void loadHistory() {
         Api.get("/history?to=" + uid, (json, error) -> {
+            if (json != null && !Api.ok(json)) {
+                String why = Api.error(json, "");
+                if (why.contains("关注") || why.contains("互") || why.contains("好友")) {
+                    ToastCompat.show(this, why.isEmpty() ? "互相关注才能私聊" : why);
+                    finish();
+                    return;
+                }
+            }
             if (error != null || json == null) return;
             JSONArray arr = json.optJSONArray("messages");
             if (arr == null) arr = json.optJSONArray("list");
@@ -233,19 +248,10 @@ public class ForumChatActivity extends PageBase {
     static void open(final android.app.Activity from, final String uid, final String name) {
         if (from == null || uid == null || uid.isEmpty()) return;
         if (uid.equals(String.valueOf(App.myId()))) { ToastCompat.show(from, "不能和自己私聊"); return; }
-        Api.get("/facc_of?id=" + uid + "&sharecode=2AADU6GCOD", (json, error) -> {
-            if (error != null || json == null) { ToastCompat.show(from, "加载失败，请检查网络"); return; }
-            JSONObject acc = Api.obj(json, "account");
-            if (acc == null) acc = json;
-            boolean following = acc.optBoolean("isFollowing", false);
-            boolean back = acc.optBoolean("isFollowingMe", false) || acc.optBoolean("isMutual", false)
-                    || acc.optBoolean("mutual", false) || acc.optBoolean("followsMe", false)
-                    || acc.optBoolean("isFollower", false);
-            if (!following || !back) { ToastCompat.show(from, "互相关注才能私聊"); return; }
-            Intent it = new Intent(from, ForumChatActivity.class);
-            it.putExtra("uid", uid);
-            it.putExtra("name", name == null ? "" : name);
-            from.startActivity(it);
-        });
+        /* 本地判互关会把真互关的人挡在门外，交给服务端回话 */
+        Intent it = new Intent(from, ForumChatActivity.class);
+        it.putExtra("uid", uid);
+        it.putExtra("name", name == null ? "" : name);
+        from.startActivity(it);
     }
 }
