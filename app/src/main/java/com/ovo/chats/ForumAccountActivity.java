@@ -30,6 +30,10 @@ public class ForumAccountActivity extends PageBase {
         // 传成自己的 uid 也当本人主页，自己不能关注自己
         if (!uid.isEmpty() && uid.equals(String.valueOf(App.myId()))) uid = "";
         setTitle2(uid.isEmpty() ? "我的帖子主页" : "帖子主页");
+        /* 本人主页右上角一个设置入口，功能都收进去 */
+        if (uid.isEmpty()) {
+            setHeaderAction("设置", () -> startActivity(new Intent(this, ForumAccountSettingsActivity.class)));
+        }
         body.setPadding(0, 0, 0, Ui.dp(this, 34));
 
         buildHero();
@@ -159,10 +163,11 @@ public class ForumAccountActivity extends PageBase {
 
     private void refreshAction() {
         if (mine()) {
-            actionBtn.setText(exists ? "编辑资料" : "创建帖子主页");
-            actionBtn.setBackground(Ui.ripple(Ui.GREEN, Ui.dp(this, 20)));
+            /* 本人主页不摆大按钮，编辑入口在右上角设置里 */
+            actionBtn.setVisibility(View.GONE);
             return;
         }
+        actionBtn.setVisibility(View.VISIBLE);
         boolean following = account != null && account.optBoolean("isFollowing", false);
         actionBtn.setText(following ? "已关注" : "关注");
         actionBtn.setBackground(Ui.ripple(following ? Ui.SOFT : Ui.GREEN, Ui.dp(this, 20)));

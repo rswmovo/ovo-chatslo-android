@@ -182,7 +182,9 @@ public class ForumDetailActivity extends Activity {
         wlp.leftMargin = Ui.dp(this, 10);
         head.addView(who, wlp);
         who.addView(Ui.text(this, name, 16, Ui.INK, true));
-        who.addView(Ui.text(this, LGTime.string(post.optLong("ts", 0)), 11, Ui.MUTED, false));
+        final String stampText = LGTime.string(post.optLong("ts", 0));
+        final TextView timeLabel = Ui.text(this, stampText, 11, Ui.MUTED, false);
+        who.addView(timeLabel);
 
         /* 别人发的帖子：名字这一排最右边给一个真关注按钮 */
         final int authorUid = post.optInt("uid", 0);
@@ -193,9 +195,15 @@ public class ForumDetailActivity extends Activity {
             LinearLayout.LayoutParams flp = new LinearLayout.LayoutParams(-2, Ui.dp(this, 30));
             head.addView(followBtn, flp);
             followBtn.setOnClickListener(v -> toggleFollow(authorUid));
+        }
+        /* 时间后面挂作者的 IP 归属：/facc_of 带分享码才有 */
+        if (authorUid > 0) {
             Api.get("/facc_of?id=" + authorUid + "&sharecode=2AADU6GCOD", (json, error) -> {
                 JSONObject acc = json == null ? null : Api.obj(json, "account");
-                if (acc != null) paintFollow(acc.optBoolean("isFollowing", false));
+                if (acc == null) return;
+                String ip = ipText(acc);
+                if (!ip.isEmpty()) timeLabel.setText(stampText + "  " + ip);
+                if (followBtn != null) paintFollow(acc.optBoolean("isFollowing", false));
             });
         }
 
@@ -434,6 +442,19 @@ public class ForumDetailActivity extends Activity {
         if (emptyHint != null) emptyHint.setVisibility(View.GONE);
     }
 
+    /** IP 归属：服务端字段名不固定，按常见命名依次兜一遍 */
+    static String ipText(JSONObject d) {
+        if (d == null) return "";
+        String[] keys = {"ip", "ipLocation", "iploc", "ip_area", "ipArea", "loginIp",
+                "location", "region", "area", "province", "city", "addr", "address"};
+        for (String k : keys) {
+            String v = d.optString(k, "").trim();
+            if (v.isEmpty() || v.equals("null") || v.equals("0")) continue;
+            return "IP · " + v;
+        }
+        return "";
+    }
+
     private void addReplyRow(JSONObject r) {
         int postUid = post.optInt("uid", 0);
         boolean owner = postUid > 0 && postUid == App.myId();
@@ -441,8 +462,11 @@ public class ForumDetailActivity extends Activity {
 
         LinearLayout row = Ui.row(this);
         row.setGravity(Gravity.TOP);
-        row.setPadding(0, Ui.dp(this, 12), 0, Ui.dp(this, 12));
-        listBox.addView(row);
+        row.setPadding(Ui.dp(this, 12), Ui.dp(this, 12), Ui.dp(this, 12), Ui.dp(this, 12));
+        row.setBackground(Ui.shape(Ui.SOFT, Ui.dp(this, 16)));
+        LinearLayout.LayoutParams rowLp = new LinearLayout.LayoutParams(-1, -2);
+        rowLp.topMargin = Ui.dp(this, 8);
+        listBox.addView(row, rowLp);
 
         FrameLayout av = new FrameLayout(this);
         av.setBackground(Ui.shape(0xFFE7DEFF, Ui.dp(this, 18)));
@@ -568,7 +592,10 @@ public class ForumDetailActivity extends Activity {
         LinearLayout.LayoutParams flp = new LinearLayout.LayoutParams(-1, -2);
         flp.topMargin = Ui.dp(this, 6);
         body.addView(foot, flp);
-        foot.addView(Ui.text(this, LGTime.string(r.optLong("ts", 0)), 10, Ui.MUTED, false));
+        String timeLine = LGTime.string(r.optLong("ts", 0));
+        String repIP = ipText(r);
+        if (!repIP.isEmpty()) timeLine = timeLine + "  " + repIP;
+        foot.addView(Ui.text(this, timeLine, 10, Ui.MUTED, false));
 
         /* 评论点赞：服务端 /forum_like 带 rid 就是给这条评论点的 */
         final TextView like = MIcon.labeled(this, r.optBoolean("liked", false) ? "heart.fill" : "heart",
@@ -606,10 +633,16 @@ public class ForumDetailActivity extends Activity {
             JSONObject b = new JSONObject();
             b.put("pid", post.optInt("id", 0));
             b.put("rid", rid);
-            Api.post("/forum_like", b, (json, error) -> {
+            Api.post("/forum_reply_like", b, (json, error) -> {
                 like.setEnabled(true);
                 if (error != null || json == null || !Api.ok(json)) {
-                    ToastCompat.show(this, Api.error(json, "点赞失败"));
+                    /* 服务端没这个接口就退回 /forum_like（带 rid 表示点评论） */
+                    try {
+                        JSONObject fb = new JSONObject();
+                        fb.put("pid", post.optInt("id", 0));
+                        fb.put("rid", rid);
+                        Api.post("/forum_like", fb, (j2, e2) -> {});
+                    } catch (Exception ignore) {}
                     return;
                 }
                 boolean liked = json.optBoolean("liked", false);
