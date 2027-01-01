@@ -32,31 +32,19 @@ public class ForumChatListActivity extends PageBase {
 
     private void reload() {
         box.removeAllViews();
-        box.addView(Ui.text(this, "加载中…", 13, Ui.MUTED, false));
-        Api.get("/conversations", (json, error) -> {
-            box.removeAllViews();
-            if (json == null) {
-                TextView t = Ui.text(this, "加载失败，下拉重试", 13, Ui.MUTED, false);
-                t.setGravity(Gravity.CENTER);
-                t.setPadding(0, Ui.dp(this, 40), 0, 0);
-                box.addView(t);
-                return;
-            }
-            JSONArray arr = json.optJSONArray("conversations");
-            if (arr == null) arr = json.optJSONArray("list");
-            if (arr == null) arr = json.optJSONArray("data");
-            if (arr == null || arr.length() == 0) {
-                TextView t = Ui.text(this, "还没有私聊", 13, Ui.MUTED, false);
-                t.setGravity(Gravity.CENTER);
-                t.setPadding(0, Ui.dp(this, 40), 0, 0);
-                box.addView(t);
-                return;
-            }
-            for (int i = 0; i < arr.length(); i++) {
-                JSONObject c = arr.optJSONObject(i);
-                if (c != null) box.addView(row(c), Ui.lp(-1, -2));
-            }
-        });
+        /* 只列帖子私聊过的会话，主界面聊天和好友一个都不混进来 */
+        JSONArray arr = ForumChatActivity.threads(this);
+        if (arr.length() == 0) {
+            TextView t = Ui.text(this, "还没有帖子私聊，去帖子里点头像旁边的私聊", 13, Ui.MUTED, false);
+            t.setGravity(Gravity.CENTER);
+            t.setPadding(0, Ui.dp(this, 40), 0, 0);
+            box.addView(t);
+            return;
+        }
+        for (int i = 0; i < arr.length(); i++) {
+            JSONObject c = arr.optJSONObject(i);
+            if (c != null) box.addView(row(c), Ui.lp(-1, -2));
+        }
     }
 
     private View row(JSONObject c) {

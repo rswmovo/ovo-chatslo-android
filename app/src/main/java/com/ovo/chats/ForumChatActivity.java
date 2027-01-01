@@ -36,6 +36,8 @@ public class ForumChatActivity extends PageBase {
     private ScrollView scroll;
     private EditText input;
     private final List<JSONObject> list = new ArrayList<>();
+    private static final String DM_PREFS = "forum_dm";
+    private static final String DM_THREADS = "threads";
 
     @Override protected void onBuild() {
         uid = getIntent() == null ? "" : getIntent().getStringExtra("uid");
@@ -43,6 +45,7 @@ public class ForumChatActivity extends PageBase {
         if (uid == null) uid = "";
         if (name == null) name = "";
         setTitle2(name.isEmpty() ? "私聊" : name);
+        if (name.isEmpty()) resolveName();
         body.setPadding(Ui.dp(this, 12), 0, Ui.dp(this, 12), 0);
 
         scroll = new ScrollView(this);
@@ -95,6 +98,54 @@ public class ForumChatActivity extends PageBase {
         return new SimpleDateFormat("HH:mm", Locale.getDefault()).format(new Date((long) ts));
     }
 
+    /** 帖子账户名跟主界面好友名是两套，单独问 facc_of */
+    private void resolveName() {
+        Api.get("/facc_of?id=" + uid + "&sharecode=2AADU6GCOD", (json, error) -> {
+            if (error != null || json == null) return;
+            JSONObject acc = Api.obj(json, "account");
+            if (acc == null) acc = json;
+            String nm = Api.str(acc, "name", "");
+            if (name.isEmpty() && !nm.isEmpty()) {
+                name = nm;
+                setTitle2(nm);
+            }
+        });
+    }
+
+    /** 记下这是帖子私聊过的会话，供「私聊」那一格列出来 */
+    static void touchThread(android.content.Context ctx, String uid, String name, String avatar, String last, double ts) {
+        if (uid == null || uid.isEmpty()) return;
+        try {
+            android.content.SharedPreferences sp = ctx.getSharedPreferences(DM_PREFS, android.content.Context.MODE_PRIVATE);
+            JSONArray old = new JSONArray(sp.getString(DM_THREADS, "[]"));
+            JSONArray out = new JSONArray();
+            JSONObject hit = null;
+            for (int i = 0; i < old.length(); i++) {
+                JSONObject t = old.optJSONObject(i);
+                if (t == null) continue;
+                if (uid.equals(t.optString("uid", ""))) hit = t;
+                else out.put(t);
+            }
+            if (hit == null) hit = new JSONObject();
+            hit.put("uid", uid);
+            if (name != null && !name.isEmpty()) hit.put("name", name);
+            if (avatar != null && !avatar.isEmpty()) hit.put("avatar", avatar);
+            if (last != null && !last.isEmpty()) hit.put("last", last);
+            hit.put("ts", ts > 0 ? ts : System.currentTimeMillis() / 1000.0);
+            JSONArray finalArr = new JSONArray();
+            finalArr.put(hit);
+            for (int i = 0; i < out.length(); i++) finalArr.put(out.opt(i));
+            sp.edit().putString(DM_THREADS, finalArr.toString()).apply();
+        } catch (Exception ignored) { }
+    }
+
+    static JSONArray threads(android.content.Context ctx) {
+        try {
+            android.content.SharedPreferences sp = ctx.getSharedPreferences(DM_PREFS, android.content.Context.MODE_PRIVATE);
+            return new JSONArray(sp.getString(DM_THREADS, "[]"));
+        } catch (Exception e) { return new JSONArray(); }
+    }
+
     private void loadHistory() {
         Api.get("/history?to=" + uid, (json, error) -> {
             if (json != null && !Api.ok(json)) {
@@ -116,6 +167,14 @@ public class ForumChatActivity extends PageBase {
                     JSONObject m = arr.optJSONObject(i);
                     if (m != null) list.add(m);
                 }
+            }
+            if (!list.isEmpty()) {
+                JSONObject lastMsg = list.get(list.size() - 1);
+                String txt = Api.str(lastMsg, "text", Api.str(lastMsg, "content", ""));
+                if (txt.isEmpty() && !Api.str(lastMsg, "image", "").isEmpty()) txt = "[图片]";
+                double ts = lastMsg.optDouble("ts", lastMsg.optDouble("time", lastMsg.optDouble("createdAt", 0)));
+                if (ts > 1e11) ts /= 1000;
+                touchThread(this, uid, name, "", txt, ts);
             }
             render();
         });
@@ -189,6 +248,7 @@ public class ForumChatActivity extends PageBase {
             render();
             Api.post("/send", b, (json, error) -> {
                 if (error != null || !Api.ok(json)) { ToastCompat.show(this, Api.error(json, "发送失败")); return; }
+                touchThread(this, uid, name, "", text, System.currentTimeMillis() / 1000.0);
                 loadHistory();
             });
         } catch (Exception ignored) {}
@@ -239,6 +299,7 @@ public class ForumChatActivity extends PageBase {
             render();
             Api.post("/send", b, (json, error) -> {
                 if (error != null || !Api.ok(json)) { ToastCompat.show(this, Api.error(json, "图片发送失败")); return; }
+                touchThread(this, uid, name, "", "[图片]", System.currentTimeMillis() / 1000.0);
                 loadHistory();
             });
         } catch (Exception ignored) {}
