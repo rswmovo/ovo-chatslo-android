@@ -1,6 +1,7 @@
 package com.ovo.chats;
 
 import android.app.Activity;
+import android.content.Intent;
 import android.graphics.Color;
 import android.os.Bundle;
 import android.view.Gravity;
@@ -63,6 +64,41 @@ public abstract class PageBase extends Activity {
         headRow.addView(headerAction, lp);
         if (tap != null) headerAction.setOnClickListener(v -> tap.run());
         return headerAction;
+    }
+
+    /** 论坛底部导航：三个 tab 常驻，切换不跳白页 */
+    protected void attachForumTabs(int selected) {
+        LinearLayout bar = Ui.row(this);
+        bar.setBackgroundColor(Ui.WHITE);
+        bar.setPadding(0, Ui.dp(this, 6), 0, Ui.dp(this, 6));
+        rootCol.addView(bar, new LinearLayout.LayoutParams(-1, Ui.dp(this, 58)));
+        String[] icons = {"text.bubble.fill", "bookmark", "person.crop.circle"};
+        String[] labels = {"帖子", "收藏", "我的主页"};
+        for (int i = 0; i < 3; i++) {
+            final int idx = i;
+            LinearLayout item = Ui.column(this);
+            item.setGravity(Gravity.CENTER);
+            item.setBackground(Ui.ripple(Ui.SOFT, 0));
+            int tint = i == selected ? Ui.GREEN : Ui.MUTED;
+            TextView ic = MIcon.make(this, icons[i], 21, tint);
+            ic.setGravity(Gravity.CENTER);
+            item.addView(ic);
+            item.addView(Ui.text(this, labels[i], 10, tint, i == selected));
+            item.setOnClickListener(v -> {
+                if (idx == selected) return;
+                if (idx == 0) {
+                    finish();
+                    return;
+                }
+                Class<?> target = idx == 1 ? ForumFavActivity.class : ForumAccountActivity.class;
+                Intent it = new Intent(this, target);
+                it.addFlags(Intent.FLAG_ACTIVITY_NO_ANIMATION | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
+                startActivity(it);
+                overridePendingTransition(0, 0);
+                finish();
+            });
+            bar.addView(item, new LinearLayout.LayoutParams(0, -1, 1f));
+        }
     }
 
     protected TextView hint(String s) {

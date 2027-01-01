@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.ovo.chats"
-    android:versionCode="471"
-    android:versionName="3.0.71">
+    android:versionCode="472"
+    android:versionName="3.0.72">
 
     <uses-sdk android:minSdkVersion="23" android:targetSdkVersion="34" />
     <uses-permission android:name="android.permission.INTERNET" />
@@ -117,6 +117,7 @@
         <activity android:name=".ForumAccountActivity" android:exported="false" />
         <activity android:name=".ForumAccountEditActivity" android:exported="false" />
         <activity android:name=".ForumAccountSettingsActivity" android:exported="false" />
+        <activity android:name=".ForumChatActivity" android:exported="false" />
         <activity android:name=".AccountDeleteActivity" android:exported="false" />
         <activity android:name=".ForumComposeActivity" android:exported="false"
             android:configChanges="orientation|screenSize|keyboardHidden"

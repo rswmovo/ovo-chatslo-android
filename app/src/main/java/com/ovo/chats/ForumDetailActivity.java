@@ -43,6 +43,16 @@ public class ForumDetailActivity extends Activity {
         rootView = root;
         root.setBackgroundColor(Ui.CREAM);
 
+        /* 返回：浮在帖子上的圆形箭头，不单独占一栏 */
+        TextView backBtn = MIcon.make(this, "back", 22, Ui.INK);
+        backBtn.setGravity(Gravity.CENTER);
+        backBtn.setBackground(Ui.ripple(Ui.SOFT, Ui.dp(this, 19)));
+        FrameLayout.LayoutParams blp = new FrameLayout.LayoutParams(Ui.dp(this, 38), Ui.dp(this, 38));
+        blp.leftMargin = Ui.dp(this, 12);
+        blp.topMargin = Ui.dp(this, 8);
+        root.addView(backBtn, blp);
+        backBtn.setOnClickListener(v -> finish());
+
         LinearLayout col = Ui.column(this);
         root.addView(col, new FrameLayout.LayoutParams(-1, -1));
         col.setOnApplyWindowInsetsListener((v, insets) -> {
@@ -50,19 +60,11 @@ public class ForumDetailActivity extends Activity {
             return insets;
         });
 
-        LinearLayout head = Ui.row(this);
-        head.setPadding(Ui.dp(this, 16), Ui.dp(this, 10), Ui.dp(this, 16), Ui.dp(this, 6));
-        col.addView(head);
-        TextView back = MIcon.make(this, "back", 26, Ui.INK);
-        back.setGravity(Gravity.CENTER);
-        head.addView(back, new LinearLayout.LayoutParams(Ui.dp(this, 36), Ui.dp(this, 36)));
-        back.setOnClickListener(v -> finish());
-        head.addView(Ui.title(this, "帖子详情", 18), new LinearLayout.LayoutParams(0, -2, 1f));
 
         scroll = new ScrollView(this);
-        col.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1f));
+        col.addView(scroll, new LinearLayout.LayoutParams(-1, 1, 1f));
         listBox = Ui.column(this);
-        listBox.setPadding(Ui.dp(this, 16), 0, Ui.dp(this, 16), Ui.dp(this, 12));
+        listBox.setPadding(Ui.dp(this, 16), Ui.dp(this, 40), Ui.dp(this, 16), Ui.dp(this, 12));
         scroll.addView(listBox);
 
         View barLine = new View(this);
@@ -189,6 +191,14 @@ public class ForumDetailActivity extends Activity {
         /* 别人发的帖子：名字这一排最右边给一个真关注按钮 */
         final int authorUid = post.optInt("uid", 0);
         if (authorUid > 0 && authorUid != App.myId()) {
+            final TextView dmBtn = Ui.pill(this, "私聊", Ui.SOFT, Ui.GREEN);
+            dmBtn.setTextSize(12);
+            dmBtn.setPadding(Ui.dp(this, 12), 0, Ui.dp(this, 12), 0);
+            LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(-2, Ui.dp(this, 30));
+            dlp.rightMargin = Ui.dp(this, 6);
+            head.addView(dmBtn, dlp);
+            dmBtn.setOnClickListener(v -> ForumChatActivity.open(this, String.valueOf(authorUid), post.optString("name", "")));
+
             followBtn = Ui.pill(this, "关注", 0x1A4F7C4A, Ui.GREEN);
             followBtn.setTextSize(12);
             followBtn.setPadding(Ui.dp(this, 14), 0, Ui.dp(this, 14), 0);
@@ -442,15 +452,24 @@ public class ForumDetailActivity extends Activity {
         if (emptyHint != null) emptyHint.setVisibility(View.GONE);
     }
 
-    /** IP 归属：服务端字段名不固定，按常见命名依次兜一遍 */
+    /** 归属地：只显示省 / 地区，不带 IP 字样 */
     static String ipText(JSONObject d) {
         if (d == null) return "";
-        String[] keys = {"ip", "ipLocation", "iploc", "ip_area", "ipArea", "loginIp",
-                "location", "region", "area", "province", "city", "addr", "address"};
+        String[] keys = {"province", "region", "area", "provinceName", "regionName",
+                "location", "ipLocation", "ip_area", "ipArea", "city", "addr", "address", "ip"};
         for (String k : keys) {
             String v = d.optString(k, "").trim();
-            if (v.isEmpty() || v.equals("null") || v.equals("0")) continue;
-            return "IP · " + v;
+            if (v.isEmpty() || v.equals("null") || v.equals("0") || v.equals("未知")) continue;
+            for (String junk : new String[]{"IP属地：", "IP属地:", "IP：", "IP:", "IP "}) {
+                if (v.startsWith(junk)) v = v.substring(junk.length()).trim();
+            }
+            if (v.isEmpty()) continue;
+            boolean rawIp = true;
+            for (char c : v.toCharArray()) {
+                if (!((c >= '0' && c <= '9') || c == '.')) { rawIp = false; break; }
+            }
+            if (rawIp) continue;
+            return v;
         }
         return "";
     }

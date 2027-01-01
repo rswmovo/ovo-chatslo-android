@@ -80,8 +80,17 @@ public class ForumPage extends FrameLayout {
             item.addView(Ui.text(c, navLabels[i], 10, tint, i == 0));
             item.setOnClickListener(v -> {
                 if (idx == 0) scroll.smoothScrollTo(0, 0);
-                else if (idx == 1) c.startActivity(new android.content.Intent(c, ForumFavActivity.class));
-                else c.startActivity(new android.content.Intent(c, ForumAccountActivity.class));
+                else if (idx == 1) {
+                    android.content.Intent it = new android.content.Intent(c, ForumFavActivity.class);
+                    it.addFlags(android.content.Intent.FLAG_ACTIVITY_NO_ANIMATION);
+                    c.startActivity(it);
+                    if (c instanceof android.app.Activity) ((android.app.Activity) c).overridePendingTransition(0, 0);
+                } else {
+                    android.content.Intent it = new android.content.Intent(c, ForumAccountActivity.class);
+                    it.addFlags(android.content.Intent.FLAG_ACTIVITY_NO_ANIMATION);
+                    c.startActivity(it);
+                    if (c instanceof android.app.Activity) ((android.app.Activity) c).overridePendingTransition(0, 0);
+                }
             });
             LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(0, -1, 1f);
             nav.addView(item, ilp);

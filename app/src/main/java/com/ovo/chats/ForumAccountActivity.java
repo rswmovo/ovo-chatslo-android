@@ -16,10 +16,11 @@ public class ForumAccountActivity extends PageBase {
     private String uid = "";
     private JSONObject account = null;
     private boolean exists = false;
-    private TextView nameView, bioView, statView, actionBtn, ipView;
+    private TextView nameView, bioView, statView, actionBtn, ipView, dmBtn;
     private CircleImageView avatar;
     private ImageView bgView;
     private LinearLayout postsBox;
+    private FrameLayout hero;
     private int page = 0;
     private boolean hasMore = false;
     private boolean loading = false;
@@ -41,12 +42,13 @@ public class ForumAccountActivity extends PageBase {
         postsBox = Ui.column(this);
         postsBox.setPadding(Ui.dp(this, 16), Ui.dp(this, 8), Ui.dp(this, 16), 0);
         body.addView(postsBox, Ui.lp(-1, -2));
+        attachForumTabs(2);
 
         loadAccount();
     }
 
     private void buildHero() {
-        FrameLayout hero = new FrameLayout(this);
+        hero = new FrameLayout(this);
         hero.setBackgroundColor(Ui.CREAM);
         body.addView(hero, Ui.lp(-1, Ui.dp(this, 396)));
 
@@ -103,17 +105,7 @@ public class ForumAccountActivity extends PageBase {
 
     private boolean mine() { return uid == null || uid.isEmpty(); }
 
-    /** 服务端分享码查他人主页时会返回 IP 归属，字段名按常见命名兜一遍 */
-    private String ipText(JSONObject acc) {
-        if (acc == null) return "";
-        String[] keys = {"ip", "ipLocation", "iploc", "ip_area", "ipArea", "loginIp",
-                "location", "region", "area", "province", "city", "addr", "address"};
-        for (String k : keys) {
-            String v = Api.str(acc, k, "");
-            if (!v.isEmpty() && !"null".equals(v) && !"0".equals(v)) return "IP · " + v;
-        }
-        return "";
-    }
+    private String ipText(JSONObject acc) { return ForumDetailActivity.ipText(acc); }
 
     private void loadAccount() {
         String path = mine() ? "/facc" : "/facc_of?id=" + uid + "&sharecode=2AADU6GCOD";
@@ -165,11 +157,25 @@ public class ForumAccountActivity extends PageBase {
         if (mine()) {
             /* 本人主页不摆大按钮，编辑入口在右上角设置里 */
             actionBtn.setVisibility(View.GONE);
+            if (dmBtn != null) dmBtn.setVisibility(View.GONE);
             return;
         }
         actionBtn.setVisibility(View.VISIBLE);
         boolean following = account != null && account.optBoolean("isFollowing", false);
         actionBtn.setText(following ? "已关注" : "关注");
+        actionBtn.setOnClickListener(v -> onAction());
+        if (dmBtn == null) {
+            dmBtn = Ui.text(this, "私聊", 13, Ui.GREEN, true);
+            dmBtn.setGravity(Gravity.CENTER);
+            dmBtn.setBackground(Ui.ripple(Ui.SOFT, Ui.dp(this, 20)));
+            FrameLayout.LayoutParams dlp = new FrameLayout.LayoutParams(Ui.dp(this, 84), Ui.dp(this, 40));
+            dlp.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
+            dlp.leftMargin = Ui.dp(this, 190);
+            dlp.topMargin = Ui.dp(this, 348);
+            hero.addView(dmBtn, dlp);
+            dmBtn.setOnClickListener(v -> ForumChatActivity.open(this, uid, account == null ? "" : account.optString("name", "")));
+        }
+        dmBtn.setVisibility(View.VISIBLE);
         actionBtn.setBackground(Ui.ripple(following ? Ui.SOFT : Ui.GREEN, Ui.dp(this, 20)));
         actionBtn.setTextColor(following ? Ui.MUTED : 0xFFFFFFFF);
     }

@@ -16,6 +16,7 @@ public class ForumFavActivity extends PageBase {
     private LinearLayout box;
 
     @Override protected void onBuild() {
+        attachForumTabs(1);
         setTitle2("我的收藏");
         ScrollView scroll = new ScrollView(this);
         scroll.setClipToPadding(false);

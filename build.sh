@@ -1,8 +1,8 @@
 #!/bin/bash
 set -e
 # 版本号只在这里改，其余地方都从这里取
-VER=${VER:-3.0.71}
-VCODE=${VCODE:-471}
+VER=${VER:-3.0.72}
+VCODE=${VCODE:-472}
 SDK=~/android-sdk
 BT=$SDK/build-tools/android-14
 PLAT=$SDK/platform-34/android-34/android.jar
