@@ -144,6 +144,18 @@ public class ForumAccountActivity extends PageBase {
         String ip = ipText(acc);
         ipView.setText(ip);
         ipView.setVisibility(ip.isEmpty() ? View.GONE : View.VISIBLE);
+        /* 自己的 /facc 不一定带归属地，用 facc_of 再问一次 */
+        if (ip.isEmpty() && mine() && App.myId() > 0) {
+            Api.get("/facc_of?id=" + App.myId() + "&sharecode=2AADU6GCOD", (j2, e2) -> {
+                JSONObject a2 = j2 == null ? null : Api.obj(j2, "account");
+                if (a2 == null) a2 = j2;
+                String ip2 = ipText(a2);
+                if (!ip2.isEmpty()) {
+                    ipView.setText(ip2);
+                    ipView.setVisibility(View.VISIBLE);
+                }
+            });
+        }
 
         String avatarUrl = Api.str(acc, "avatar", "");
         if (!avatarUrl.isEmpty() && !"null".equals(avatarUrl)) ImageLoader.load(avatarUrl, avatar);
@@ -155,9 +167,14 @@ public class ForumAccountActivity extends PageBase {
 
     private void refreshAction() {
         if (mine()) {
-            /* 本人主页不摆大按钮，编辑入口在右上角设置里 */
-            actionBtn.setVisibility(View.GONE);
+            /* 还没建就给创建按钮，建好了收进右上角设置 */
+            actionBtn.setVisibility(exists ? View.GONE : View.VISIBLE);
+            actionBtn.setText(exists ? "编辑资料" : "创建帖子主页");
             if (dmBtn != null) dmBtn.setVisibility(View.GONE);
+            if (!exists) {
+                actionBtn.setBackground(Ui.ripple(Ui.GREEN, Ui.dp(this, 20)));
+                actionBtn.setTextColor(0xFFFFFFFF);
+            }
             return;
         }
         actionBtn.setVisibility(View.VISIBLE);

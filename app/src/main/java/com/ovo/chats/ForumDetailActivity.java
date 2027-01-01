@@ -44,9 +44,9 @@ public class ForumDetailActivity extends Activity {
         root.setBackgroundColor(Ui.CREAM);
 
         /* 返回：浮在帖子上的圆形箭头，不单独占一栏 */
-        TextView backBtn = MIcon.make(this, "back", 22, Ui.INK);
+        TextView backBtn = MIcon.make(this, "back", 24, Ui.INK);
         backBtn.setGravity(Gravity.CENTER);
-        backBtn.setBackground(Ui.ripple(Ui.SOFT, Ui.dp(this, 19)));
+        backBtn.setBackground(null);
         FrameLayout.LayoutParams blp = new FrameLayout.LayoutParams(Ui.dp(this, 38), Ui.dp(this, 38));
         blp.leftMargin = Ui.dp(this, 12);
         blp.topMargin = Ui.dp(this, 8);
@@ -140,8 +140,13 @@ public class ForumDetailActivity extends Activity {
             followBtn.setEnabled(false);
             Api.post("/facc_follow", b, (json, error) -> {
                 followBtn.setEnabled(true);
-                if (error != null || json == null) { ToastCompat.show(this, "关注失败"); return; }
-                boolean on = json.optBoolean("following", !following);
+                if (error != null || json == null || !Api.ok(json)) {
+                    ToastCompat.show(this, Api.error(json, "关注失败"));
+                    return;
+                }
+                boolean on = !following;
+                if (json.has("following")) on = json.optBoolean("following", on);
+                else if (json.has("isFollowing")) on = json.optBoolean("isFollowing", on);
                 paintFollow(on);
                 ToastCompat.show(this, on ? "已关注" : "已取消关注");
             });
@@ -418,7 +423,16 @@ public class ForumDetailActivity extends Activity {
                 }
                 for (int i = 0; i < arr.length(); i++) {
                     JSONObject r = arr.optJSONObject(i);
-                    if (r != null) addReplyRow(r);
+                    if (r == null) continue;
+                    addReplyRow(r);
+                    JSONArray kids = r.optJSONArray("children");
+                    if (kids == null) kids = r.optJSONArray("replies");
+                    if (kids != null) {
+                        for (int k = 0; k < kids.length(); k++) {
+                            JSONObject kid = kids.optJSONObject(k);
+                            if (kid != null) addReplyRow(kid, true);
+                        }
+                    }
                 }
                 if (arr.length() == 0 && !more) showEmptyHint();
                 else hideEmptyHint();
@@ -464,27 +478,31 @@ public class ForumDetailActivity extends Activity {
                 if (v.startsWith(junk)) v = v.substring(junk.length()).trim();
             }
             if (v.isEmpty()) continue;
-            boolean rawIp = true;
-            for (char c : v.toCharArray()) {
-                if (!((c >= '0' && c <= '9') || c == '.')) { rawIp = false; break; }
-            }
-            if (rawIp) continue;
             return v;
         }
         return "";
     }
 
-    private void addReplyRow(JSONObject r) {
+    private void addReplyRow(JSONObject r) { addReplyRow(r, false); }
+
+    private void addReplyRow(JSONObject r, boolean nested) {
         int postUid = post.optInt("uid", 0);
         boolean owner = postUid > 0 && postUid == App.myId();
         String name = Remarks.get(this, r.optInt("uid", 0), r.optString("name", "用户"));
 
         LinearLayout row = Ui.row(this);
         row.setGravity(Gravity.TOP);
-        row.setPadding(Ui.dp(this, 12), Ui.dp(this, 12), Ui.dp(this, 12), Ui.dp(this, 12));
-        row.setBackground(Ui.shape(Ui.SOFT, Ui.dp(this, 16)));
+        row.setPadding(Ui.dp(this, 12), Ui.dp(this, 10), Ui.dp(this, 12), Ui.dp(this, 10));
+        /* 回复跟主评论连成一块，只靠底色区分，中间不留缝 */
+        row.setBackground(Ui.shape(nested ? 0x224F7C4A : Ui.SOFT, Ui.dp(this, 16)));
         LinearLayout.LayoutParams rowLp = new LinearLayout.LayoutParams(-1, -2);
-        rowLp.topMargin = Ui.dp(this, 8);
+        if (nested) {
+            rowLp.leftMargin = Ui.dp(this, 26);
+            rowLp.rightMargin = Ui.dp(this, 4);
+            rowLp.topMargin = 0;
+        } else {
+            rowLp.topMargin = Ui.dp(this, 8);
+        }
         listBox.addView(row, rowLp);
 
         FrameLayout av = new FrameLayout(this);
