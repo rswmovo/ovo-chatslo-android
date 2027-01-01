@@ -31,10 +31,6 @@ public class ForumAccountActivity extends PageBase {
         // 传成自己的 uid 也当本人主页，自己不能关注自己
         if (!uid.isEmpty() && uid.equals(String.valueOf(App.myId()))) uid = "";
         setTitle2(uid.isEmpty() ? "我的帖子主页" : "帖子主页");
-        /* 本人主页右上角一个设置入口，功能都收进去 */
-        if (uid.isEmpty()) {
-            setHeaderAction("设置", () -> startActivity(new Intent(this, ForumAccountSettingsActivity.class)));
-        }
         body.setPadding(0, 0, 0, Ui.dp(this, 34));
 
         buildHero();
@@ -167,14 +163,13 @@ public class ForumAccountActivity extends PageBase {
 
     private void refreshAction() {
         if (mine()) {
-            /* 还没建就给创建按钮，建好了收进右上角设置 */
-            actionBtn.setVisibility(exists ? View.GONE : View.VISIBLE);
+            /* 自己的主页不放设置：没建就创建，建好了直接编辑 */
+            actionBtn.setVisibility(View.VISIBLE);
             actionBtn.setText(exists ? "编辑资料" : "创建帖子主页");
+            actionBtn.setOnClickListener(v -> startActivity(new Intent(this, ForumAccountEditActivity.class)));
+            actionBtn.setBackground(Ui.ripple(Ui.GREEN, Ui.dp(this, 20)));
+            actionBtn.setTextColor(0xFFFFFFFF);
             if (dmBtn != null) dmBtn.setVisibility(View.GONE);
-            if (!exists) {
-                actionBtn.setBackground(Ui.ripple(Ui.GREEN, Ui.dp(this, 20)));
-                actionBtn.setTextColor(0xFFFFFFFF);
-            }
             return;
         }
         actionBtn.setVisibility(View.VISIBLE);
@@ -214,7 +209,9 @@ public class ForumAccountActivity extends PageBase {
                     ToastCompat.show(this, "操作失败");
                     return;
                 }
-                boolean following = json.optBoolean("following", false);
+                boolean following = account == null || !account.optBoolean("isFollowing", false);
+                if (json.has("following")) following = json.optBoolean("following", following);
+                else if (json.has("isFollowing")) following = json.optBoolean("isFollowing", following);
                 try {
                     if (account == null) account = new JSONObject();
                     account.put("isFollowing", following);
@@ -237,6 +234,16 @@ public class ForumAccountActivity extends PageBase {
         t.setGravity(Gravity.CENTER);
         t.setPadding(0, Ui.dp(this, 30), 0, Ui.dp(this, 30));
         postsBox.addView(t, Ui.lp(-1, -2));
+        if (mine() && exists) {
+            TextView del = Ui.text(this, "注销帖子账号", 12.5f, 0xFFD9333A, false);
+            del.setGravity(Gravity.CENTER);
+            del.setPadding(0, Ui.dp(this, 8), 0, Ui.dp(this, 8));
+            LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(-1, -2);
+            dl.topMargin = Ui.dp(this, 6);
+            dl.bottomMargin = Ui.dp(this, 10);
+            postsBox.addView(del, dl);
+            del.setOnClickListener(v -> startActivity(new Intent(this, AccountDeleteActivity.class)));
+        }
     }
 
     private void loadPosts(int target) {
