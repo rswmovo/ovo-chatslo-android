@@ -1683,21 +1683,20 @@ public class ChatActivity extends Activity {
         JSONArray readers = readersOf(m);
         int n = readers == null ? 0 : readers.length();
         boolean read = m.optBoolean("read", false) || n > 0;
+        if (gid <= 0) {
+            /* 私信：气泡下面一对对号 —— 刚发出去是单勾，对方读过变双勾 */
+            TextView tick = Ui.text(this, read ? "✓✓" : "✓", 11f, read ? Ui.GREEN : Ui.MUTED, true);
+            tick.setGravity(Gravity.END);
+            tick.setPadding(0, Ui.dp(this, 2), Ui.dp(this, 2), 0);
+            tick.setOnClickListener(v -> showReadStatus(m));
+            return tick;
+        }
         if (!read) return null;
 
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.HORIZONTAL);
         box.setGravity(Gravity.CENTER_VERTICAL | Gravity.END);
         box.setPadding(0, Ui.dp(this, 3), Ui.dp(this, 2), 0);
-
-        if (gid <= 0) {
-            /* 私信：对方头像 + 「· 已读」，一眼知道这是已读标记 */
-            box.addView(miniAvatar(peer, titleName, 14));
-            TextView t = Ui.text(this, "· 已读", 9.5f, Ui.MUTED, false);
-            t.setPadding(Ui.dp(this, 3), 0, 0, 0);
-            box.addView(t);
-            return box;
-        }
 
         int shown = 0;
         for (int i = 0; i < n && shown < 4; i++) {
