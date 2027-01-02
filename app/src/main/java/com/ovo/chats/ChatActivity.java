@@ -6,7 +6,10 @@ import android.content.Intent;
 import android.database.Cursor;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.Paint;
+import android.graphics.Path;
 import android.graphics.Typeface;
 import android.graphics.drawable.ColorDrawable;
 import android.media.MediaMetadataRetriever;
@@ -1684,10 +1687,8 @@ public class ChatActivity extends Activity {
         int n = readers == null ? 0 : readers.length();
         boolean read = m.optBoolean("read", false) || n > 0;
         if (gid <= 0) {
-            /* 私信：气泡下面一对对号 —— 刚发出去是单勾，对方读过变双勾 */
-            TextView tick = Ui.text(this, read ? "✓✓" : "✓", 11f, read ? Ui.GREEN : Ui.MUTED, true);
-            tick.setGravity(Gravity.END);
-            tick.setPadding(0, Ui.dp(this, 2), Ui.dp(this, 2), 0);
+            /* 私信：气泡下面一个对号 —— 未读是单勾，读过之后这个勾变成双勾样式（矢量画的，不是两个字符） */
+            View tick = new TickView(this, read);
             tick.setOnClickListener(v -> showReadStatus(m));
             return tick;
         }
@@ -4132,5 +4133,43 @@ public class ChatActivity extends Activity {
     @Override public void onBackPressed() {
         if (emojiOpen) { hideEmoji(); return; }
         finishWithAnim();
+    }
+
+    /** 私信回执：vector 对号。未读画一勾，读过在勾后面再叠一勾，成一个双勾符号。 */
+    private static class TickView extends View {
+        private final boolean read;
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+        TickView(android.content.Context c, boolean read) {
+            super(c);
+            this.read = read;
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeCap(Paint.Cap.ROUND);
+            paint.setStrokeJoin(Paint.Join.ROUND);
+            paint.setStrokeWidth(1.5f * c.getResources().getDisplayMetrics().density);
+            paint.setColor(read ? Ui.GREEN : Ui.MUTED);
+        }
+
+        private static Path check(float ux, float uy, float dx) {
+            Path p = new Path();
+            p.moveTo(dx * ux + 0.6f * ux, 6.6f * uy);
+            p.lineTo(dx * ux + 3.4f * ux, 9.8f * uy);
+            p.lineTo(dx * ux + 9.6f * ux, 2.0f * uy);
+            return p;
+        }
+
+        @Override
+        protected void onMeasure(int wSpec, int hSpec) {
+            int w = (int) (15f * getResources().getDisplayMetrics().density);
+            int h = (int) (12f * getResources().getDisplayMetrics().density);
+            setMeasuredDimension(w, h);
+        }
+
+        @Override
+        protected void onDraw(Canvas canvas) {
+            float ux = getWidth() / 15f, uy = getHeight() / 12f;
+            if (read) canvas.drawPath(check(ux, uy, 3.4f), paint);
+            canvas.drawPath(check(ux, uy, 0f), paint);
+        }
     }
 }
