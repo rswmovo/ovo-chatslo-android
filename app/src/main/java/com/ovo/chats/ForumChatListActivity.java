@@ -15,6 +15,7 @@ public class ForumChatListActivity extends PageBase {
 
     private LinearLayout box;
     private String lastJson = "";
+    private long lastPull = 0;
 
     @Override protected void onBuild() {
         setTitle2("私聊");
@@ -28,7 +29,43 @@ public class ForumChatListActivity extends PageBase {
         scroll.addView(box);
     }
 
-    @Override protected void onResume() { super.onResume(); reload(); }
+    @Override protected void onResume() {
+        super.onResume();
+        reload();
+        pullLatest();
+    }
+
+    /** 列表不能只是「打开过谁」的痕迹：逐个问服务端要最新一条 */
+    private void pullLatest() {
+        if (System.currentTimeMillis() - lastPull < 20000) return;
+        lastPull = System.currentTimeMillis();
+        JSONArray arr = ForumChatActivity.threads(this);
+        int cap = Math.min(arr.length(), 8);
+        for (int i = 0; i < cap; i++) {
+            final JSONObject t = arr.optJSONObject(i);
+            if (t == null) continue;
+            final String uid = first(t, "uid");
+            final String name = first(t, "name");
+            if (uid.isEmpty()) continue;
+            Api.get("/history?to=" + uid, (json, error) -> {
+                if (error != null || json == null || !Api.ok(json)) return;
+                JSONArray ms = json.optJSONArray("messages");
+                if (ms == null) ms = json.optJSONArray("list");
+                if (ms == null) ms = json.optJSONArray("history");
+                if (ms == null) ms = json.optJSONArray("data");
+                if (ms == null || ms.length() == 0) return;
+                JSONObject last = ms.optJSONObject(ms.length() - 1);
+                if (last == null) return;
+                String txt = Api.str(last, "text", Api.str(last, "content", ""));
+                if (txt.isEmpty() && !Api.str(last, "image", "").isEmpty()) txt = "[图片]";
+                if (txt.isEmpty()) return;
+                double ts = last.optDouble("ts", last.optDouble("time", last.optDouble("createdAt", 0)));
+                if (ts > 1e11) ts /= 1000;
+                ForumChatActivity.touchThread(this, uid, name, "", txt, ts);
+                reload();
+            });
+        }
+    }
 
     private void reload() {
         box.removeAllViews();

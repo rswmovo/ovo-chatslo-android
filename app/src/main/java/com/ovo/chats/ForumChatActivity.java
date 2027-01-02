@@ -36,6 +36,13 @@ public class ForumChatActivity extends PageBase {
     private ScrollView scroll;
     private EditText input;
     private final List<JSONObject> list = new ArrayList<>();
+    private final android.os.Handler poll = new android.os.Handler(android.os.Looper.getMainLooper());
+    private final Runnable pollTick = new Runnable() {
+        @Override public void run() {
+            loadHistory();
+            poll.postDelayed(this, 3000);
+        }
+    };
     private static final String DM_PREFS = "forum_dm";
     private static final String DM_THREADS = "threads";
 
@@ -82,6 +89,17 @@ public class ForumChatActivity extends PageBase {
         send.setOnClickListener(v -> sendText());
 
         loadHistory();
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        poll.removeCallbacks(pollTick);
+        poll.postDelayed(pollTick, 3000);
+    }
+
+    @Override protected void onPause() {
+        super.onPause();
+        poll.removeCallbacks(pollTick);
     }
 
     private static String timeOf(JSONObject m) {
@@ -189,21 +207,41 @@ public class ForumChatActivity extends PageBase {
             msgs.addView(t, Ui.lp(-1, -2));
             return;
         }
-        for (JSONObject m : list) addBubble(m);
+        for (int i = 0; i < list.size(); i++) addBubble(list.get(i), i);
         scroll.post(() -> scroll.fullScroll(View.FOCUS_DOWN));
     }
 
-    private void addBubble(JSONObject m) {
+    private boolean isMine(JSONObject m) {
         String from = Api.str(m, "from", Api.str(m, "fromUid", Api.str(m, "uid", "")));
-        boolean mine = m.optBoolean("mine", false) || (!from.isEmpty() && from.equals(String.valueOf(App.myId())));
+        return m.optBoolean("mine", false) || (!from.isEmpty() && from.equals(String.valueOf(App.myId())));
+    }
+
+    /** 对方看没看：服务端给了已读字段就用，没给就看后面有没有对方的回话 */
+    private boolean isRead(JSONObject m, int idx) {
+        if (m.optBoolean("read", false)) return true;
+        JSONArray readers = m.optJSONArray("readers");
+        if (readers != null && readers.length() > 0) return true;
+        Object by = m.opt("read_by");
+        if (by instanceof JSONArray && ((JSONArray) by).length() > 0) return true;
+        if (by instanceof JSONObject && ((JSONObject) by).length() > 0) return true;
+        if (m.optInt("read_count", 0) > 0) return true;
+        for (int j = idx + 1; j < list.size(); j++) {
+            if (!isMine(list.get(j))) return true;
+        }
+        return false;
+    }
+
+    private void addBubble(JSONObject m, int idx) {
+        String from = Api.str(m, "from", Api.str(m, "fromUid", Api.str(m, "uid", "")));
+        boolean mine = isMine(m);
         String type = Api.str(m, "type", "");
         String image = Api.str(m, "image", Api.str(m, "img", ""));
         String text = Api.str(m, "text", Api.str(m, "content", Api.str(m, "msg", "")));
         String stamp = timeOf(m);
         boolean isImage = "image".equals(type) || (!image.isEmpty() && text.isEmpty());
 
-        LinearLayout wrap = Ui.row(this);
-        wrap.setGravity(mine ? Gravity.RIGHT : Gravity.LEFT);
+        LinearLayout wrap = Ui.column(this);
+        wrap.setGravity(mine ? Gravity.END : Gravity.START);
         LinearLayout.LayoutParams wlp = Ui.lp(-1, -2);
         wlp.topMargin = Ui.dp(this, 6);
         msgs.addView(wrap, wlp);
@@ -223,12 +261,21 @@ public class ForumChatActivity extends PageBase {
             vlp.topMargin = Ui.dp(this, 4);
             bubble.addView(iv, vlp);
             if (!image.isEmpty()) ImageLoader.load(Api.withShare(Config.mediaUrl(image)), iv);
+            if (mine) addTick(wrap, isRead(m, idx));
             return;
         }
         TextView t = Ui.text(this, text, 14, Ui.INK, false);
         t.setLineSpacing(Ui.dp(this, 3), 1f);
         t.setMaxWidth(Ui.dp(this, 220));
         bubble.addView(t);
+        if (mine) addTick(wrap, isRead(m, idx));
+    }
+
+    /** 勾挂在气泡右下方 */
+    private void addTick(LinearLayout wrap, boolean read) {
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
+        lp.topMargin = Ui.dp(this, 3);
+        wrap.addView(new DmTickView(this, read), lp);
     }
 
     private void sendText() {
